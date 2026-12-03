@@ -20,20 +20,30 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateBottomPadding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -61,6 +71,9 @@ import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.animation.slideBackward
 import dev.leonlatsch.photok.ui.animation.slideForward
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.scrollEdgeEffect
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 private val RoutesWithMenu = listOfNotNull(
@@ -69,6 +82,9 @@ private val RoutesWithMenu = listOfNotNull(
     AppRoute.Settings,
     AppRoute.DevSettings.takeIf { BuildConfig.DEBUG },
 )
+
+private val ExpandedMenuHeight = 76.dp
+private val MenuBottomSpacing = 10.dp
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
@@ -126,21 +142,73 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     ExitConfirmationBackHandler(enabled = selectedTab == homeTab && selectedBackStack.size == 1)
 
-    val density = LocalDensity.current
-    var mainMenuHeight by remember { mutableStateOf(0.dp) }
+    val glassBackdrop = rememberGlassBackdrop()
+    val navigationBarBottomInset = WindowInsets.navigationBars
+        .asPaddingValues()
+        .calculateBottomPadding()
+    val statusBarTopInset = WindowInsets.statusBars
+        .asPaddingValues()
+        .calculateTopPadding()
+    val reservedMenuSpace = PaddingValues(
+        bottom = ExpandedMenuHeight + navigationBarBottomInset + MenuBottomSpacing,
+    )
+
+    var isMenuCompact by rememberSaveable { mutableStateOf(false) }
+    var accumulatedScroll by remember { mutableFloatStateOf(0f) }
+    val scrollThresholdPx = 12.dp.value * 1.0f
+
+    val menuScrollConnection = remember {
+        object : NestedScrollConnection {
+            override fun onPostScroll(
+                consumed: Offset,
+                available: Offset,
+                source: NestedScrollSource,
+            ): Offset {
+                val deltaY = consumed.y
+                if (deltaY == 0f) return Offset.Zero
+
+                accumulatedScroll += deltaY
+                if (accumulatedScroll <= -scrollThresholdPx) {
+                    isMenuCompact = true
+                    accumulatedScroll = 0f
+                } else if (accumulatedScroll >= scrollThresholdPx) {
+                    isMenuCompact = false
+                    accumulatedScroll = 0f
+                }
+                return Offset.Zero
+            }
+        }
+    }
+
+    LaunchedEffect(currentRoute, selectedTab) {
+        isMenuCompact = false
+        accumulatedScroll = 0f
+    }
+
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
     CompositionLocalProvider(
+        LocalPhotokGlassBackdrop provides glassBackdrop,
         LocalNavigator provides tabNavigator,
-        LocalMainMenuPadding provides PaddingValues(bottom = mainMenuHeight),
+        LocalMainMenuPadding provides reservedMenuSpace,
         LocalScrollToTopRequests provides scrollToTopRequests,
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .nestedScroll(menuScrollConnection),
+        ) {
             key(selectedTab) {
                 NavDisplay(
                     entries = selectedEntries,
                     onBack = tabNavigator::goBack,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdrop(glassBackdrop)
+                        .scrollEdgeEffect(
+                            top = statusBarTopInset,
+                            bottom = navigationBarBottomInset,
+                        ),
                     transitionSpec = { slideForward() },
                     popTransitionSpec = { slideBackward() },
                     predictivePopTransitionSpec = { slideBackward() },
@@ -151,6 +219,8 @@ fun MainTabsScreen(homeTab: MainTab) {
                 MainMenu(
                     selectedTab = selectedTab,
                     onTabClicked = { tab ->
+                        isMenuCompact = false
+                        accumulatedScroll = 0f
                         if (tab == selectedTab && selectedBackStack.size > 1) {
                             popToRoot(selectedBackStack)
                         } else if (tab == selectedTab) {
@@ -159,11 +229,12 @@ fun MainTabsScreen(homeTab: MainTab) {
                             selectedTab = tab
                         }
                     },
+                    backdrop = glassBackdrop,
+                    isCompact = isMenuCompact,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .onSizeChanged { size ->
-                            mainMenuHeight = with(density) { size.height.toDp() }
-                        },
+                        .padding(horizontal = 20.dp)
+                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing),
                 )
             }
         }

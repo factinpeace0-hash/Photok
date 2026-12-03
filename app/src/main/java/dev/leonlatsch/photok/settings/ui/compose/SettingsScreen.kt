@@ -25,6 +25,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,11 +43,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
@@ -69,6 +73,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -92,6 +97,7 @@ import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
+import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.other.extensions.show
@@ -362,6 +368,12 @@ fun SettingsContent(
         topBar = {
             LargeTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
+                modifier = Modifier.photokTopBarGlass(),
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = Color.Transparent,
+                    scrolledContainerColor = Color.Transparent,
+                ),
+                windowInsets = WindowInsets.statusBars,
                 actions = {
                     if (BuildConfig.DEBUG) {
                         IconButton(onClick = onOpenDevSettings) {
@@ -417,23 +429,25 @@ private fun SettingsPreferenceSections(
 
         for (section in sections) {
             PreferenceSectionView(section = section) {
-                for (preference in section.preferences) {
-                    val isFirst = preference == section.preferences.first()
-                    val isLast = preference == section.preferences.last()
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(
+                        1.dp,
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f),
+                    ),
+                ) {
+                    Column {
+                        section.preferences.forEachIndexed { index, preference ->
+                            if (index > 0) {
+                                HorizontalDivider(
+                                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                                    thickness = 0.55.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f),
+                                )
+                            }
 
-                    val shape = when {
-                        section.preferences.size == 1 -> RoundedCornerShape(18.dp)
-                        isFirst -> RoundedCornerShape(18.dp, 18.dp, 6.dp, 6.dp)
-                        isLast -> RoundedCornerShape(6.dp, 6.dp, 18.dp, 18.dp)
-                        else -> RoundedCornerShape(6.dp)
-                    }
-
-                    Box {
-                        Surface(
-                            shape = shape,
-                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            modifier = Modifier.padding(bottom = Dimens.spacingXxSmall),
-                        ) {
                             when (preference) {
                                 is Preference.Simple -> {
                                     PreferenceView(
@@ -510,11 +524,12 @@ fun PreferenceSectionView(
     ) {
         Text(
             text = stringResource(section.title),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier
-                .padding(
-                    horizontal = Dimens.spacingXxLarge
-                )
+            style = MaterialTheme.typography.labelLarge.copy(
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.2.sp,
+            ),
+            color = MaterialTheme.colorScheme.secondary,
+            modifier = Modifier.padding(horizontal = Dimens.spacingXxLarge),
         )
 
         if (section.summary != null) {
@@ -683,13 +698,13 @@ fun PreferenceView(
             .fillMaxWidth()
             .padding(
                 horizontal = Dimens.spacingMedium,
-                vertical = 12.dp,
+                vertical = 14.dp,
             )
     ) {
         Surface(
-            modifier = Modifier.size(36.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(38.dp),
+            shape = RoundedCornerShape(11.dp),
+            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -697,7 +712,8 @@ fun PreferenceView(
                 Icon(
                     painter = icon,
                     contentDescription = null,
-                    modifier = Modifier.padding(8.dp)
+                    modifier = Modifier.padding(8.dp),
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         }
@@ -707,7 +723,9 @@ fun PreferenceView(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = FontWeight.Medium,
+                ),
             )
 
             Text(
@@ -732,6 +750,13 @@ fun PreferenceView(
 
         } else if (trailing != null) {
             trailing()
+        } else if (onClick != null) {
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.72f),
+                modifier = Modifier.size(18.dp),
+            )
         }
     }
 }

@@ -1,5 +1,5 @@
 /*
- *   Copyright 2020–2026 Leon Latsch
+ *   Copyright 2020-2026 Leon Latsch
  *
  *   Licensed under the Apache License, Version 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
@@ -16,99 +16,343 @@
 
 package dev.leonlatsch.photok.main.ui.navigation
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material3.MaterialTheme
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.pro.intruderwarnings.rememberIntruderWarningCount
-import dev.leonlatsch.photok.ui.theme.AppTheme
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.GlassBackdrop
+import io.github.itshedimisawi.vitro.glassEffect
+import io.github.itshedimisawi.vitro.glassEffectContainer
+import io.github.itshedimisawi.vitro.rememberGlassEffectState
+import kotlin.math.roundToInt
+
+private val MainTabs = MainTab.entries
 
 @Composable
 fun MainMenu(
     selectedTab: MainTab,
     onTabClicked: (MainTab) -> Unit,
+    backdrop: GlassBackdrop,
+    isCompact: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    NavigationBar(
-        modifier = modifier,
+    val selectedIndex = selectedTab.ordinal
+    val indicatorPosition = remember { Animatable(selectedIndex.toFloat()) }
+    var isDragging by remember { mutableStateOf(false) }
+    val onTabClickedState = rememberUpdatedState(onTabClicked)
+    val selectedTabState = rememberUpdatedState(selectedTab)
+
+    val barHeight by animateDpAsState(
+        targetValue = if (isCompact) 58.dp else 76.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        label = "liquid-tab-bar-height",
+    )
+    val indicatorHeight by animateDpAsState(
+        targetValue = if (isCompact) 46.dp else 60.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        label = "liquid-tab-indicator-height",
+    )
+    val glassState = rememberGlassEffectState()
+    val badgeCount = rememberIntruderWarningCount()
+
+    LaunchedEffect(selectedIndex) {
+        if (!isDragging) {
+            indicatorPosition.animateTo(
+                targetValue = selectedIndex.toFloat(),
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = 430f),
+            )
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(barHeight)
+            .glassEffectContainer(spacing = 6.dp),
     ) {
-        MainNavItem(
-            selected = selectedTab == MainTab.Gallery,
-            iconRes = R.drawable.ic_image,
-            label = stringResource(R.string.gallery_all_photos_label),
-            onClick = { onTabClicked(MainTab.Gallery) },
-        )
+        val tabWidth = maxWidth / MainTabs.size
+        val density = LocalDensity.current
+        val tabWidthPx = with(density) { tabWidth.toPx() }
 
-        MainNavItem(
-            selected = selectedTab == MainTab.Albums,
-            iconRes = R.drawable.ic_folder,
-            label = stringResource(R.string.gallery_albums_label),
-            onClick = { onTabClicked(MainTab.Albums) },
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(
+                    Modifier.pointerInput(tabWidthPx, selectedTab) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            val indicatorLeft = indicatorPosition.value * tabWidthPx
+                            val isPressingIndicator =
+                                down.position.x >= indicatorLeft &&
+                                    down.position.x <= indicatorLeft + tabWidthPx
 
-        MainNavItem(
-            selected = selectedTab == MainTab.Settings,
-            iconRes = R.drawable.ic_settings,
-            label = stringResource(R.string.menu_main_settings),
-            onClick = { onTabClicked(MainTab.Settings) },
-            badgeCount = rememberIntruderWarningCount()
-        )
-    }
-}
+                            if (isPressingIndicator) {
+                                var dragValue = indicatorPosition.value
+                                val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                                    isDragging = true
+                                    change.consume()
+                                    dragValue = (dragValue + overSlop / tabWidthPx)
+                                        .coerceIn(0f, (MainTabs.size - 1).toFloat())
+                                    indicatorPosition.snapTo(dragValue)
+                                }
 
-@Preview
-@Composable
-private fun MainMenuPreview() {
-    AppTheme {
-        MainMenu(
-            selectedTab = MainTab.Gallery,
-            onTabClicked = {}
-        )
-    }
-}
+                                if (dragStart != null) {
+                                    val completed = drag(dragStart.id) { change ->
+                                        val deltaX = change.positionChange().x
+                                        change.consume()
+                                        dragValue = (dragValue + deltaX / tabWidthPx)
+                                            .coerceIn(0f, (MainTabs.size - 1).toFloat())
+                                        indicatorPosition.snapTo(dragValue)
+                                    }
 
+                                    isDragging = false
+                                    if (completed) {
+                                        val targetIndex = dragValue.roundToInt()
+                                            .coerceIn(0, MainTabs.lastIndex)
+                                        indicatorPosition.animateTo(
+                                            targetValue = targetIndex.toFloat(),
+                                            animationSpec = spring(
+                                                dampingRatio = 0.72f,
+                                                stiffness = 420f,
+                                            ),
+                                        )
+                                        onTabClickedState.value(MainTabs[targetIndex])
+                                    } else {
+                                        indicatorPosition.animateTo(
+                                            targetValue = selectedTabState.value.ordinal.toFloat(),
+                                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                                        )
+                                    }
+                                } else {
+                                    isDragging = false
+                                    onTabClickedState.value(selectedTabState.value)
+                                }
+                            } else {
+                                val tappedIndex = (down.position.x / tabWidthPx)
+                                    .toInt()
+                                    .coerceIn(0, MainTabs.lastIndex)
+                                val up = waitForUpOrCancellation(down)
+                                if (up != null) {
+                                    onTabClickedState.value(MainTabs[tappedIndex])
+                                }
+                            }
+                        }
+                    },
+                ),
+        ) {
+            val primaryGlass = Glass.Regular.copy(
+                blurRadius = 17.dp,
+                refractionHeight = 11.dp,
+                refractionAmount = 16.dp,
+                dispersion = 0.025f,
+                saturation = 1.24f,
+                brightness = 0.10f,
+                highlightIntensity = 1.05f,
+                shadowRadius = 25.dp,
+                shadowOffset = 6.dp,
+                shadowOpacity = 0.22f,
+            )
 
-@Composable
-private fun RowScope.MainNavItem(
-    selected: Boolean,
-    iconRes: Int,
-    label: String,
-    onClick: () -> Unit,
-    badgeCount: Int = 0,
-) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .glassEffect(
+                        backdrop = backdrop,
+                        glass = primaryGlass,
+                        shape = CircleShape,
+                    ),
+            )
 
-    NavigationBarItem(
-        selected = selected,
-        onClick = onClick,
-        icon = {
-            BadgedBox(
-                badge = {
-                    if (badgeCount > 0) {
-                        Badge {
-                            Text(badgeCount.toString())
+            Box(
+                modifier = Modifier
+                    .offset(x = tabWidth * indicatorPosition.value)
+                    .width(tabWidth)
+                    .height(indicatorHeight)
+                    .align(Alignment.CenterStart)
+                    .padding(horizontal = 3.dp)
+                    .glassEffect(
+                        backdrop = backdrop,
+                        glass = Glass.Regular.copy(
+                            blurRadius = 10.dp,
+                            refractionHeight = 15.dp,
+                            refractionAmount = 22.dp,
+                            dispersion = 0.055f,
+                            saturation = 1.34f,
+                            brightness = 0.035f,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            highlightIntensity = 1.32f,
+                            shadowRadius = 18.dp,
+                            shadowOffset = 4.dp,
+                            shadowOpacity = 0.28f,
+                            isInteractive = true,
+                        ),
+                        shape = RoundedCornerShape(28.dp),
+                        state = glassState,
+                    ),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                MainTabs.forEach { tab ->
+                    val isSelected = tab == selectedTab
+                    val iconTint by animateFloatAsState(
+                        targetValue = if (isSelected) 1f else 0.72f,
+                        animationSpec = tween(180),
+                        label = "tab-icon-tint-${tab.name}",
+                    )
+                    val iconScale by animateFloatAsState(
+                        targetValue = if (isSelected) 1.08f else 1f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+                        label = "tab-icon-scale-${tab.name}",
+                    )
+                    val iconColor = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        glassState.contentColor.copy(alpha = iconTint)
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .semantics {
+                                role = Role.Tab
+                                selected = isSelected
+                                onClick(label = when (tab) {
+                                    MainTab.Gallery -> "All files"
+                                    MainTab.Albums -> "Albums"
+                                    MainTab.Settings -> "Settings"
+                                }) {
+                                    onTabClickedState.value(tab)
+                                    true
+                                }
+                            },
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        val iconModifier = Modifier
+                            .size(24.dp)
+                            .scale(iconScale)
+
+                        when (tab) {
+                            MainTab.Gallery -> Icon(
+                                painter = painterResource(R.drawable.ic_nav_photos),
+                                contentDescription = null,
+                                modifier = iconModifier,
+                                tint = iconColor,
+                            )
+
+                            MainTab.Albums -> Icon(
+                                painter = painterResource(R.drawable.ic_nav_albums),
+                                contentDescription = null,
+                                modifier = iconModifier,
+                                tint = iconColor,
+                            )
+
+                            MainTab.Settings -> BadgedBox(
+                                badge = {
+                                    if (badgeCount > 0) {
+                                        Badge { Text(badgeCount.toString()) }
+                                    }
+                                },
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_nav_settings),
+                                    contentDescription = null,
+                                    modifier = iconModifier,
+                                    tint = iconColor,
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = !isCompact,
+                            enter = fadeIn(animationSpec = tween(150)) +
+                                expandVertically(animationSpec = tween(180)),
+                            exit = fadeOut(animationSpec = tween(100)) +
+                                shrinkVertically(animationSpec = tween(130)),
+                        ) {
+                            Text(
+                                text = when (tab) {
+                                    MainTab.Gallery -> stringResource(R.string.gallery_all_photos_label)
+                                    MainTab.Albums -> stringResource(R.string.gallery_albums_label)
+                                    MainTab.Settings -> stringResource(R.string.menu_main_settings)
+                                },
+                                color = iconColor,
+                                fontSize = 11.sp,
+                                lineHeight = 13.sp,
+                                fontWeight = if (isSelected) {
+                                    androidx.compose.ui.text.font.FontWeight.SemiBold
+                                } else {
+                                    androidx.compose.ui.text.font.FontWeight.Medium
+                                },
+                                modifier = Modifier.padding(top = 3.dp),
+                            )
                         }
                     }
                 }
-            ) {
-                Icon(painter = painterResource(iconRes), contentDescription = label)
             }
-        },
-        label = {
-            Text(label)
-        },
-        alwaysShowLabel = true
-    )
+        }
+    }
 }
-
-val LocalMainMenuPadding = compositionLocalOf { PaddingValues() }
