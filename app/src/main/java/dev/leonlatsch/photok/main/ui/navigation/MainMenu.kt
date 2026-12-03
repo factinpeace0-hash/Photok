@@ -201,7 +201,7 @@ fun MainMenu(
                                     .toInt()
                                     .coerceIn(0, MainTabs.lastIndex)
                                 val up = waitForUpOrCancellation()
-                                if (up != null) {
+                                if (up != null && !wasHeldDuringGesture) {
                                     onTabClickedState.value(MainTabs[tappedIndex])
                                 }
                             }
@@ -358,7 +358,7 @@ fun MainMenu(
                         }
 
                         AnimatedVisibility(
-                            visible = isHeld,
+                            visible = !isCompact || isHeld,
                             enter = fadeIn(animationSpec = tween(150)) +
                                 expandVertically(animationSpec = tween(180)),
                             exit = fadeOut(animationSpec = tween(100)) +
