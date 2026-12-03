@@ -32,6 +32,7 @@ import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellati
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -47,10 +48,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +61,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -82,8 +86,11 @@ import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.glassEffectContainer
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val MainTabs = MainTab.entries
+
+val LocalMainMenuPadding = compositionLocalOf { PaddingValues() }
 
 @Composable
 fun MainMenu(
@@ -98,6 +105,7 @@ fun MainMenu(
     var isDragging by remember { mutableStateOf(false) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
     val selectedTabState = rememberUpdatedState(selectedTab)
+    val dragAnimationScope = rememberCoroutineScope()
 
     val barHeight by animateDpAsState(
         targetValue = if (isCompact) 58.dp else 76.dp,
@@ -150,7 +158,7 @@ fun MainMenu(
                                     change.consume()
                                     dragValue = (dragValue + overSlop / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                    indicatorPosition.snapTo(dragValue)
+                                    dragAnimationScope.launch { indicatorPosition.snapTo(dragValue) }
                                 }
 
                                 if (dragStart != null) {
@@ -159,26 +167,32 @@ fun MainMenu(
                                         change.consume()
                                         dragValue = (dragValue + deltaX / tabWidthPx)
                                             .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                        indicatorPosition.snapTo(dragValue)
+                                        dragAnimationScope.launch {
+                                            indicatorPosition.snapTo(dragValue)
+                                        }
                                     }
 
                                     isDragging = false
                                     if (completed) {
                                         val targetIndex = dragValue.roundToInt()
                                             .coerceIn(0, MainTabs.lastIndex)
-                                        indicatorPosition.animateTo(
-                                            targetValue = targetIndex.toFloat(),
-                                            animationSpec = spring(
-                                                dampingRatio = 0.72f,
-                                                stiffness = 420f,
-                                            ),
-                                        )
-                                        onTabClickedState.value(MainTabs[targetIndex])
+                                        dragAnimationScope.launch {
+                                            indicatorPosition.animateTo(
+                                                targetValue = targetIndex.toFloat(),
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.72f,
+                                                    stiffness = 420f,
+                                                ),
+                                            )
+                                            onTabClickedState.value(MainTabs[targetIndex])
+                                        }
                                     } else {
-                                        indicatorPosition.animateTo(
-                                            targetValue = selectedTabState.value.ordinal.toFloat(),
-                                            animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                                        )
+                                        dragAnimationScope.launch {
+                                            indicatorPosition.animateTo(
+                                                targetValue = selectedTabState.value.ordinal.toFloat(),
+                                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                                            )
+                                        }
                                     }
                                 } else {
                                     isDragging = false
@@ -188,7 +202,7 @@ fun MainMenu(
                                 val tappedIndex = (down.position.x / tabWidthPx)
                                     .toInt()
                                     .coerceIn(0, MainTabs.lastIndex)
-                                val up = waitForUpOrCancellation(down)
+                                val up = waitForUpOrCancellation()
                                 if (up != null) {
                                     onTabClickedState.value(MainTabs[tappedIndex])
                                 }
