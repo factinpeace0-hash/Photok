@@ -154,9 +154,9 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
     var accumulatedScroll by remember { mutableFloatStateOf(0f) }
-    val scrollThresholdPx = 12.dp.value * 1.0f
+    val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
 
-    val menuScrollConnection = remember {
+    val menuScrollConnection = remember(scrollThresholdPx) {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
