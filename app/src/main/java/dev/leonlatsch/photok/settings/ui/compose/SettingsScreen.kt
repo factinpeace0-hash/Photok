@@ -479,6 +479,23 @@ private fun SettingsPreferenceSections(
                 }
             }
         }
+
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Dimens.spacingMedium),
+        ) {
+            Text(
+                text = "Haseeb 🖤",
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(
+                    horizontal = Dimens.spacingMedium,
+                    vertical = 16.dp,
+                ),
+            )
+        }
     }
 }
 
