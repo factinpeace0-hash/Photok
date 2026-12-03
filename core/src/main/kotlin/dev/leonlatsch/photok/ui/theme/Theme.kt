@@ -2,7 +2,9 @@ package dev.leonlatsch.photok.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -11,6 +13,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+
+/**
+ * A restrained, iOS-inspired shape scale for Material components that do not provide
+ * a component-specific shape. Explicit shapes in feature screens remain unchanged.
+ */
+private val photokShapes = Shapes(
+    extraSmall = RoundedCornerShape(9.dp),
+    small = RoundedCornerShape(13.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(23.dp),
+    extraLarge = RoundedCornerShape(30.dp),
+)
 
 private val lightScheme = lightColorScheme(
     primary = primaryLight,
@@ -260,6 +275,7 @@ fun AppTheme(
 
   MaterialTheme(
     colorScheme = colorScheme,
+    shapes = photokShapes,
     content = content
   )
 }

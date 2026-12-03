@@ -44,7 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
@@ -156,9 +155,9 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
     var accumulatedScroll by remember { mutableFloatStateOf(0f) }
-    val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
+    val scrollThresholdPx = 12.dp.value * 1.0f
 
-    val menuScrollConnection = remember(scrollThresholdPx) {
+    val menuScrollConnection = remember {
         object : NestedScrollConnection {
             override fun onPostScroll(
                 consumed: Offset,
