@@ -14,7 +14,7 @@ require "fileutils"
 
 default_platform(:android)
 
-REPO = "leonlatsch/Photok".freeze
+REPO = ENV.fetch("GITHUB_REPOSITORY", "factinpeace0-hash/Photok").freeze
 
 platform :android do
   #
