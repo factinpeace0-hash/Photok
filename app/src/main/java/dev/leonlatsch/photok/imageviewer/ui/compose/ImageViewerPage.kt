@@ -76,13 +76,13 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import coil.compose.AsyncImagePainter
-import coil.compose.rememberConstraintsSizeResolver
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.Dimens
 import me.saket.telephoto.zoomable.EnabledZoomGestures
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -115,7 +115,7 @@ fun BoxScope.ImageViewerImagePage(
         )
     }
 
-    val sizeResolver = rememberConstraintsSizeResolver()
+    val sizeResolver = rememberEncryptedImageSizeResolver()
 
     Box(
         modifier = modifier
@@ -229,10 +229,10 @@ fun BoxScope.ImageViewerVideoPage(
     TopGradient(visible = uiState.inputs.showControls)
     BottomVideoGradient(visible = uiState.inputs.showControls)
 
-    val sliderOffset = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
-        20.dp
-    } else {
-        184.dp
+    val sliderOffset = when {
+        LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE -> 20.dp
+        uiState.items.size > 1 -> 184.dp
+        else -> 110.dp
     }
 
     AnimatedVisibility(

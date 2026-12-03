@@ -18,14 +18,74 @@ package dev.leonlatsch.photok.transcoding.compose
 
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Constraints
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
 import coil.request.ImageRequest
+import coil.size.Dimension
+import coil.size.Size
 import coil.size.SizeResolver
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+
+/**
+ * Coil 2-compatible layout-backed resolver. Requests wait for measured constraints and decode
+ * at the rendered size instead of the original image dimensions.
+ */
+@Stable
+class EncryptedImageSizeResolver : SizeResolver, LayoutModifier {
+    private val currentConstraints = MutableStateFlow<Constraints?>(null)
+
+    override suspend fun size(): Size = currentConstraints
+        .mapNotNull { constraints ->
+            if (constraints == null) return@mapNotNull null
+
+            val width = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
+                Dimension(constraints.maxWidth)
+            } else {
+                Dimension.Undefined
+            }
+            val height = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
+                Dimension(constraints.maxHeight)
+            } else {
+                Dimension.Undefined
+            }
+
+            if (width == Dimension.Undefined && height == Dimension.Undefined) {
+                null
+            } else {
+                Size(width, height)
+            }
+        }
+        .first()
+
+    override fun MeasureScope.measure(
+        measurable: Measurable,
+        constraints: Constraints,
+    ): MeasureResult {
+        currentConstraints.value = constraints
+        val placeable = measurable.measure(constraints)
+        return layout(placeable.width, placeable.height) {
+            placeable.place(0, 0)
+        }
+    }
+}
+
+@Composable
+fun rememberEncryptedImageSizeResolver(): EncryptedImageSizeResolver =
+    remember { EncryptedImageSizeResolver() }
 
 /**
  * Image Painter for encrypted images. Uses encrypted image fetcher if [LocalEncryptedImageLoader] provides it
