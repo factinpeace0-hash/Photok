@@ -58,9 +58,6 @@ val PrefsScreenConfig = PreferenceScreenConfig(
             summary = null,
             preferences = listOf(
                 AppPreferences.Feedback,
-                AppPreferences.SourceCode,
-                AppPreferences.Credits,
-                AppPreferences.Telemetry,
                 AppPreferences.About,
             ),
         ),
