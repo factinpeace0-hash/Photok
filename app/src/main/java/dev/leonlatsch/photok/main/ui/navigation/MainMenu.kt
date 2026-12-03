@@ -53,6 +53,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -87,6 +88,7 @@ import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.glassEffectContainer
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val MainTabs = MainTab.entries
 
@@ -105,8 +107,10 @@ fun MainMenu(
     var isDragging by remember { mutableStateOf(false) }
     var isHeld by remember { mutableStateOf(false) }
     var wasHeldDuringGesture by remember { mutableStateOf(false) }
+    var dragPosition by remember { mutableStateOf<Float?>(null) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
     val selectedTabState = rememberUpdatedState(selectedTab)
+    val dragAnimationScope = rememberCoroutineScope()
 
     val barHeight by animateDpAsState(
         targetValue = when {
@@ -148,47 +152,56 @@ fun MainMenu(
                         awaitEachGesture {
                             wasHeldDuringGesture = false
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            val indicatorLeft = indicatorPosition.value * tabWidthPx
+                            val currentIndicatorPosition = dragPosition ?: indicatorPosition.value
+                            val indicatorLeft = currentIndicatorPosition * tabWidthPx
                             val isPressingIndicator =
                                 down.position.x >= indicatorLeft &&
                                     down.position.x <= indicatorLeft + tabWidthPx
 
                             if (isPressingIndicator) {
-                                var dragValue = indicatorPosition.value
+                                var dragValue = currentIndicatorPosition
                                 val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
                                     isDragging = true
                                     change.consume()
                                     dragValue = (dragValue + overSlop / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
+                                    dragPosition = dragValue
                                 }
 
                                 if (dragStart != null) {
-                                    indicatorPosition.snapTo(dragValue)
                                     val completed = drag(dragStart.id) { change ->
                                         val deltaX = change.positionChange().x
                                         change.consume()
                                         dragValue = (dragValue + deltaX / tabWidthPx)
                                             .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                        indicatorPosition.snapTo(dragValue)
+                                        dragPosition = dragValue
                                     }
 
                                     isDragging = false
                                     if (completed) {
                                         val targetIndex = dragValue.roundToInt()
                                             .coerceIn(0, MainTabs.lastIndex)
-                                        indicatorPosition.animateTo(
-                                            targetValue = targetIndex.toFloat(),
-                                            animationSpec = spring(
-                                                dampingRatio = 0.78f,
-                                                stiffness = 500f,
-                                            ),
-                                        )
-                                        onTabClickedState.value(MainTabs[targetIndex])
+                                        dragAnimationScope.launch {
+                                            indicatorPosition.snapTo(dragValue)
+                                            dragPosition = null
+                                            indicatorPosition.animateTo(
+                                                targetValue = targetIndex.toFloat(),
+                                                animationSpec = spring(
+                                                    dampingRatio = 0.78f,
+                                                    stiffness = 500f,
+                                                ),
+                                            )
+                                            onTabClickedState.value(MainTabs[targetIndex])
+                                        }
                                     } else {
-                                        indicatorPosition.animateTo(
-                                            targetValue = selectedTabState.value.ordinal.toFloat(),
-                                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
-                                        )
+                                        dragAnimationScope.launch {
+                                            indicatorPosition.snapTo(dragValue)
+                                            dragPosition = null
+                                            indicatorPosition.animateTo(
+                                                targetValue = selectedTabState.value.ordinal.toFloat(),
+                                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+                                            )
+                                        }
                                     }
                                 } else {
                                     isDragging = false
@@ -236,7 +249,7 @@ fun MainMenu(
                 modifier = Modifier
                     .offset {
                     IntOffset(
-                        x = (tabWidthPx * indicatorPosition.value).roundToInt(),
+                        x = (tabWidthPx * (dragPosition ?: indicatorPosition.value)).roundToInt(),
                         y = 0,
                     )
                 }
