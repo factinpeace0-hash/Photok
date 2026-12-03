@@ -66,7 +66,7 @@ class GalleryViewModel @Inject constructor(
         sortFlow,
     ) { photos, showAlbumSelection, sort ->
         galleryUiStateFactory.create(photos, showAlbumSelection, sort)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), GalleryUiState.Empty)
+    }.stateIn(viewModelScope, SharingStarted.Lazily, GalleryUiState.Empty)
 
     private val eventsChannel = Channel<GalleryNavigationEvent>(Channel.UNLIMITED)
     val eventsFlow = eventsChannel.receiveAsFlow()

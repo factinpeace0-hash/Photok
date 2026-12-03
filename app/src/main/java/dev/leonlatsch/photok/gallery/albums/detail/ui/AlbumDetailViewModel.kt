@@ -87,7 +87,7 @@ class AlbumDetailViewModel @AssistedInject constructor(
             sort = sort,
             pinnedPhotoIds = pinnedIds,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), AlbumDetailUiState())
+    }.stateIn(viewModelScope, SharingStarted.Lazily, AlbumDetailUiState())
 
 
     private val navEventsChannel = Channel<AlbumDetailNavigator.NavigationEvent>(Channel.UNLIMITED)

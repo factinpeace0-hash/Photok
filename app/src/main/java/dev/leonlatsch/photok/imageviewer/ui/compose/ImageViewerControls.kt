@@ -228,11 +228,11 @@ fun ImageViewerControls(
                 exit = fadeOut(),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 104.dp),
+                    .padding(bottom = 88.dp),
             ) {
                 LazyRow(
                     state = filmstripState,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     itemsIndexed(
@@ -251,16 +251,16 @@ fun ImageViewerControls(
 
                         Box(
                             modifier = Modifier
-                                .size(width = 52.dp, height = 64.dp)
-                                .clip(RoundedCornerShape(9.dp))
+                                .size(width = 44.dp, height = 54.dp)
+                                .clip(RoundedCornerShape(7.dp))
                                 .border(
-                                    width = if (index == currentPageIndex) 2.dp else 1.dp,
+                                    width = if (index == currentPageIndex) 1.5.dp else 1.dp,
                                     color = if (index == currentPageIndex) {
                                         Color.White
                                     } else {
                                         Color.White.copy(alpha = 0.22f)
                                     },
-                                    shape = RoundedCornerShape(9.dp),
+                                    shape = RoundedCornerShape(7.dp),
                                 )
                                 .clickable(role = Role.Button) { onSelectPage(index) },
                         ) {

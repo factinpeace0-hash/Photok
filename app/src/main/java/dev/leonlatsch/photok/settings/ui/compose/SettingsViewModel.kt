@@ -63,7 +63,7 @@ class SettingsViewModel @Inject constructor(
         )
     }.stateIn(
         scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(),
+        started = SharingStarted.Lazily,
         initialValue = SettingsUiState(
             preferencesValues = config.values,
             proFeaturesActive = proFeaturesActive.get(),

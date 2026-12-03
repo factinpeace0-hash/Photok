@@ -28,6 +28,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -53,7 +54,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -71,6 +71,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.Badge
@@ -86,7 +87,6 @@ import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.glassEffectContainer
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private val MainTabs = MainTab.entries
 
@@ -103,20 +103,21 @@ fun MainMenu(
     val selectedIndex = selectedTab.ordinal
     val indicatorPosition = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
+    var isHeld by remember { mutableStateOf(false) }
+    var wasHeldDuringGesture by remember { mutableStateOf(false) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
     val selectedTabState = rememberUpdatedState(selectedTab)
-    val dragAnimationScope = rememberCoroutineScope()
 
     val barHeight by animateDpAsState(
-        targetValue = if (isCompact) 58.dp else 76.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        targetValue = when {
+            isHeld -> 70.dp
+            isCompact -> 48.dp
+            else -> 54.dp
+        },
+        animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
     )
-    val indicatorHeight by animateDpAsState(
-        targetValue = if (isCompact) 46.dp else 60.dp,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
-        label = "liquid-tab-indicator-height",
-    )
+    val indicatorHeight = barHeight - 4.dp
     val glassState = rememberGlassEffectState()
     val badgeCount = rememberIntruderWarningCount()
 
@@ -133,7 +134,7 @@ fun MainMenu(
         modifier = modifier
             .fillMaxWidth()
             .height(barHeight)
-            .glassEffectContainer(spacing = 6.dp),
+            .glassEffectContainer(spacing = 2.dp),
     ) {
         val tabWidth = maxWidth / MainTabs.size
         val density = LocalDensity.current
@@ -145,6 +146,7 @@ fun MainMenu(
                 .then(
                     Modifier.pointerInput(tabWidthPx, selectedTab) {
                         awaitEachGesture {
+                            wasHeldDuringGesture = false
                             val down = awaitFirstDown(requireUnconsumed = false)
                             val indicatorLeft = indicatorPosition.value * tabWidthPx
                             val isPressingIndicator =
@@ -158,45 +160,41 @@ fun MainMenu(
                                     change.consume()
                                     dragValue = (dragValue + overSlop / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                    dragAnimationScope.launch { indicatorPosition.snapTo(dragValue) }
                                 }
 
                                 if (dragStart != null) {
+                                    indicatorPosition.snapTo(dragValue)
                                     val completed = drag(dragStart.id) { change ->
                                         val deltaX = change.positionChange().x
                                         change.consume()
                                         dragValue = (dragValue + deltaX / tabWidthPx)
                                             .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                        dragAnimationScope.launch {
-                                            indicatorPosition.snapTo(dragValue)
-                                        }
+                                        indicatorPosition.snapTo(dragValue)
                                     }
 
                                     isDragging = false
                                     if (completed) {
                                         val targetIndex = dragValue.roundToInt()
                                             .coerceIn(0, MainTabs.lastIndex)
-                                        dragAnimationScope.launch {
-                                            indicatorPosition.animateTo(
-                                                targetValue = targetIndex.toFloat(),
-                                                animationSpec = spring(
-                                                    dampingRatio = 0.72f,
-                                                    stiffness = 420f,
-                                                ),
-                                            )
-                                            onTabClickedState.value(MainTabs[targetIndex])
-                                        }
+                                        indicatorPosition.animateTo(
+                                            targetValue = targetIndex.toFloat(),
+                                            animationSpec = spring(
+                                                dampingRatio = 0.78f,
+                                                stiffness = 500f,
+                                            ),
+                                        )
+                                        onTabClickedState.value(MainTabs[targetIndex])
                                     } else {
-                                        dragAnimationScope.launch {
-                                            indicatorPosition.animateTo(
-                                                targetValue = selectedTabState.value.ordinal.toFloat(),
-                                                animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
-                                            )
-                                        }
+                                        indicatorPosition.animateTo(
+                                            targetValue = selectedTabState.value.ordinal.toFloat(),
+                                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
+                                        )
                                     }
                                 } else {
                                     isDragging = false
-                                    onTabClickedState.value(selectedTabState.value)
+                                    if (!wasHeldDuringGesture) {
+                                        onTabClickedState.value(selectedTabState.value)
+                                    }
                                 }
                             } else {
                                 val tappedIndex = (down.position.x / tabWidthPx)
@@ -212,16 +210,16 @@ fun MainMenu(
                 ),
         ) {
             val primaryGlass = Glass.Regular.copy(
-                blurRadius = 17.dp,
-                refractionHeight = 11.dp,
-                refractionAmount = 16.dp,
-                dispersion = 0.025f,
-                saturation = 1.24f,
-                brightness = 0.10f,
-                highlightIntensity = 1.05f,
-                shadowRadius = 25.dp,
-                shadowOffset = 6.dp,
-                shadowOpacity = 0.22f,
+                blurRadius = 6.dp,
+                refractionHeight = 4.dp,
+                refractionAmount = 6.dp,
+                dispersion = 0.006f,
+                saturation = 1.12f,
+                brightness = 0.05f,
+                highlightIntensity = 0.76f,
+                shadowRadius = 12.dp,
+                shadowOffset = 3.dp,
+                shadowOpacity = 0.14f,
             )
 
             Box(
@@ -236,7 +234,12 @@ fun MainMenu(
 
             Box(
                 modifier = Modifier
-                    .offset(x = tabWidth * indicatorPosition.value)
+                    .offset {
+                    IntOffset(
+                        x = (tabWidthPx * indicatorPosition.value).roundToInt(),
+                        y = 0,
+                    )
+                }
                     .width(tabWidth)
                     .height(indicatorHeight)
                     .align(Alignment.CenterStart)
@@ -244,17 +247,17 @@ fun MainMenu(
                     .glassEffect(
                         backdrop = backdrop,
                         glass = Glass.Regular.copy(
-                            blurRadius = 10.dp,
-                            refractionHeight = 15.dp,
-                            refractionAmount = 22.dp,
-                            dispersion = 0.055f,
-                            saturation = 1.34f,
-                            brightness = 0.035f,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                            highlightIntensity = 1.32f,
-                            shadowRadius = 18.dp,
-                            shadowOffset = 4.dp,
-                            shadowOpacity = 0.28f,
+                            blurRadius = 3.dp,
+                            refractionHeight = 5.dp,
+                            refractionAmount = 6.dp,
+                            dispersion = 0.01f,
+                            saturation = 1.12f,
+                            brightness = 0.04f,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
+                            highlightIntensity = 0.92f,
+                            shadowRadius = 10.dp,
+                            shadowOffset = 2.dp,
+                            shadowOpacity = 0.18f,
                             isInteractive = true,
                         ),
                         shape = RoundedCornerShape(28.dp),
@@ -290,6 +293,20 @@ fun MainMenu(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
+                            .pointerInput(tab) {
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(requireUnconsumed = false)
+                                    if (awaitLongPressOrCancellation(down.id) != null) {
+                                        wasHeldDuringGesture = true
+                                        isHeld = true
+                                        try {
+                                            waitForUpOrCancellation()
+                                        } finally {
+                                            isHeld = false
+                                        }
+                                    }
+                                }
+                            }
                             .semantics {
                                 role = Role.Tab
                                 selected = isSelected
@@ -306,7 +323,7 @@ fun MainMenu(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         val iconModifier = Modifier
-                            .size(24.dp)
+                            .size(26.dp)
                             .scale(iconScale)
 
                         when (tab) {
@@ -341,7 +358,7 @@ fun MainMenu(
                         }
 
                         AnimatedVisibility(
-                            visible = !isCompact,
+                            visible = isHeld,
                             enter = fadeIn(animationSpec = tween(150)) +
                                 expandVertically(animationSpec = tween(180)),
                             exit = fadeOut(animationSpec = tween(100)) +

@@ -83,8 +83,8 @@ private val RoutesWithMenu = listOfNotNull(
     AppRoute.DevSettings.takeIf { BuildConfig.DEBUG },
 )
 
-private val ExpandedMenuHeight = 76.dp
-private val MenuBottomSpacing = 10.dp
+private val ExpandedMenuHeight = 70.dp
+private val MenuBottomSpacing = 8.dp
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
