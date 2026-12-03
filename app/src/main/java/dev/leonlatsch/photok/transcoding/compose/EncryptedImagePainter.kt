@@ -23,6 +23,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
 import coil.request.ImageRequest
+import coil.size.SizeResolver
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 
@@ -34,6 +35,7 @@ fun rememberEncryptedImagePainter(
     data: EncryptedImageRequestData,
     @DrawableRes placeholder: Int = R.color.lightGray,
     placeholderMemoryCacheKey: String? = null,
+    sizeResolver: SizeResolver? = null,
 ): AsyncImagePainter {
     val context = LocalContext.current
 
@@ -42,6 +44,9 @@ fun rememberEncryptedImagePainter(
             .data(data)
             .placeholder(placeholder)
             .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+            .apply {
+                if (sizeResolver != null) size(sizeResolver)
+            }
             .fallback(R.color.design_default_color_error)
             .error(R.color.design_default_color_error)
             .build(),

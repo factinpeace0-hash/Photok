@@ -77,6 +77,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import coil.compose.rememberConstraintsSizeResolver
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.model.database.entity.PhotoType
@@ -310,7 +311,11 @@ private fun PhotoGrid(
             }
         }
 
-        items(photos, key = { it.uuid }) {
+        items(
+            items = photos,
+            key = { it.uuid },
+            contentType = { "photo_tile" },
+        ) {
             GalleryPhotoTile(
                 photoTile = it,
                 multiSelectionActive = multiSelectionState.isActive.value,
@@ -397,10 +402,14 @@ private fun GalleryPhotoTile(
                 )
             }
 
+            val sizeResolver = rememberConstraintsSizeResolver()
             Image(
-                painter = rememberEncryptedImagePainter(requestData),
+                painter = rememberEncryptedImagePainter(
+                    data = requestData,
+                    sizeResolver = sizeResolver,
+                ),
                 contentDescription = photoTile.fileName,
-                modifier = contentModifier,
+                modifier = contentModifier.then(sizeResolver),
                 contentScale = ContentScale.Crop,
             )
         }

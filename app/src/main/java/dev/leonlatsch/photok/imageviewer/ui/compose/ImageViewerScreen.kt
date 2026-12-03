@@ -32,6 +32,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -61,6 +62,7 @@ import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -109,13 +111,22 @@ fun ImageViewerScreen(
         }
 
         val pagerState = rememberPagerState { uiState.items.size }
+        val viewerScope = rememberCoroutineScope()
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
         var pagerInitialized by rememberSaveable(photoUuid) { mutableStateOf(false) }
 
-        val currentItem by remember {
+        val currentItem by remember(uiState.items, anchoredPhotoUuid, pagerState.settledPage) {
             derivedStateOf {
                 uiState.items.find { it.photo.uuid == anchoredPhotoUuid }
                     ?: uiState.items.getOrNull(pagerState.settledPage)
+            }
+        }
+
+        val currentPageIndex by remember(uiState.items, currentItem?.photo?.uuid) {
+            derivedStateOf {
+                uiState.items.indexOfFirst { it.photo.uuid == currentItem?.photo?.uuid }
+                    .takeIf { it >= 0 }
+                    ?: pagerState.settledPage
             }
         }
 
@@ -214,11 +225,9 @@ fun ImageViewerScreen(
 
         // Update state.position while playing
         LaunchedEffect(player, exoPlayerState.isScrubbing, exoPlayerState.isPlaying) {
-            val delay = 1000L / 60 // 60 FPS controls update
-
             while (isActive && !exoPlayerState.isScrubbing && exoPlayerState.isPlaying) {
                 exoPlayerState.position = player.currentPosition
-                delay(delay)
+                delay(50L)
             }
         }
 
@@ -267,6 +276,7 @@ fun ImageViewerScreen(
 
         HorizontalPager(
             state = pagerState,
+            key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
             beyondViewportPageCount = 1,
         ) { pageIndex ->
             val item = uiState.items[pageIndex]
@@ -275,6 +285,7 @@ fun ImageViewerScreen(
                 when (item) {
                     is ImageViewerItem.Image -> ImageViewerImagePage(
                         item = item,
+                        isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                         uiState = uiState,
                         handleUiEvent = handleUiEvent,
                     )
@@ -295,6 +306,13 @@ fun ImageViewerScreen(
         ImageViewerControls(
             showControls = uiState.inputs.showControls,
             currentItem = currentItem,
+            items = uiState.items,
+            currentPageIndex = currentPageIndex,
+            onSelectPage = { index ->
+                viewerScope.launch {
+                    pagerState.animateScrollToPage(index)
+                }
+            },
             handleUiEvent = handleUiEvent,
             uiState = uiState,
             onBack = navigator::goBack,
@@ -315,17 +333,21 @@ private fun ControlsPreview() {
                 .fillMaxSize()
                 .background(Color.Blue)
         ) {
+            val previewItem = ImageViewerItem.Image(
+                photo = Photo(
+                    fileName = "Preview File aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    importedAt = System.currentTimeMillis(),
+                    type = PhotoType.JPEG,
+                    size = 512L,
+                    lastModified = null,
+                )
+            )
             ImageViewerControls(
                 showControls = true,
-                currentItem = ImageViewerItem.Image(
-                    photo = Photo(
-                        fileName = "Preview File aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                        importedAt = System.currentTimeMillis(),
-                        type = PhotoType.JPEG,
-                        size = 512L,
-                        lastModified = null,
-                    )
-                ),
+                currentItem = previewItem,
+                items = listOf(previewItem),
+                currentPageIndex = 0,
+                onSelectPage = {},
                 uiState = ImageViewerUiState(),
                 handleUiEvent = {},
                 onBack = {},

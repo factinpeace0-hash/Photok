@@ -25,6 +25,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +38,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,6 +55,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +65,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -66,12 +75,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import coil.compose.rememberConstraintsSizeResolver
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.components.AlbumPickerDialog
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import dev.leonlatsch.photok.ui.components.RoundedDropdownMenu
@@ -83,6 +95,9 @@ import dev.leonlatsch.photok.uicomponnets.Dialogs
 fun ImageViewerControls(
     showControls: Boolean,
     currentItem: ImageViewerItem?,
+    items: List<ImageViewerItem>,
+    currentPageIndex: Int,
+    onSelectPage: (Int) -> Unit,
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     onBack: () -> Unit,
@@ -192,6 +207,81 @@ fun ImageViewerControls(
 
             val configuration = LocalConfiguration.current
 
+            val filmstripState = rememberLazyListState()
+            val showFilmstrip by remember(configuration.orientation, showControls, currentItem, items.size) {
+                derivedStateOf {
+                    showControls &&
+                        items.size > 1 &&
+                        !(currentItem is ImageViewerItem.Video && configuration.orientation == ORIENTATION_LANDSCAPE)
+                }
+            }
+
+            LaunchedEffect(currentPageIndex, showFilmstrip) {
+                if (showFilmstrip && currentPageIndex >= 0) {
+                    filmstripState.scrollToItem((currentPageIndex - 3).coerceAtLeast(0))
+                }
+            }
+
+            AnimatedVisibility(
+                visible = showFilmstrip,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 104.dp),
+            ) {
+                LazyRow(
+                    state = filmstripState,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    itemsIndexed(
+                        items = items,
+                        key = { _, item -> item.photo.uuid },
+                        contentType = { _, _ -> "viewer_filmstrip_thumbnail" },
+                    ) { index, item ->
+                        val photo = item.photo
+                        val thumbnailRequest = remember(photo.uuid, photo.type) {
+                            EncryptedImageRequestData.Thumbnail(
+                                uuid = photo.uuid,
+                                type = photo.type,
+                            )
+                        }
+                        val sizeResolver = rememberConstraintsSizeResolver()
+
+                        Box(
+                            modifier = Modifier
+                                .size(width = 52.dp, height = 64.dp)
+                                .clip(RoundedCornerShape(9.dp))
+                                .border(
+                                    width = if (index == currentPageIndex) 2.dp else 1.dp,
+                                    color = if (index == currentPageIndex) {
+                                        Color.White
+                                    } else {
+                                        Color.White.copy(alpha = 0.22f)
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                )
+                                .clickable(role = Role.Button) { onSelectPage(index) },
+                        ) {
+                            Image(
+                                painter = rememberEncryptedImagePainter(
+                                    data = thumbnailRequest,
+                                    placeholder = android.R.color.black,
+                                    placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
+                                    sizeResolver = sizeResolver,
+                                ),
+                                contentDescription = photo.fileName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(sizeResolver),
+                            )
+                        }
+                    }
+                }
+            }
+
             val showButtons by remember(configuration.orientation, showControls, currentItem) {
                 derivedStateOf {
                     when (currentItem) {
@@ -213,7 +303,15 @@ fun ImageViewerControls(
                 ) {
                     Row(
                         horizontalArrangement = Arrangement.SpaceEvenly,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(28.dp))
+                            .background(Color.White.copy(alpha = 0.09f))
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(28.dp),
+                            )
                     ) {
 
                         BottomActionItem(

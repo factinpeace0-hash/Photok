@@ -43,11 +43,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 
 sealed interface ImageViewerUiEvent {
     data class ConfirmDelete(val item: ImageViewerItem) : ImageViewerUiEvent
@@ -77,7 +78,7 @@ data class ImageViewerUiState(
     val inputs: Inputs = Inputs(),
 ) {
     data class Inputs(
-        val showControls: Boolean = false,
+        val showControls: Boolean = true,
         val currentDialog: Dialog? = null,
     )
 
@@ -106,25 +107,27 @@ class ImageViewerViewModel @AssistedInject constructor(
 
     private val inputs = MutableStateFlow(ImageViewerUiState.Inputs())
 
+    private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow().map { photos ->
+        photos.map { photo ->
+            if (photo.type.isVideo) {
+                ImageViewerItem.Video(
+                    photo = photo,
+                    mediaItem = createMediaItem(photo)
+                )
+            } else {
+                ImageViewerItem.Image(photo)
+            }
+        }
+    }
+
     val uiState = combine(
-        createPhotosFlow(),
+        itemsFlow,
         createPinnedPhotoIdsFlow(),
         config.valuesFlow,
         inputs,
-    ) { photos, pinnedPhotoIds, configValues, inputs ->
+    ) { items, pinnedPhotoIds, configValues, inputs ->
         ImageViewerUiState(
-            items = photos.map { photo ->
-                if (photo.type.isVideo) {
-                    ImageViewerItem.Video(
-                        photo = photo,
-                        mediaItem = createMediaItem(photo)
-                    )
-                } else {
-                    ImageViewerItem.Image(
-                        photo = photo
-                    )
-                }
-            },
+            items = items,
             albumUuid = albumUuid,
             pinnedPhotoIds = pinnedPhotoIds,
             loopVideos = configValues.getOrDefault(Config.IMAGE_VIEWER_LOOP_VIDEO, false) as Boolean,
@@ -198,20 +201,21 @@ class ImageViewerViewModel @AssistedInject constructor(
         ProgressiveMediaSource.Factory(factory)
     }
 
-    private fun createPhotosFlow(): Flow<List<Photo>> {
-        val sort = runBlocking {
-            sortRepository.getSortForAlbum(albumUuid) ?: SortConfig.defaultFor(albumUuid)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun createPhotosFlow(): Flow<List<Photo>> =
+        sortRepository.observeSortFor(
+            albumUuid = albumUuid,
+            default = SortConfig.defaultFor(albumUuid),
+        ).flatMapLatest { sort ->
+            if (albumUuid == null) {
+                photoRepository.observeAll(sort)
+            } else {
+                albumRepository.observeAlbumWithPhotos(
+                    uuid = albumUuid,
+                    sort = sort,
+                ).map { it.files }
+            }
         }
-
-        return if (albumUuid == null) {
-            photoRepository.observeAll(sort)
-        } else {
-            albumRepository.observeAlbumWithPhotos(
-                uuid = albumUuid,
-                sort = sort
-            ).map { it.files }
-        }
-    }
 
     private fun createPinnedPhotoIdsFlow(): Flow<Set<String>> =
         albumUuid?.let(albumRepository::observePinnedPhotoUUIDs) ?: flowOf(emptySet())

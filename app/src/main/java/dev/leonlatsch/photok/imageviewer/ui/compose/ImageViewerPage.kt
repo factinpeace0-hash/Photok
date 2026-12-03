@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -75,6 +76,7 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import coil.compose.AsyncImagePainter
+import coil.compose.rememberConstraintsSizeResolver
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
@@ -91,6 +93,7 @@ import java.util.Locale
 @Composable
 fun BoxScope.ImageViewerImagePage(
     item: ImageViewerItem.Image,
+    isCurrentItem: Boolean,
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -112,9 +115,12 @@ fun BoxScope.ImageViewerImagePage(
         )
     }
 
+    val sizeResolver = rememberConstraintsSizeResolver()
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .then(sizeResolver)
             .zoomable(
                 onClick = {
                     handleUiEvent(
@@ -125,28 +131,31 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        val painter = rememberEncryptedImagePainter(
-            data = requestData,
-            placeholder = android.R.color.transparent,
-        )
-
-        if (painter.state !is AsyncImagePainter.State.Success) {
-            Image(
-                painter = rememberEncryptedImagePainter(
-                    data = thumbnailRequestData,
-                    placeholder = android.R.color.black,
-                    placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
-                ),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-
         Image(
-            painter = painter,
-            contentDescription = photo.fileName,
+            painter = rememberEncryptedImagePainter(
+                data = thumbnailRequestData,
+                placeholder = android.R.color.black,
+                placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
+                sizeResolver = sizeResolver,
+            ),
+            contentDescription = null,
             modifier = Modifier.fillMaxSize(),
         )
+
+        if (isCurrentItem) {
+            val painter = rememberEncryptedImagePainter(
+                data = requestData,
+                placeholder = android.R.color.transparent,
+            )
+
+            if (painter.state is AsyncImagePainter.State.Success) {
+                Image(
+                    painter = painter,
+                    contentDescription = photo.fileName,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     }
 
     TopGradient(visible = uiState.inputs.showControls)
@@ -176,19 +185,26 @@ fun BoxScope.ImageViewerVideoPage(
             ) {
                 val photo = item.photo
 
-                val requestData = remember(photo) {
-
-                    EncryptedImageRequestData.VaultFile(
-                        internalFileName = photo.internalVideoPreviewFileName,
-                        mimeType = photo.type.mimeType,
-                        playAnimation = false,
-                    )
+                val previewRequest = remember(photo, isCurrentItem) {
+                    if (isCurrentItem) {
+                        EncryptedImageRequestData.VaultFile(
+                            internalFileName = photo.internalVideoPreviewFileName,
+                            mimeType = photo.type.mimeType,
+                            playAnimation = false,
+                        )
+                    } else {
+                        EncryptedImageRequestData.Thumbnail(
+                            uuid = photo.uuid,
+                            type = photo.type,
+                        )
+                    }
                 }
 
                 Image(
                     painter = rememberEncryptedImagePainter(
-                        data = requestData,
+                        data = previewRequest,
                         placeholder = android.R.color.black,
+                        placeholderMemoryCacheKey = (previewRequest as? EncryptedImageRequestData.Thumbnail)?.memoryCacheKey,
                     ),
                     contentDescription = photo.fileName,
                     modifier = modifier.fillMaxSize()
@@ -216,7 +232,7 @@ fun BoxScope.ImageViewerVideoPage(
     val sliderOffset = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) {
         20.dp
     } else {
-        110.dp
+        184.dp
     }
 
     AnimatedVisibility(
@@ -233,157 +249,153 @@ fun BoxScope.ImageViewerVideoPage(
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
     ) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+        val formattedPosition = remember(exoPlayerState.position, isCurrentItem) {
+            if (isCurrentItem) exoPlayerState.position.toVideoTime() else "00:00"
+        }
+        val formattedDuration = remember(exoPlayerState.duration, isCurrentItem) {
+            if (isCurrentItem) exoPlayerState.duration.toVideoTime() else "00:00"
+        }
+
+        val safePosition by remember(isCurrentItem) {
+            derivedStateOf {
+                if (isCurrentItem) {
+                    exoPlayerState.position.coerceAtMost(exoPlayerState.duration)
+                } else {
+                    0L
+                }
+            }
+        }
+
+        val safeDuration by remember(isCurrentItem) {
+            derivedStateOf {
+                if (isCurrentItem) {
+                    exoPlayerState.duration.coerceAtLeast(minimumValue = 0L)
+                } else {
+                    1L
+                }
+            }
+        }
+
+        val sliderColors = SliderDefaults.colors(
+            thumbColor = Color.White,
+            activeTrackColor = Color.White,
+            inactiveTrackColor = Color.White.copy(alpha = 0.4f)
+        )
+        var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp),
         ) {
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp)
-            ) {
-                AnimatedContent(
-                    targetState = exoPlayerState.isPlaying,
-                    transitionSpec = {
-                        fadeIn() togetherWith fadeOut()
-                    },
-                ) { isPlaying ->
-                    val icon = if (isPlaying) {
-                        R.drawable.media3_icon_pause
-                    } else {
-                        R.drawable.media3_icon_play
-                    }
-                    IconButton(
-                        onClick = {
-                            if (isPlaying) {
-                                player.pause()
-                            } else {
-                                if (exoPlayerState.playbackState == Player.STATE_ENDED) {
-                                    player.seekTo(0L)
-                                }
-                                player.play()
+            AnimatedContent(
+                targetState = exoPlayerState.isPlaying,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+            ) { isPlaying ->
+                val icon = if (isPlaying) {
+                    R.drawable.media3_icon_pause
+                } else {
+                    R.drawable.media3_icon_play
+                }
+                IconButton(
+                    onClick = {
+                        if (isPlaying) {
+                            player.pause()
+                        } else {
+                            if (exoPlayerState.playbackState == Player.STATE_ENDED) {
+                                player.seekTo(0L)
                             }
-                        },
-                        enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE)
-                    ) {
-                        Icon(
-                            painter = painterResource(icon),
-                            contentDescription = stringResource(
-                                if (isPlaying) R.string.video_player_pause else R.string.video_player_play
-                            ),
-                        )
-                    }
-                }
-
-                val formattedPosition = remember(exoPlayerState.position, isCurrentItem) {
-                    if (isCurrentItem) {
-                        exoPlayerState.position.toVideoTime()
-                    } else {
-                        "00:00"
-                    }
-                }
-                val formattedDuration = remember(exoPlayerState.duration, isCurrentItem) {
-                    if (isCurrentItem) {
-                        exoPlayerState.duration.toVideoTime()
-                    } else {
-                        "00:00"
-                    }
-                }
-
-                Text(
-                    text = "$formattedPosition / $formattedDuration",
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-
-                AnimatedContent(
-                    targetState = uiState.muteVideoPlayer,
-                    transitionSpec = {
-                        fadeIn() togetherWith fadeOut()
+                            player.play()
+                        }
                     },
-                ) { isMute ->
-                    val icon = if (isMute) {
-                        R.drawable.media3_icon_volume_off
-                    } else {
-                        R.drawable.media3_icon_volume_up
-                    }
-                    IconButton(
-                        onClick = {
-                            handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer)
-                        },
-                        enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME)
-                    ) {
-                        Icon(
-                            painter = painterResource(icon),
-                            contentDescription = stringResource(
-                                if (isMute) R.string.video_player_unmute else R.string.video_player_mute
-                            )
+                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE)
+                ) {
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = stringResource(
+                            if (isPlaying) R.string.video_player_pause else R.string.video_player_play
+                        ),
+                    )
+                }
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(0.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 8.dp),
+                ) {
+                    Text(
+                        text = formattedPosition,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Start,
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    Text(
+                        text = formattedDuration,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.End,
+                    )
+                }
+
+                Slider(
+                    value = safePosition.toFloat(),
+                    onValueChange = {
+                        if (!exoPlayerState.isScrubbing) {
+                            wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
+                        }
+
+                        player.pause()
+                        exoPlayerState.isScrubbing = true
+                        exoPlayerState.position = it.toLong()
+                    },
+                    onValueChangeFinished = {
+                        player.seekTo(exoPlayerState.position)
+
+                        if (wasPlayingWhenStartedScrubbing) {
+                            player.play()
+                            wasPlayingWhenStartedScrubbing = false
+                        }
+
+                        exoPlayerState.isScrubbing = false
+                    },
+                    valueRange = 0f..safeDuration.toFloat(),
+                    colors = sliderColors,
+                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                )
+            }
+
+            AnimatedContent(
+                targetState = uiState.muteVideoPlayer,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+            ) { isMute ->
+                val icon = if (isMute) {
+                    R.drawable.media3_icon_volume_off
+                } else {
+                    R.drawable.media3_icon_volume_up
+                }
+                IconButton(
+                    onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
+                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME)
+                ) {
+                    Icon(
+                        painter = painterResource(icon),
+                        contentDescription = stringResource(
+                            if (isMute) R.string.video_player_unmute else R.string.video_player_mute
                         )
-                    }
+                    )
                 }
             }
-
-            val sliderColors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Color.White.copy(alpha = 0.4f)
-            )
-
-            val safePosition by remember(isCurrentItem) {
-                derivedStateOf {
-                    if (isCurrentItem) {
-                        exoPlayerState.position.coerceAtMost(exoPlayerState.duration)
-                    } else {
-                        0L
-                    }
-                }
-            }
-
-            val safeDuration by remember(isCurrentItem) {
-                derivedStateOf {
-                    if (isCurrentItem) {
-                        exoPlayerState.duration.coerceAtLeast(minimumValue = 0L)
-                    } else {
-                        1L
-                    }
-                }
-            }
-
-            var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
-
-            Slider(
-                value = safePosition.toFloat(),
-                onValueChange = {
-                    if (!exoPlayerState.isScrubbing) {
-                        wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
-                    }
-
-                    player.pause()
-                    exoPlayerState.isScrubbing = true
-                    exoPlayerState.position = it.toLong()
-                },
-                onValueChangeFinished = {
-                    player.seekTo(exoPlayerState.position)
-
-                    if (wasPlayingWhenStartedScrubbing) {
-                        player.play()
-                        wasPlayingWhenStartedScrubbing = false
-                    }
-
-                    exoPlayerState.isScrubbing = false
-                },
-                valueRange = 0f..safeDuration.toFloat(),
-                colors = sliderColors,
-                enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Dimens.spacingLarge)
-            )
         }
 
     }
