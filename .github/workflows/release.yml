@@ -55,6 +55,7 @@ jobs:
         run: bundle exec fastlane release_foss
 
   release-play:
+    if: github.repository == 'leonlatsch/Photok'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
