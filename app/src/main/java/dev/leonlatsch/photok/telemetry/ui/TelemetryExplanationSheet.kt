@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.telemetry.ui
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -77,18 +78,10 @@ private fun SheetContent(
         skipPartiallyExpanded = true
     )
 
-    ModalBottomSheet(
-        sheetState = state,
+    GlassPopupSheet(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        dragHandle = { GlassSheetDragHandle() },
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-
     ) {
-            GlassPopupWindowBlurEffect()
 
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
