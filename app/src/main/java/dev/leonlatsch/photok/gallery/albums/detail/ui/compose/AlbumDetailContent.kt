@@ -49,7 +49,7 @@ fun AlbumDetailContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    var showAlbumSelection by rememberSaveable(multiSelectionState.selectedItems) {
+    var showAlbumSelection by rememberSaveable(multiSelectionState.selectedItems.toSet()) {
         mutableStateOf(false)
     }
 

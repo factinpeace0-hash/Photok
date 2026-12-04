@@ -177,7 +177,7 @@ fun PhotoGallery(
             onDismissRequest = { showDeleteConfirmationDialog = false },
             text = stringResource(
                 R.string.delete_are_you_sure,
-                multiSelectionState.selectedItems.value.size
+                multiSelectionState.selectedItems.size
             ),
             onConfirm = {
                 onDelete()
@@ -194,7 +194,7 @@ fun PhotoGallery(
                 } else {
                     R.string.export_are_you_sure
                 },
-                multiSelectionState.selectedItems.value.size
+                multiSelectionState.selectedItems.size
             ),
             onConfirm = {
                 onExport(exportDirectoryUri)
