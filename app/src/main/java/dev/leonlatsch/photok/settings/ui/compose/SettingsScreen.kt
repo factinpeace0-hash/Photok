@@ -26,7 +26,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,10 +38,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.AlertDialog
@@ -358,10 +359,10 @@ fun SettingsContent(
     onOpenDevSettings: () -> Unit,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val scrollState = rememberScrollState()
+    val listState = rememberLazyListState()
 
     ScrollToTopEffect(scrollBehavior.state) {
-        scrollState.animateScrollTo(0)
+        listState.animateScrollToItem(0)
     }
 
     Scaffold(
@@ -394,7 +395,7 @@ fun SettingsContent(
             intruderWarningCount = intruderWarningCount,
             handleUiEvent = handleUiEvent,
             scrollBehavior = scrollBehavior,
-            scrollState = scrollState,
+            listState = listState,
             contentPadding = PaddingValues(
                 top = contentPadding.calculateTopPadding(),
                 bottom = LocalMainMenuPadding.current.calculateBottomPadding(),
@@ -411,23 +412,27 @@ private fun SettingsPreferenceSections(
     intruderWarningCount: Int,
     handleUiEvent: (SettingsUiEvent) -> Unit,
     scrollBehavior: TopAppBarScrollBehavior,
-    scrollState: ScrollState,
+    listState: LazyListState,
     contentPadding: PaddingValues,
 ) {
-    Column(
+    LazyColumn(
+        state = listState,
         verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
-        modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .verticalScroll(scrollState)
-            .padding(contentPadding)
+        contentPadding = contentPadding,
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) {
         if (!proFeaturesActive) {
-            ProSettingsBanner(
-                modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
-            )
+            item(key = "pro_settings_banner") {
+                ProSettingsBanner(
+                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
+                )
+            }
         }
 
-        for (section in sections) {
+        items(
+            items = sections,
+            key = { it.title },
+        ) { section ->
             PreferenceSectionView(section = section) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -494,21 +499,23 @@ private fun SettingsPreferenceSections(
             }
         }
 
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Dimens.spacingMedium),
-        ) {
-            Text(
-                text = "Haseeb 🖤",
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.padding(
-                    horizontal = Dimens.spacingMedium,
-                    vertical = 16.dp,
-                ),
-            )
+        item(key = "settings_footer") {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Dimens.spacingMedium),
+            ) {
+                Text(
+                    text = "Haseeb 🖤",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(
+                        horizontal = Dimens.spacingMedium,
+                        vertical = 16.dp,
+                    ),
+                )
+            }
         }
     }
 }
