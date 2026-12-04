@@ -54,6 +54,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumItem
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
 @Composable
@@ -117,10 +118,14 @@ fun AlbumTile(
                     )
                 }
 
+                val sizeResolver = rememberEncryptedImageSizeResolver()
                 Image(
-                    painter = rememberEncryptedImagePainter(requestData),
+                    painter = rememberEncryptedImagePainter(
+                        data = requestData,
+                        sizeResolver = sizeResolver,
+                    ),
                     contentDescription = album.name,
-                    modifier = contentModifier,
+                    modifier = contentModifier.then(sizeResolver),
                     contentScale = ContentScale.Crop,
                 )
             }
