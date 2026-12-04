@@ -126,6 +126,7 @@ fun RecoveryPhraseSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
         canDismiss = { canDismiss },
+        nativeStyle = true,
         onDismissBlocked = {
             Toast.makeText(context, R.string.recovery_phrase_save_warning, Toast.LENGTH_SHORT).show()
         },
