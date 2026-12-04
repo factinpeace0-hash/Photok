@@ -345,6 +345,15 @@ fun GlassPopupSheet(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { requestDismiss() },
+                            ),
+                    )
                     AnimatedVisibility(
                         visible = sheetVisible,
                         modifier = Modifier.fillMaxWidth(),
