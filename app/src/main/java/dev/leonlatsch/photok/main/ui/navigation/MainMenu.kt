@@ -231,8 +231,9 @@ fun MainMenu(
                                 }
 
                                 val targetIndex = lastTargetIndex
-                                dragPosition = null
                                 dragAnimationScope.launch {
+                                    indicatorPosition.snapTo(dragValue)
+                                    dragPosition = null
                                     indicatorPosition.animateTo(
                                         targetValue = targetIndex.toFloat(),
                                         animationSpec = spring(
