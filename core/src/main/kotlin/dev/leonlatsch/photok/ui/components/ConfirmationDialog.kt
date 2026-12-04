@@ -16,6 +16,8 @@
 
 package dev.leonlatsch.photok.ui.components
 
+import android.view.HapticFeedbackConstants
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.core.R
@@ -39,6 +42,7 @@ fun ConfirmationDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hapticView = LocalView.current
     GlassPopupDialog(
         visible = show,
         onDismissRequest = onDismissRequest,
@@ -57,11 +61,15 @@ fun ConfirmationDialog(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                GlassPopupActionButton(onClick = onDismissRequest) {
+                GlassPopupActionButton(onClick = {
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                    onDismissRequest()
+                }) {
                     Text(text = stringResource(R.string.common_no))
                 }
                 GlassPopupActionButton(
                     onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         onConfirm()
                         onDismissRequest()
                     },

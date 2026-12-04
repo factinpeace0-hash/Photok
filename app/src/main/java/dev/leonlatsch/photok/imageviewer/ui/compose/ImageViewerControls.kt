@@ -83,6 +83,9 @@ import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import dev.leonlatsch.photok.ui.components.RoundedDropdownMenu
+import dev.leonlatsch.photok.ui.PhotokHaptic
+import dev.leonlatsch.photok.ui.performPhotokHaptic
+import androidx.compose.ui.platform.LocalView
 import dev.leonlatsch.photok.ui.theme.Dimens
 import dev.leonlatsch.photok.uicomponnets.Dialogs
 
@@ -374,6 +377,7 @@ private fun MoreMenu(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val hapticView = LocalView.current
 
     RoundedDropdownMenu(
         expanded = visible,
@@ -465,6 +469,9 @@ private fun MoreMenu(
                 },
                 onClick = {
                     val newValue = !uiState.loopVideos
+                    hapticView.performPhotokHaptic(
+                        if (newValue) PhotokHaptic.TOGGLE_ON else PhotokHaptic.TOGGLE_OFF
+                    )
 
                     val message = if (newValue) {
                         loopingEnabledText

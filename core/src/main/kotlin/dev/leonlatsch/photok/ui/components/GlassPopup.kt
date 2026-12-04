@@ -49,6 +49,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -76,6 +77,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
@@ -351,6 +353,7 @@ fun GlassPopupSheet(
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
+    val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.90f
     val dragOffset = remember { Animatable(0f) }
     var sheetMounted by remember { mutableStateOf(visible) }
     var sheetVisible by remember { mutableStateOf(visible) }
@@ -425,6 +428,7 @@ fun GlassPopupSheet(
                     GlassPopupSurface(
                         modifier = modifier
                             .fillMaxWidth()
+                            .heightIn(max = maxSheetHeight)
                             .graphicsLayer { translationY = dragOffset.value },
                         shape = GlassSheetShape,
                     ) {
@@ -435,6 +439,14 @@ fun GlassPopupSheet(
                                     .height(36.dp)
                                     .pointerInput(visible) {
                                         detectVerticalDragGestures(
+                                            onDragStart = {
+                                                val dragHaptic = if (Build.VERSION.SDK_INT >= 34) {
+                                                    HapticFeedbackConstants.DRAG_START
+                                                } else {
+                                                    HapticFeedbackConstants.LONG_PRESS
+                                                }
+                                                view.performHapticFeedback(dragHaptic)
+                                            },
                                             onVerticalDrag = { change, dragAmount ->
                                                 change.consume()
                                                 scope.launch {
@@ -481,19 +493,33 @@ fun GlassPopupSheet(
                 }
             }
         }
-    } else if (visible) {
+    } else if (sheetMounted) {
         Dialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = { requestDismiss() },
             properties = glassDialogProperties(),
         ) {
             GlassPopupWindowBlurEffect(32.dp)
-            GlassPopupSurface(
-                modifier = modifier.fillMaxWidth(),
-                shape = GlassSheetShape,
+            AnimatedVisibility(
+                visible = sheetVisible,
+                enter = fadeIn(tween(170)) + slideInVertically(
+                    initialOffsetY = { it },
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                ),
+                exit = fadeOut(tween(150)) + slideOutVertically(
+                    targetOffsetY = { it },
+                    animationSpec = tween(180),
+                ),
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    GlassSheetDragHandle()
-                    content()
+                GlassPopupSurface(
+                    modifier = modifier
+                        .fillMaxWidth()
+                        .heightIn(max = maxSheetHeight),
+                    shape = GlassSheetShape,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        GlassSheetDragHandle()
+                        content()
+                    }
                 }
             }
         }
