@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -153,7 +152,7 @@ fun MainTabsScreen(homeTab: MainTab) {
     )
 
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
-    var accumulatedScroll by remember { mutableFloatStateOf(0f) }
+    val accumulatedScroll = remember { floatArrayOf(0f) }
     val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
 
     val menuScrollConnection = remember(scrollThresholdPx) {
@@ -166,13 +165,13 @@ fun MainTabsScreen(homeTab: MainTab) {
                 val deltaY = consumed.y
                 if (deltaY == 0f) return Offset.Zero
 
-                accumulatedScroll += deltaY
-                if (accumulatedScroll <= -scrollThresholdPx) {
-                    isMenuCompact = true
-                    accumulatedScroll = 0f
-                } else if (accumulatedScroll >= scrollThresholdPx) {
-                    isMenuCompact = false
-                    accumulatedScroll = 0f
+                accumulatedScroll[0] += deltaY
+                if (accumulatedScroll[0] <= -scrollThresholdPx) {
+                    if (!isMenuCompact) isMenuCompact = true
+                    accumulatedScroll[0] = 0f
+                } else if (accumulatedScroll[0] >= scrollThresholdPx) {
+                    if (isMenuCompact) isMenuCompact = false
+                    accumulatedScroll[0] = 0f
                 }
                 return Offset.Zero
             }
@@ -181,7 +180,7 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     LaunchedEffect(currentRoute, selectedTab) {
         isMenuCompact = false
-        accumulatedScroll = 0f
+        accumulatedScroll[0] = 0f
     }
 
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
