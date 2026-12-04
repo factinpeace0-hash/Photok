@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -164,8 +165,8 @@ internal fun ImageViewerFilmstrip(
 
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(),
-            exit = fadeOut(),
+            enter = fadeIn(animationSpec = tween(110)),
+            exit = fadeOut(animationSpec = tween(90)),
         ) {
             LazyRow(
                 state = filmstripState,
