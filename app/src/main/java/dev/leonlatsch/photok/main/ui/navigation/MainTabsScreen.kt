@@ -17,6 +17,10 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,7 +76,9 @@ import dev.leonlatsch.photok.ui.animation.slideForward
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.scrollEdgeEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 
 private val RoutesWithMenu = listOfNotNull(
     AppRoute.Gallery,
@@ -81,8 +87,9 @@ private val RoutesWithMenu = listOfNotNull(
     AppRoute.DevSettings.takeIf { BuildConfig.DEBUG },
 )
 
-private val ExpandedMenuHeight = 70.dp
-private val MenuBottomSpacing = 8.dp
+private val ExpandedMenuHeight = 76.dp
+private val CompactMenuReservedHeight = 60.dp
+private val MenuBottomSpacing = 12.dp
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
@@ -147,12 +154,9 @@ fun MainTabsScreen(homeTab: MainTab) {
     val statusBarTopInset = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
-    val reservedMenuSpace = PaddingValues(
-        bottom = ExpandedMenuHeight + navigationBarBottomInset + MenuBottomSpacing,
-    )
-
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
     val accumulatedScroll = remember { floatArrayOf(0f) }
+    val menuScrollIdle = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
 
     val menuScrollConnection = remember(scrollThresholdPx) {
@@ -165,6 +169,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                 val deltaY = consumed.y
                 if (deltaY == 0f) return Offset.Zero
 
+                menuScrollIdle.tryEmit(Unit)
                 accumulatedScroll[0] += deltaY
                 if (accumulatedScroll[0] <= -scrollThresholdPx) {
                     if (!isMenuCompact) isMenuCompact = true
@@ -178,11 +183,31 @@ fun MainTabsScreen(homeTab: MainTab) {
         }
     }
 
-    LaunchedEffect(currentRoute, selectedTab) {
-        isMenuCompact = false
-        accumulatedScroll[0] = 0f
+    LaunchedEffect(menuScrollIdle) {
+        menuScrollIdle.collectLatest {
+            delay(520)
+            isMenuCompact = false
+        }
     }
 
+    LaunchedEffect(currentRoute) {
+        val isTabRoot = currentRoute == AppRoute.Gallery ||
+            currentRoute == AppRoute.Albums ||
+            currentRoute == AppRoute.Settings
+        if (!isTabRoot) {
+            isMenuCompact = false
+            accumulatedScroll[0] = 0f
+        }
+    }
+
+    val menuBottomSpacing by animateDpAsState(
+        targetValue = if (isMenuCompact) 4.dp else MenuBottomSpacing,
+        label = "floating-menu-bottom-spacing",
+    )
+    val reservedMenuSpace = PaddingValues(
+        bottom = (if (isMenuCompact) CompactMenuReservedHeight else ExpandedMenuHeight) +
+            navigationBarBottomInset + menuBottomSpacing,
+    )
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
     CompositionLocalProvider(
@@ -206,9 +231,45 @@ fun MainTabsScreen(homeTab: MainTab) {
                             top = statusBarTopInset,
                             bottom = navigationBarBottomInset,
                         ),
-                    transitionSpec = { slideForward() },
-                    popTransitionSpec = { slideBackward() },
-                    predictivePopTransitionSpec = { slideBackward() },
+                    transitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val fromTab = from?.contentKey?.toString()?.substringBefore(':')
+                        val toTab = to?.contentKey?.toString()?.substringBefore(':')
+                        val switchingTabs = fromTab != null && toTab != null && fromTab != toTab
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (switchingTabs || crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideForward()
+                        }
+                    },
+                    popTransitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideBackward()
+                        }
+                    },
+                    predictivePopTransitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideBackward()
+                        }
+                    },
                 )
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
@@ -225,12 +286,14 @@ fun MainTabsScreen(homeTab: MainTab) {
                             selectedTab = tab
                         }
                     },
+                    onTabScrubbed = { tab ->
+                        selectedTab = tab
+                    },
                     backdrop = glassBackdrop,
                     isCompact = isMenuCompact,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing),
+                        .padding(bottom = navigationBarBottomInset + menuBottomSpacing),
                 )
             }
         }
