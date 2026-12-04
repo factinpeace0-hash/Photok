@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.gallery.components
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -94,10 +95,10 @@ fun ImportMenuBottomSheet(
             visible = true,
             onDismissRequest = onDismissRequest,
         ) {
-
+            val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
             ImportMenuDialogContent(
                 onImportChoice = onImportChoice,
-                onDismissRequest = onDismissRequest,
+                onDismissRequest = dismissSheet,
                 albumName = albumName,
             )
         }
