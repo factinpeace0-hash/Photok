@@ -106,6 +106,7 @@ private fun SheetContent(
     GlassPopupSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
+        nativeStyle = true,
     ) {
         val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
         LaunchedEffect(uiState.done) {
@@ -121,7 +122,7 @@ private fun SheetContent(
                 .padding(horizontal = Dimens.spacingLarge)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(R.string.change_password_title),
