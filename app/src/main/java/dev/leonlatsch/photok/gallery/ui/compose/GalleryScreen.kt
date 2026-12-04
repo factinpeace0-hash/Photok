@@ -26,6 +26,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,7 @@ import dev.leonlatsch.photok.gallery.ui.navigation.GalleryNavigator
 import dev.leonlatsch.photok.gallery.ui.navigation.PhotoActionsNavigator
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
@@ -55,6 +57,7 @@ import dev.leonlatsch.photok.sort.domain.SortConfig
 import dev.leonlatsch.photok.sort.ui.SortingMenu
 import dev.leonlatsch.photok.sort.ui.SortingMenuIconButton
 import dev.leonlatsch.photok.ui.ObserveAsEvents
+import dev.leonlatsch.photok.ui.components.SelectionModePill
 import dev.leonlatsch.photok.ui.uicomponents.AppName
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -73,6 +76,17 @@ fun GalleryScreen(
     ObserveAsEvents(viewModel.photoActions) { action ->
         fragmentActivity ?: return@ObserveAsEvents
         PhotoActionsNavigator.navigate(action, fragmentActivity, navigator)
+    }
+
+    val contentUiState = uiState as? GalleryUiState.Content
+    val photoIds = remember(contentUiState?.photos) {
+        contentUiState?.photos?.map { it.uuid } ?: emptyList()
+    }
+    val multiSelectionState = rememberMultiSelectionState(items = photoIds)
+    val onSelectionModeChanged = LocalSelectionModeChanged.current
+
+    LaunchedEffect(multiSelectionState.isActive.value) {
+        onSelectionModeChanged(multiSelectionState.isActive.value)
     }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -104,6 +118,7 @@ fun GalleryScreen(
                             sort = sort,
                             onClick = { showSortMenu = true },
                         )
+                        SelectionModePill(multiSelectionState)
 
                         SortingMenu(
                             config = SortConfig.Gallery,
@@ -131,10 +146,6 @@ fun GalleryScreen(
 
             is GalleryUiState.Content -> {
                 val contentUiState = uiState as GalleryUiState.Content
-                val photoIds = remember(contentUiState.photos) {
-                    contentUiState.photos.map { it.uuid }
-                }
-                val multiSelectionState = rememberMultiSelectionState(items = photoIds)
 
                 MultiSelectionBackHandler(multiSelectionState)
 

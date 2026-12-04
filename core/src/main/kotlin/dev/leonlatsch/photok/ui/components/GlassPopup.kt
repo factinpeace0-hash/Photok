@@ -190,6 +190,7 @@ fun GlassPopupSurface(
     shape: Shape = GlassPopupShape,
     containerColor: Color? = null,
     nativeStyle: Boolean = false,
+    blurRadius: Dp = 3.dp,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
@@ -203,7 +204,7 @@ fun GlassPopupSurface(
         Modifier.glassEffect(
             backdrop = backdrop,
             glass = Glass.Regular.copy(
-                blurRadius = 3.dp,
+                blurRadius = blurRadius,
                 refractionHeight = 15.dp,
                 refractionAmount = 25.dp,
                 dispersion = 0.025f,

@@ -22,12 +22,12 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -64,7 +64,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -378,11 +380,6 @@ private fun LazyGridScope.addGalleryPhotoItems(
             photoTile = photoTile,
             multiSelectionActive = multiSelectionState.isActive.value,
             onClicked = {
-                if (multiSelectionState.isActive.value.not()) {
-                    openPhoto(photoTile)
-                    return@GalleryPhotoTile
-                }
-
                 if (multiSelectionState.selectedItems.contains(photoTile.uuid)) {
                     multiSelectionState.deselectItem(photoTile.uuid)
                 } else {
@@ -392,6 +389,10 @@ private fun LazyGridScope.addGalleryPhotoItems(
                 haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
             },
             selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
+            onOpenPhoto = { tile, bounds ->
+                bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
+                openPhoto(tile)
+            },
             onLongPress = {
                 if (multiSelectionState.isActive.value.not()) {
                     multiSelectionState.selectItem(photoTile.uuid)
@@ -421,33 +422,9 @@ private fun GalleryDateHeader(date: LocalDate) {
 }
 
 private val VideoIconSize = 20.dp
-private val SelectedPadding = Dimens.spacingMedium
-private val CheckmarkPadding = SelectedPadding - 9.dp
 
 @Composable
-fun Modifier.multiSelectionItem(selected: Boolean): Modifier {
-    val animatedPadding = animateDpAsState(
-        targetValue = if (selected) SelectedPadding else 0.dp,
-    )
-    val animatedShape = animateDpAsState(
-        targetValue = if (selected) 12.dp else 0.dp,
-    )
-
-    return this.graphicsLayer {
-        val insetPx = animatedPadding.value.toPx()
-        val widthPx = size.width
-        val scale = if (widthPx > 0f) {
-            ((widthPx - insetPx * 2f) / widthPx).coerceIn(0f, 1f)
-        } else {
-            1f
-        }
-
-        scaleX = scale
-        scaleY = scale
-        shape = RoundedCornerShape(animatedShape.value)
-        clip = true
-    }
-}
+fun Modifier.multiSelectionItem(selected: Boolean): Modifier = this
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -457,14 +434,19 @@ private fun GalleryPhotoTile(
     multiSelectionActive: Boolean,
     selected: Boolean,
     onClicked: () -> Unit,
+    onOpenPhoto: (PhotoTile, Rect?) -> Unit,
     onLongPress: () -> Unit,
 ) {
+    var tileBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     Box(
         modifier = modifier
             .padding(.5.dp)
+            .onGloballyPositioned { tileBounds = it.boundsInWindow() }
             .combinedClickable(
                 role = Role.Image,
-                onClick = onClicked,
+                onClick = {
+                    if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds)
+                },
                 onLongClick = onLongPress,
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -496,6 +478,14 @@ private fun GalleryPhotoTile(
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
                 contentScale = ContentScale.Crop,
+            )
+        }
+
+        if (selected) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF0A84FF).copy(alpha = 0.10f))
             )
         }
 
@@ -537,17 +527,35 @@ private fun GalleryPhotoTile(
             )
         }
 
-        if (multiSelectionActive && selected) {
-            Icon(
-                painter = painterResource(R.drawable.ic_check_circle),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
+        if (multiSelectionActive) {
+            Box(
                 modifier = Modifier
-                    .padding(CheckmarkPadding)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.background)
+                    .padding(5.dp)
+                    .size(18.dp)
                     .align(Alignment.TopStart)
-            )
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) Color(0xFF0A84FF) else Color.White.copy(alpha = 0.20f),
+                        CircleShape,
+                    )
+                    .then(
+                        if (selected) Modifier else Modifier.border(
+                            1.dp,
+                            Color.White.copy(alpha = 0.88f),
+                            CircleShape,
+                        )
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
+            }
         }
     }
 }

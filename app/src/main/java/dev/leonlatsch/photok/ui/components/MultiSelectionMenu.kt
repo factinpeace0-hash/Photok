@@ -31,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +56,7 @@ fun MultiSelectionMenu(
     ) {
         GlassPopupSurface(
             shape = CircleShape,
+            blurRadius = 18.dp,
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
             Box {
@@ -103,6 +105,30 @@ fun MultiSelectionMenu(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SelectionModePill(
+    multiSelectionState: MultiSelectionState,
+    modifier: Modifier = Modifier,
+) {
+    if (!multiSelectionState.isActive.value) {
+        GlassPopupSurface(
+            modifier = modifier
+                .padding(end = 8.dp)
+                .clip(CircleShape)
+                .clickable { multiSelectionState.startSelection() },
+            shape = CircleShape,
+            blurRadius = 8.dp,
+        ) {
+            Text(
+                text = "Select",
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+            )
         }
     }
 }

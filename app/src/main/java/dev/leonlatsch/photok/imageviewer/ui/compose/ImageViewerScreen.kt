@@ -21,6 +21,7 @@ import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,6 +42,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -54,6 +59,7 @@ import androidx.media3.common.Player.COMMAND_SET_SPEED_AND_PITCH
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
+import dev.leonlatsch.photok.gallery.components.PhotoViewerTransitionBounds
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerSystemBarsVisibility
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
@@ -67,6 +73,7 @@ import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
+import kotlin.math.min
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -158,6 +165,17 @@ fun ImageViewerScreen(
 
         val detailsSheetVisible =
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
+        val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
+        var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
+        var dismissProgress by remember(photoUuid) { mutableStateOf(0f) }
+        var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
+        LaunchedEffect(dismissingViewer) {
+            if (dismissingViewer) {
+                delay(280L)
+                PhotoViewerTransitionBounds.clear(photoUuid)
+                navigator.goBack()
+            }
+        }
         var viewerEntered by remember(photoUuid) { mutableStateOf(false) }
         LaunchedEffect(photoUuid) {
             delay(16L)
@@ -340,23 +358,79 @@ fun ImageViewerScreen(
             }
         }
 
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .onGloballyPositioned { viewerBounds = it.boundsInWindow() }
+                .pointerInput(photoUuid, dismissingViewer) {
+                    var gestureStartedInDismissZone = false
+                    detectVerticalDragGestures(
+                        onDragStart = { offset ->
+                            gestureStartedInDismissZone = offset.y <= size.height * 0.40f && !dismissingViewer
+                        },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (gestureStartedInDismissZone && !dismissingViewer) {
+                                change.consume()
+                                dismissProgress = (dismissProgress + dragAmount / (size.height * 0.72f))
+                                    .coerceIn(0f, 1f)
+                            }
+                        },
+                        onDragEnd = {
+                            if (gestureStartedInDismissZone) {
+                                if (dismissProgress >= 0.18f) {
+                                    dismissingViewer = true
+                                    dismissProgress = 1f
+                                } else {
+                                    dismissProgress = 0f
+                                }
+                            }
+                            gestureStartedInDismissZone = false
+                        },
+                        onDragCancel = {
+                            if (gestureStartedInDismissZone && !dismissingViewer) dismissProgress = 0f
+                            gestureStartedInDismissZone = false
+                        },
+                    )
+                },
+        ) {
+            val animatedDismissProgress by animateFloatAsState(
+                targetValue = dismissProgress,
+                animationSpec = androidx.compose.animation.core.tween(
+                    durationMillis = if (dismissingViewer) 260 else 90,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                ),
+                label = "viewer-grid-dismiss-progress",
+            )
+            val rootBounds = viewerBounds
+            val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
+            val targetScale = if (validSourceBounds != null && rootBounds != null) {
+                min(
+                    validSourceBounds.width / rootBounds.width.coerceAtLeast(1f),
+                    validSourceBounds.height / rootBounds.height.coerceAtLeast(1f),
+                ).coerceIn(0.08f, 0.45f)
+            } else 0.12f
+            val targetTranslationX = if (validSourceBounds != null && rootBounds != null) {
+                validSourceBounds.center.x - rootBounds.center.x
+            } else 0f
+            val targetTranslationY = if (validSourceBounds != null && rootBounds != null) {
+                validSourceBounds.center.y - rootBounds.center.y
+            } else (rootBounds?.height ?: 1200f) * 0.34f
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .then(
-                        if (isCurrentVideo) {
-                            Modifier
-                        } else {
-                            Modifier.graphicsLayer {
-                                scaleX = viewerContentScale * viewerEnterScale
-                                scaleY = viewerContentScale * viewerEnterScale
-                                alpha = viewerEnterAlpha
-                                shape = RoundedCornerShape(28.dp)
-                                clip = detailsSheetVisible
-                            }
-                        }
-                    ),
+                    .graphicsLayer {
+                        val progress = animatedDismissProgress
+                        val baseScale = viewerContentScale * viewerEnterScale
+                        val dismissScale = 1f + (targetScale - 1f) * progress
+                        scaleX = baseScale * dismissScale
+                        scaleY = baseScale * dismissScale
+                        translationX = targetTranslationX * progress
+                        translationY = targetTranslationY * progress
+                        alpha = if (isCurrentVideo) 1f else viewerEnterAlpha
+                        shape = RoundedCornerShape(28.dp)
+                        clip = detailsSheetVisible || progress > 0f
+                    },
             ) {
                 HorizontalPager(
                     state = pagerState,

@@ -17,6 +17,9 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
@@ -87,11 +90,14 @@ private val RoutesWithMenu = listOfNotNull(
 private val ExpandedMenuHeight = 70.dp
 private val MenuBottomSpacing = 8.dp
 
+val LocalSelectionModeChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
+
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
     val rootNavigator = LocalNavigator.current
 
     var selectedTab by rememberSaveable { mutableStateOf(homeTab) }
+    var isMediaSelectionActive by rememberSaveable { mutableStateOf(false) }
 
     val galleryBackStack = rememberNavBackStack(MainTab.Gallery.rootRoute)
     val albumsBackStack = rememberNavBackStack(MainTab.Albums.rootRoute)
@@ -193,6 +199,7 @@ fun MainTabsScreen(homeTab: MainTab) {
         LocalNavigator provides tabNavigator,
         LocalMainMenuPadding provides reservedMenuSpace,
         LocalScrollToTopRequests provides scrollToTopRequests,
+        LocalSelectionModeChanged provides { active -> isMediaSelectionActive = active },
     ) {
         Box(
             modifier = Modifier
@@ -220,27 +227,31 @@ fun MainTabsScreen(homeTab: MainTab) {
                 )
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
-                MainMenu(
-                    selectedTab = selectedTab,
-                    onTabClicked = { tab ->
-                        isMenuCompact = false
-                        accumulatedScroll[0] = 0f
-                        if (tab == selectedTab && selectedBackStack.size > 1) {
-                            popToRoot(selectedBackStack)
-                        } else if (tab == selectedTab) {
-                            scrollToTopRequests.tryEmit(Unit)
-                        } else {
-                            selectedTab = tab
-                        }
-                    },
-                    backdrop = glassBackdrop,
-                    isCompact = isMenuCompact,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        // Keep the 65%-width pill centered on the screen and slightly
-                        // lift it without changing the reserved content inset.
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp),
-                )
+                AnimatedVisibility(
+                    visible = !isMediaSelectionActive,
+                    enter = fadeIn(tween(190)) + slideInVertically { it / 2 },
+                    exit = fadeOut(tween(140)) + slideOutVertically { it / 2 },
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                ) {
+                    MainMenu(
+                        selectedTab = selectedTab,
+                        onTabClicked = { tab ->
+                            isMenuCompact = false
+                            accumulatedScroll[0] = 0f
+                            if (tab == selectedTab && selectedBackStack.size > 1) {
+                                popToRoot(selectedBackStack)
+                            } else if (tab == selectedTab) {
+                                scrollToTopRequests.tryEmit(Unit)
+                            } else {
+                                selectedTab = tab
+                            }
+                        },
+                        backdrop = glassBackdrop,
+                        isCompact = isMenuCompact,
+                        modifier = Modifier
+                            .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp),
+                    )
+                }
             }
         }
     }

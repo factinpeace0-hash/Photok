@@ -34,6 +34,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +58,7 @@ import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
 import dev.leonlatsch.photok.gallery.components.rememberMultiSelectionState
 import dev.leonlatsch.photok.gallery.ui.navigation.PhotoActionsNavigator
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.sort.domain.SortConfig
@@ -64,6 +66,7 @@ import dev.leonlatsch.photok.sort.ui.SortingMenu
 import dev.leonlatsch.photok.sort.ui.SortingMenuIconButton
 import dev.leonlatsch.photok.ui.ObserveAsEvents
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
+import dev.leonlatsch.photok.ui.components.SelectionModePill
 import dev.leonlatsch.photok.ui.components.RoundedDropdownMenu
 
 @Composable
@@ -102,6 +105,11 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
         uiState.photos.map { it.uuid }
     }
     val multiSelectionState = rememberMultiSelectionState(items = photoIds)
+    val onSelectionModeChanged = LocalSelectionModeChanged.current
+
+    LaunchedEffect(multiSelectionState.isActive.value) {
+        onSelectionModeChanged(multiSelectionState.isActive.value)
+    }
 
     MultiSelectionBackHandler(multiSelectionState)
 
@@ -142,6 +150,7 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
                                 sort = uiState.sort,
                                 onClick = { showSortMenu = true }
                             )
+                            SelectionModePill(multiSelectionState)
 
                             SortingMenu(
                                 config = SortConfig.Album,
