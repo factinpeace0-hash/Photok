@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.onboarding.ui.components
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
@@ -78,18 +79,10 @@ private const val ENCRYPTION_URL = "https://github.com/leonlatsch/Photok/blob/ma
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrackTimeExplanationSheet(onDismissRequest: () -> Unit) {
-    ModalBottomSheet(
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    GlassPopupSheet(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        contentWindowInsets = { BottomSheetDefaults.windowInsets.only(WindowInsetsSides.Top) },
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-
     ) {
-            GlassPopupWindowBlurEffect()
 
         CrackTimeExplanationContent()
     }
