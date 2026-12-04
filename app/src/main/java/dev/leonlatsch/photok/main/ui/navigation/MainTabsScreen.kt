@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -84,8 +85,8 @@ private val RoutesWithMenu = listOfNotNull(
     AppRoute.DevSettings.takeIf { BuildConfig.DEBUG },
 )
 
-private val ExpandedMenuHeight = 70.dp
-private val MenuBottomSpacing = 8.dp
+private val ExpandedMenuHeight = 76.dp
+private val MenuBottomSpacing = 12.dp
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
@@ -181,11 +182,20 @@ fun MainTabsScreen(homeTab: MainTab) {
         }
     }
 
-    LaunchedEffect(currentRoute, selectedTab) {
-        isMenuCompact = false
-        accumulatedScroll[0] = 0f
+    LaunchedEffect(currentRoute) {
+        val isTabRoot = currentRoute == AppRoute.Gallery ||
+            currentRoute == AppRoute.Albums ||
+            currentRoute == AppRoute.Settings
+        if (!isTabRoot) {
+            isMenuCompact = false
+            accumulatedScroll[0] = 0f
+        }
     }
 
+    val menuBottomSpacing by animateDpAsState(
+        targetValue = if (isMenuCompact) 4.dp else MenuBottomSpacing,
+        label = "floating-menu-bottom-spacing",
+    )
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
     CompositionLocalProvider(
@@ -264,12 +274,14 @@ fun MainTabsScreen(homeTab: MainTab) {
                             selectedTab = tab
                         }
                     },
+                    onTabScrubbed = { tab ->
+                        selectedTab = tab
+                    },
                     backdrop = glassBackdrop,
                     isCompact = isMenuCompact,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing),
+                        .padding(bottom = navigationBarBottomInset + menuBottomSpacing),
                 )
             }
         }
