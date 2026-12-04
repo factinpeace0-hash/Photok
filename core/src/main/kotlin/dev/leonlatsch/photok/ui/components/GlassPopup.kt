@@ -24,12 +24,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.animateColorAsState
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -322,16 +323,23 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             onDispose { }
         } else if (dialogWindow != null) {
-            val oldFlags = dialogWindow.attributes.flags
-            val oldRadius = dialogWindow.attributes.blurBehindRadius
-            dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
-            dialogWindow.setBlurBehindRadius(blurRadiusPx)
+            val originalAttributes = dialogWindow.attributes
+            val oldFlags = originalAttributes.flags
+            val oldRadius = originalAttributes.blurBehindRadius
+            val updatedAttributes = WindowManager.LayoutParams().apply {
+                copyFrom(originalAttributes)
+                flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                setBlurBehindRadius(blurRadiusPx)
+            }
+            dialogWindow.attributes = updatedAttributes
 
             onDispose {
-                dialogWindow.setBlurBehindRadius(oldRadius)
-                if (oldFlags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND == 0) {
-                    dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+                val restoredAttributes = WindowManager.LayoutParams().apply {
+                    copyFrom(dialogWindow.attributes)
+                    flags = oldFlags
+                    setBlurBehindRadius(oldRadius)
                 }
+                dialogWindow.attributes = restoredAttributes
             }
         } else {
             // DropdownMenu is hosted in a PopupWindow rather than a Dialog.
