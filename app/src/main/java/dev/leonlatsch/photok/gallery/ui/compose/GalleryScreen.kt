@@ -131,9 +131,10 @@ fun GalleryScreen(
 
             is GalleryUiState.Content -> {
                 val contentUiState = uiState as GalleryUiState.Content
-                val multiSelectionState = rememberMultiSelectionState(
-                    items = contentUiState.photos.map { it.uuid }
-                )
+                val photoIds = remember(contentUiState.photos) {
+                    contentUiState.photos.map { it.uuid }
+                }
+                val multiSelectionState = rememberMultiSelectionState(items = photoIds)
 
                 MultiSelectionBackHandler(multiSelectionState)
 
@@ -148,7 +149,7 @@ fun GalleryScreen(
 
                 AlbumPickerDialog(
                     visible = contentUiState.showAlbumSelectionDialog,
-                    selectedItemIds = multiSelectionState.selectedItems.value.toList(),
+                    selectedItemIds = multiSelectionState.selectedItems.toList(),
                     onAlbumSelected = { multiSelectionState.cancelSelection() },
                     onDismissRequest = { viewModel.handleUiEvent(GalleryUiEvent.CancelAlbumSelection) }
                 )

@@ -97,9 +97,10 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
     var showConfirmDeleteDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
 
-    val multiSelectionState = rememberMultiSelectionState(
-        items = uiState.photos.map { it.uuid }
-    )
+    val photoIds = remember(uiState.photos) {
+        uiState.photos.map { it.uuid }
+    }
+    val multiSelectionState = rememberMultiSelectionState(items = photoIds)
 
     MultiSelectionBackHandler(multiSelectionState)
 

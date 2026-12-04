@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.gallery.components
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableStateSetOf
 import androidx.compose.runtime.remember
 
 @Composable
@@ -38,28 +39,31 @@ class MultiSelectionState(
 ) {
 
     var isActive = mutableStateOf(false)
-    var selectedItems = mutableStateOf(emptyList<String>())
+    val selectedItems = mutableStateSetOf<String>()
     val showMore = mutableStateOf(false)
 
     fun selectAll() {
-        isActive.value = true
-        selectedItems.value = allItems
+        selectedItems.clear()
+        selectedItems.addAll(allItems)
+        isActive.value = selectedItems.isNotEmpty()
+    }
 
-    }
     fun cancelSelection() {
+        selectedItems.clear()
         isActive.value = false
-        selectedItems.value = emptyList()
     }
+
     fun selectItem(uuid: String) {
-        isActive.value = true
-        selectedItems.value += uuid
+        if (selectedItems.add(uuid)) {
+            isActive.value = true
+        }
     }
+
     fun deselectItem(uuid: String) {
-        if (selectedItems.value.size == 1) {
+        selectedItems.remove(uuid)
+        if (selectedItems.isEmpty()) {
             isActive.value = false
         }
-
-        selectedItems.value -= uuid
     }
 
     fun showMore() {

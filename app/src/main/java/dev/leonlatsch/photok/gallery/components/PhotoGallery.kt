@@ -325,7 +325,7 @@ private fun PhotoGrid(
                         return@GalleryPhotoTile
                     }
 
-                    if (multiSelectionState.selectedItems.value.contains(it.uuid)) {
+                    if (multiSelectionState.selectedItems.contains(it.uuid)) {
                         multiSelectionState.deselectItem(it.uuid)
                     } else {
                         multiSelectionState.selectItem(it.uuid)
@@ -333,14 +333,13 @@ private fun PhotoGrid(
                     
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
-                selected = multiSelectionState.selectedItems.value.contains(it.uuid),
+                selected = multiSelectionState.selectedItems.contains(it.uuid),
                 onLongPress = {
                     if (multiSelectionState.isActive.value.not()) {
                         multiSelectionState.selectItem(it.uuid)
                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     }
                 },
-                modifier = Modifier.animateItem(),
             )
         }
     }

@@ -49,7 +49,7 @@ fun AlbumDetailContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    var showAlbumSelection by rememberSaveable(multiSelectionState.selectedItems.value) {
+    var showAlbumSelection by rememberSaveable(multiSelectionState.selectedItems) {
         mutableStateOf(false)
     }
 
@@ -62,7 +62,7 @@ fun AlbumDetailContent(
         onExport = { targetUri ->
             handleUiEvent(
                 AlbumDetailUiEvent.OnExport(
-                    multiSelectionState.selectedItems.value.toList(),
+                    multiSelectionState.selectedItems.toList(),
                     targetUri,
                 )
             )
@@ -70,7 +70,7 @@ fun AlbumDetailContent(
         onDelete = {
             handleUiEvent(
                 AlbumDetailUiEvent.OnDelete(
-                    multiSelectionState.selectedItems.value.toList()
+                    multiSelectionState.selectedItems.toList()
                 )
             )
         },
@@ -78,7 +78,7 @@ fun AlbumDetailContent(
             handleUiEvent(AlbumDetailUiEvent.OnImportChoice(it))
         },
         additionalMultiSelectionActions = {
-            val selectedIds = multiSelectionState.selectedItems.value.toList()
+            val selectedIds = multiSelectionState.selectedItems.toList()
             val anyPinned = selectedIds.any { it in uiState.pinnedPhotoIds }
             val anyUnpinned = selectedIds.any { it !in uiState.pinnedPhotoIds }
 
@@ -148,7 +148,7 @@ fun AlbumDetailContent(
 
     AlbumPickerDialog(
         visible = showAlbumSelection,
-        selectedItemIds = multiSelectionState.selectedItems.value.toList(),
+        selectedItemIds = multiSelectionState.selectedItems.toList(),
         onAlbumSelected = { multiSelectionState.cancelSelection() },
         onDismissRequest = { showAlbumSelection = false }
     )

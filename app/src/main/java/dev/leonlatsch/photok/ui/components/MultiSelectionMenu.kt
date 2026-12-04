@@ -78,7 +78,7 @@ fun MultiSelectionMenu(
                     Text(
                         text = stringResource(
                             R.string.menu_ms_info,
-                            multiSelectionState.selectedItems.value.size
+                            multiSelectionState.selectedItems.size
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -118,7 +118,7 @@ private fun MultiSelectionMenuPreview() {
         MultiSelectionMenu(
             multiSelectionState = MultiSelectionState(emptyList()).apply {
                 isActive.value = true
-                selectedItems.value = listOf("", "")
+                selectedItems.addAll(listOf("", ""))
                 showMore.value = false
             },
             actions = {},
@@ -132,7 +132,7 @@ private fun MultiSelectionMenuPreviewOptions() {
         MultiSelectionMenu(
             multiSelectionState = MultiSelectionState(emptyList()).apply {
                 isActive.value = true
-                selectedItems.value = listOf("", "")
+                selectedItems.addAll(listOf("", ""))
                 showMore.value = true
             },
             actions = {},
