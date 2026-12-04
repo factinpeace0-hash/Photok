@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.settings.ui.changepassword
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -99,33 +100,20 @@ private fun SheetContent(
     handleUiEvent: (ChangePasswordUiEvent) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(uiState.done) {
         if (uiState.done) {
             Toast.makeText(context, R.string.change_password_done, Toast.LENGTH_LONG).show()
 
-            scope.launch {
-                sheetState.hide()
-            }.invokeOnCompletion {
-                onDismissRequest()
-            }
+            onDismissRequest()
         }
     }
 
-    ModalBottomSheet(
+    GlassPopupSheet(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-
     ) {
-            GlassPopupWindowBlurEffect()
 
         Column(
             modifier = Modifier

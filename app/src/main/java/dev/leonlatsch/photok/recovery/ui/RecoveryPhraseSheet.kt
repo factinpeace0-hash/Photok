@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.recovery.ui
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,21 +80,9 @@ fun RecoveryPhraseSheet(
 
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
-    val scope = rememberCoroutineScope()
     val phrase = uiState.phrase
 
     val canDismiss by rememberUpdatedState(!uiState.inputs.regenerated || uiState.inputs.savedTo != null)
-    val sheetState = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-        confirmValueChange = { value ->
-            if (value == SheetValue.Hidden && !canDismiss) {
-                Toast.makeText(context, R.string.recovery_phrase_save_warning, Toast.LENGTH_SHORT).show()
-                false
-            } else {
-                true
-            }
-        },
-    )
 
     var showNewTwelveWordPhraseDialog by remember { mutableStateOf(false) }
     var showNewTwentyFourWordPhraseDialog by remember { mutableStateOf(false) }
@@ -132,17 +121,14 @@ fun RecoveryPhraseSheet(
         }
     }
 
-    ModalBottomSheet(
+    GlassPopupSheet(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-
+        canDismiss = { canDismiss },
+        onDismissBlocked = {
+            Toast.makeText(context, R.string.recovery_phrase_save_warning, Toast.LENGTH_SHORT).show()
+        },
     ) {
-            GlassPopupWindowBlurEffect()
 
         Column(
             modifier = Modifier
