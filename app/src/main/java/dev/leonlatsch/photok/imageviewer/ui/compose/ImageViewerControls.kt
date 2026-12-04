@@ -118,7 +118,6 @@ fun ImageViewerControls(
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
-    val showPinnedIndicator = uiState.albumUuid != null && isPinned
     val activity = LocalActivity.current
     val configuration = LocalConfiguration.current
 
@@ -128,6 +127,7 @@ fun ImageViewerControls(
             SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(it))
         }.orEmpty()
     }
+    val importedAtLabel = stringResource(R.string.view_photo_detail_import_at_label)
     val importedTime = remember(importedAt) {
         importedAt?.let {
             SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it))
@@ -197,7 +197,7 @@ fun ImageViewerControls(
                                     .padding(horizontal = 18.dp, vertical = 4.dp)
                                     .semantics {
                                         contentDescription = buildString {
-                                            append(stringResource(R.string.view_photo_detail_import_at_label))
+                                            append(importedAtLabel)
                                             append(" ")
                                             append(importedDate)
                                             append(" ")
