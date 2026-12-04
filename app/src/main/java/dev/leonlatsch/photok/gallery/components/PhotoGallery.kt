@@ -339,7 +339,7 @@ private fun PhotoGrid(
         if (allFiles) {
             photoSections.forEach { (date, dayPhotos) ->
                 item(
-                    key = "date-header-\${date.toEpochDay()}",
+                    key = "date-header-" + date.toEpochDay().toString(),
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = { "date_header" },
                 ) {
