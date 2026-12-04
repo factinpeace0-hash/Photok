@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -172,6 +173,18 @@ fun ImageViewerScreen(
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
+        val onBackFromViewer = remember(navigator, photoUuid) {
+            {
+                PhotoViewerTransitionBounds.clear(photoUuid)
+                navigator.goBack()
+            }
+        }
+
+        BackHandler(enabled = uiState.inputs.currentDialog == null) {
+            if (!dismissingViewer) {
+                onBackFromViewer()
+            }
+        }
         val rootBounds = viewerBounds
         val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
         val targetScale = if (validSourceBounds != null && rootBounds != null) {
@@ -517,7 +530,7 @@ fun ImageViewerScreen(
                         onSeekVideo = player::seekTo,
                         handleUiEvent = handleUiEvent,
                         uiState = uiState,
-                        onBack = navigator::goBack,
+                        onBack = onBackFromViewer,
                     )
                 }
             }

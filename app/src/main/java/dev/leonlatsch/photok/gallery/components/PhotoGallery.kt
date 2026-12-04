@@ -63,6 +63,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -461,6 +462,7 @@ private fun GalleryPhotoTile(
             .multiSelectionItem(selected)
             .fillMaxSize()
             .aspectRatio(1f)
+            .alpha(if (selected) 0.65f else 1f)
 
         if (LocalInspectionMode.current) {
             Box(
@@ -487,7 +489,7 @@ private fun GalleryPhotoTile(
         }
 
         val selectedOverlayColor by animateColorAsState(
-            targetValue = if (selected) Color(0xB30B1422) else Color.Transparent,
+            targetValue = if (selected) Color.Black.copy(alpha = 0.82f) else Color.Transparent,
             animationSpec = tween(durationMillis = 170),
             label = "gallery-selection-dim-overlay",
         )

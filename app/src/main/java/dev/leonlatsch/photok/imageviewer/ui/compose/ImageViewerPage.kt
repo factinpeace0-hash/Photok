@@ -64,6 +64,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -133,31 +134,30 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        Image(
-            painter = rememberEncryptedImagePainter(
-                data = thumbnailRequestData,
-                placeholder = android.R.color.black,
-                placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
-                sizeResolver = sizeResolver,
-            ),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
+        val thumbnailPainter = rememberEncryptedImagePainter(
+            data = thumbnailRequestData,
+            placeholder = android.R.color.transparent,
+            placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
+            sizeResolver = sizeResolver,
         )
-
-        if (isCurrentItem) {
-            val painter = rememberEncryptedImagePainter(
+        val fullResolutionPainter = if (isCurrentItem) {
+            rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
             )
-
-            if (painter.state is AsyncImagePainter.State.Success) {
-                Image(
-                    painter = painter,
-                    contentDescription = photo.fileName,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+        } else {
+            null
         }
+        val readyFullResolutionPainter = fullResolutionPainter?.takeIf {
+            it.state is AsyncImagePainter.State.Success
+        }
+
+        Image(
+            painter = readyFullResolutionPainter ?: thumbnailPainter,
+            contentDescription = if (readyFullResolutionPainter != null) photo.fileName else null,
+            modifier = Modifier.fillMaxSize(),
+            contentScale = ContentScale.Fit,
+        )
     }
 
     TopGradient(visible = uiState.inputs.showControls)

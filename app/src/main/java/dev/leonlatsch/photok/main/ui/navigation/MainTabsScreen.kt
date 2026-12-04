@@ -18,6 +18,8 @@ package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
@@ -81,6 +83,7 @@ import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
 import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -108,6 +111,7 @@ fun MainTabsScreen(homeTab: MainTab) {
     val galleryBackStack = rememberNavBackStack(MainTab.Gallery.rootRoute)
     val albumsBackStack = rememberNavBackStack(MainTab.Albums.rootRoute)
     val settingsBackStack = rememberNavBackStack(MainTab.Settings.rootRoute)
+    val glassBackdrop = rememberGlassBackdrop()
 
     val galleryEntries = rememberDecoratedNavEntries(
         backStack = galleryBackStack,
@@ -115,7 +119,7 @@ fun MainTabsScreen(homeTab: MainTab) {
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        entryProvider = { key -> tabEntry(MainTab.Gallery, key) },
+        entryProvider = { key -> tabEntry(MainTab.Gallery, key, glassBackdrop) },
     )
     val albumsEntries = rememberDecoratedNavEntries(
         backStack = albumsBackStack,
@@ -123,7 +127,7 @@ fun MainTabsScreen(homeTab: MainTab) {
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        entryProvider = { key -> tabEntry(MainTab.Albums, key) },
+        entryProvider = { key -> tabEntry(MainTab.Albums, key, glassBackdrop) },
     )
     val settingsEntries = rememberDecoratedNavEntries(
         backStack = settingsBackStack,
@@ -131,7 +135,7 @@ fun MainTabsScreen(homeTab: MainTab) {
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        entryProvider = { key -> tabEntry(MainTab.Settings, key) },
+        entryProvider = { key -> tabEntry(MainTab.Settings, key, glassBackdrop) },
     )
 
     val selectedBackStack = when (selectedTab) {
@@ -155,7 +159,6 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     ExitConfirmationBackHandler(enabled = selectedTab == homeTab && selectedBackStack.size == 1)
 
-    val glassBackdrop = rememberGlassBackdrop()
     val navigationBarBottomInset = WindowInsets.navigationBars
         .asPaddingValues()
         .calculateBottomPadding()
@@ -220,19 +223,17 @@ fun MainTabsScreen(homeTab: MainTab) {
                         SinglePaneSceneStrategy(),
                     ),
                     onBack = tabNavigator::goBack,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .glassBackdrop(glassBackdrop),
+                    modifier = Modifier.fillMaxSize(),
                     // Cross-fade whole pages instead of translating two independent
                     // Scaffold top bars through each other during navigation.
                     transitionSpec = {
-                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                        tabTransition(initialState, targetState)
                     },
                     popTransitionSpec = {
-                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                        tabTransition(initialState, targetState)
                     },
                     predictivePopTransitionSpec = {
-                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                        tabTransition(initialState, targetState)
                     },
                 )
 
@@ -273,7 +274,7 @@ private fun popToRoot(backStack: NavBackStack<NavKey>) {
     }
 }
 
-private fun tabEntry(tab: MainTab, key: NavKey): NavEntry<NavKey> {
+private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEntry<NavKey> {
     val entry = tabEntryProvider(key)
     return NavEntry(
         key = key,
@@ -283,9 +284,32 @@ private fun tabEntry(tab: MainTab, key: NavKey): NavEntry<NavKey> {
         } else {
             entry.metadata
         },
-        content = { entry.Content() },
+        content = {
+            if (key is AppRoute.ImageViewer) {
+                entry.Content()
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdrop(backdrop)
+                        .background(MaterialTheme.colorScheme.background),
+                ) {
+                    entry.Content()
+                }
+            }
+        },
     )
 }
+
+private fun tabIdentity(scene: Scene<NavKey>): String? =
+    scene.entries.firstOrNull()?.contentKey?.toString()?.substringBefore(':')
+
+private fun tabTransition(from: Scene<NavKey>, to: Scene<NavKey>) =
+    if (tabIdentity(from) != null && tabIdentity(to) != null && tabIdentity(from) != tabIdentity(to)) {
+        EnterTransition.None togetherWith ExitTransition.None
+    } else {
+        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+    }
 
 private val tabEntryProvider = entryProvider<NavKey> {
     entry<AppRoute.Gallery> {
