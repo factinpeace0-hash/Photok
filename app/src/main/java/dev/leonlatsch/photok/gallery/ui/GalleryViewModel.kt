@@ -32,6 +32,7 @@ import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
 import dev.leonlatsch.photok.sort.domain.SortConfig
 import dev.leonlatsch.photok.sort.domain.SortRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,9 +40,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -60,10 +63,16 @@ class GalleryViewModel @Inject constructor(
 
     private val showAlbumSelectionDialog = MutableStateFlow(false)
 
-    val uiState: StateFlow<GalleryUiState> = combine(
-        combine(photosFlow, sortFlow) { photos, sort ->
+    private val contentStateFlow = combine(photosFlow, sortFlow) { photos, sort ->
+        photos to sort
+    }.mapLatest { (photos, sort) ->
+        withContext(Dispatchers.Default) {
             galleryUiStateFactory.create(photos, false, sort)
-        },
+        }
+    }
+
+    val uiState: StateFlow<GalleryUiState> = combine(
+        contentStateFlow,
         showAlbumSelectionDialog,
     ) { contentState, showAlbumSelection ->
         when (contentState) {
@@ -108,20 +117,23 @@ class GalleryViewModel @Inject constructor(
 
     private fun onExportSelectedItems(selectedItems: List<String>, target: Uri?) {
         target ?: return
-        photoActionsChannel.trySend(
-            PhotoAction.ExportPhotos(
-                photosFlow.value.filter { selectedItems.contains(it.uuid) },
-                target,
-            )
-        )
+        viewModelScope.launch {
+            val selectedIds = selectedItems.toHashSet()
+            val photos = withContext(Dispatchers.Default) {
+                photosFlow.value.filter { it.uuid in selectedIds }
+            }
+            photoActionsChannel.send(PhotoAction.ExportPhotos(photos, target))
+        }
     }
 
     private fun onDeleteSelectedItems(selectedItems: List<String>) {
-        photoActionsChannel.trySend(
-            PhotoAction.DeletePhotos(
-                photosFlow.value.filter { selectedItems.contains(it.uuid) }
-            )
-        )
+        viewModelScope.launch {
+            val selectedIds = selectedItems.toHashSet()
+            val photos = withContext(Dispatchers.Default) {
+                photosFlow.value.filter { it.uuid in selectedIds }
+            }
+            photoActionsChannel.send(PhotoAction.DeletePhotos(photos))
+        }
     }
 
     private fun navigateToPhoto(item: PhotoTile) {

@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.gallery.albums.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
@@ -29,8 +30,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 @HiltViewModel
@@ -43,16 +46,27 @@ class AlbumsViewModel @Inject constructor(
     private val showCreateDialog = MutableStateFlow(false)
 
 
-    val uiState: StateFlow<AlbumsUiState> = combine(
+    private val contentStateFlow = combine(
         albumsRepositoryImpl.observeAllAlbumsWithPhotos(),
-        showCreateDialog,
         config.valuesFlow,
-    ) { albums, showCreateDialog, configValues ->
-        val displayMode = DisplayMode.fromConfigValue(
+    ) { albums, configValues ->
+        albums to DisplayMode.fromConfigValue(
             configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
         )
+    }.mapLatest { (albums, displayMode) ->
+        withContext(Dispatchers.Default) {
+            albumUiStateFactory.create(albums, false, displayMode)
+        }
+    }
 
-        albumUiStateFactory.create(albums, showCreateDialog, displayMode)
+    val uiState: StateFlow<AlbumsUiState> = combine(
+        contentStateFlow,
+        showCreateDialog,
+    ) { contentState, showDialog ->
+        when (contentState) {
+            is AlbumsUiState.Empty -> contentState.copy(showCreateDialog = showDialog)
+            is AlbumsUiState.Content -> contentState.copy(showCreateDialog = showDialog)
+        }
     }.stateIn(viewModelScope, SharingStarted.Lazily, AlbumsUiState.Empty())
 
     private val navEventChannel = Channel<AlbumsNavigationEvent>(Channel.UNLIMITED)

@@ -41,9 +41,11 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 const val ALBUM_DETAIL_UUID = "album_uuid"
 
@@ -73,20 +75,24 @@ class AlbumDetailViewModel @AssistedInject constructor(
         sortFlow,
         pinnedPhotoIdsFlow,
     ) { album, sort, pinnedIds ->
-        AlbumDetailUiState(
-            albumId = album.uuid,
-            albumName = album.name,
-            photos = album.files.map {
-                PhotoTile(
-                    it.fileName,
-                    it.type,
-                    it.uuid,
-                    pinned = it.uuid in pinnedIds,
-                )
-            },
-            sort = sort,
-            pinnedPhotoIds = pinnedIds,
-        )
+        Triple(album, sort, pinnedIds)
+    }.mapLatest { (album, sort, pinnedIds) ->
+        withContext(Dispatchers.Default) {
+            AlbumDetailUiState(
+                albumId = album.uuid,
+                albumName = album.name,
+                photos = album.files.map {
+                    PhotoTile(
+                        it.fileName,
+                        it.type,
+                        it.uuid,
+                        pinned = it.uuid in pinnedIds,
+                    )
+                },
+                sort = sort,
+                pinnedPhotoIds = pinnedIds,
+            )
+        }
     }.stateIn(viewModelScope, SharingStarted.Lazily, AlbumDetailUiState())
 
 
@@ -96,14 +102,25 @@ class AlbumDetailViewModel @AssistedInject constructor(
     fun handleUiEvent(event: AlbumDetailUiEvent) {
         when (event) {
             is AlbumDetailUiEvent.OnDelete -> {
-                val photos = albumFlow.value.files.filter { event.items.contains(it.uuid) }
-                photoActionsChannel.trySend(DeletePhotos(photos))
+                viewModelScope.launch {
+                    val selectedIds = event.items.toHashSet()
+                    val photos = withContext(Dispatchers.Default) {
+                        albumFlow.value.files.filter { it.uuid in selectedIds }
+                    }
+                    photoActionsChannel.send(DeletePhotos(photos))
+                }
             }
 
             is AlbumDetailUiEvent.OnExport -> {
-                if (event.target != null) {
-                    val photos = albumFlow.value.files.filter { event.items.contains(it.uuid) }
-                    photoActionsChannel.trySend(ExportPhotos(photos, event.target))
+                val target = event.target
+                if (target != null) {
+                    viewModelScope.launch {
+                        val selectedIds = event.items.toHashSet()
+                        val photos = withContext(Dispatchers.Default) {
+                            albumFlow.value.files.filter { it.uuid in selectedIds }
+                        }
+                        photoActionsChannel.send(ExportPhotos(photos, target))
+                    }
                 }
             }
 
