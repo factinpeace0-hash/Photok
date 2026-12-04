@@ -309,9 +309,9 @@ fun GlassPopupDialog(
                 }
             }
         }
-    } else if (sheetMounted) {
+    } else if (dialogMounted) {
         Dialog(
-            onDismissRequest = { requestDismiss() },
+            onDismissRequest = onDismissRequest,
             properties = glassDialogProperties(),
         ) {
             GlassPopupWindowBlurEffect(28.dp)
