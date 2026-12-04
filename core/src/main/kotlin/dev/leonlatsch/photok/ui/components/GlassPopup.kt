@@ -309,9 +309,9 @@ fun GlassPopupDialog(
                 }
             }
         }
-    } else if (visible) {
+    } else if (sheetMounted) {
         Dialog(
-            onDismissRequest = onDismissRequest,
+            onDismissRequest = { requestDismiss() },
             properties = glassDialogProperties(),
         ) {
             GlassPopupWindowBlurEffect(28.dp)
@@ -342,6 +342,8 @@ fun GlassPopupSheet(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    canDismiss: () -> Boolean = { true },
+    onDismissBlocked: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
@@ -351,25 +353,41 @@ fun GlassPopupSheet(
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val dragOffset = remember { Animatable(0f) }
     var sheetMounted by remember { mutableStateOf(visible) }
+    var sheetVisible by remember { mutableStateOf(visible) }
     val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible && backdrop != null) 0.48f else 0f,
-        animationSpec = tween(durationMillis = if (visible) 190 else 150),
+        targetValue = if (sheetVisible && backdrop != null) 0.48f else 0f,
+        animationSpec = tween(durationMillis = if (sheetVisible) 190 else 150),
         label = "glass-sheet-scrim",
     )
+
+    fun requestDismiss() {
+        if (!canDismiss()) {
+            onDismissBlocked()
+            return
+        }
+        if (!sheetVisible) return
+        sheetVisible = false
+        scope.launch {
+            delay(220L)
+            onDismissRequest()
+        }
+    }
 
     LaunchedEffect(visible) {
         if (visible) {
             sheetMounted = true
+            sheetVisible = true
             dragOffset.snapTo(0f)
             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         } else if (sheetMounted) {
+            sheetVisible = false
             delay(230L)
             sheetMounted = false
         }
     }
 
-    BackHandler(enabled = backdrop != null && visible) {
-        onDismissRequest()
+    BackHandler(enabled = backdrop != null && sheetVisible) {
+        requestDismiss()
     }
 
     if (backdrop != null) {
@@ -386,12 +404,12 @@ fun GlassPopupSheet(
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
-                            onClick = onDismissRequest,
+                            onClick = { requestDismiss() },
                         ),
                 )
 
                 AnimatedVisibility(
-                    visible = visible,
+                    visible = sheetVisible,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth(),
@@ -427,7 +445,7 @@ fun GlassPopupSheet(
                                             },
                                             onDragEnd = {
                                                 if (dragOffset.value >= dismissThresholdPx) {
-                                                    onDismissRequest()
+                                                    requestDismiss()
                                                 } else {
                                                     scope.launch {
                                                         dragOffset.animateTo(

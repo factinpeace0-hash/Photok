@@ -79,7 +79,7 @@ internal fun Window.applyGlassBlurBehind(
 
     val attributes = attributes
     val blurEnabled = runCatching {
-        (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
+        (this.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
     }.getOrDefault(false)
 
     attributes.flags = attributes.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
