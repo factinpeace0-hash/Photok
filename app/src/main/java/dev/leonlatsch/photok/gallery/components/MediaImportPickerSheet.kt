@@ -747,7 +747,7 @@ fun MediaImportPickerSheet(
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp).height(50.dp),
                     ) {
-                        Text("Hide ${selectedUris.size} ${if (selectedUris.size == 1) "item" else "items"}")
+                        Text("Hide")
                     }
                 }
             }
