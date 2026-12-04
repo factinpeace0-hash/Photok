@@ -315,20 +315,28 @@ fun ImageViewerScreen(
             }
     
     
-                ImageViewerControls(
-                showControls = uiState.inputs.showControls,
-                currentItem = currentItem,
-                items = uiState.items,
-                currentPageIndex = currentPageIndex,
-                onSelectPage = { index ->
-                    viewerScope.launch {
-                        pagerState.animateScrollToPage(index)
-                    }
-                },
-                handleUiEvent = handleUiEvent,
-                uiState = uiState,
-                onBack = navigator::goBack,
-            )
+            ImageViewerControls(
+                        showControls = uiState.inputs.showControls,
+                        currentItem = currentItem,
+                        items = uiState.items,
+                        currentPageIndex = currentPageIndex,
+                        onSelectPage = { index ->
+                            viewerScope.launch {
+                                pagerState.animateScrollToPage(index)
+                            }
+                        },
+                        onScrubPage = { index ->
+                            viewerScope.launch {
+                                pagerState.scrollToPage(index)
+                            }
+                        },
+                        videoPosition = exoPlayerState.position,
+                        videoDuration = exoPlayerState.duration,
+                        onSeekVideo = player::seekTo,
+                        handleUiEvent = handleUiEvent,
+                        uiState = uiState,
+                        onBack = navigator::goBack,
+                    )
         }
 
         StatusBarBackground(Color.Black)
