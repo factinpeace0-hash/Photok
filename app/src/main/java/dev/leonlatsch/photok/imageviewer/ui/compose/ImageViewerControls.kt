@@ -17,6 +17,17 @@
 package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.height
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -108,113 +119,160 @@ fun ImageViewerControls(
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
-    val showPinnedIndicator = uiState.albumUuid != null && isPinned
+    val activity = LocalActivity.current
+    val configuration = LocalConfiguration.current
+
+    val importedAt = currentItem?.photo?.importedAt
+    val importedDate = remember(importedAt) {
+        importedAt?.let {
+            SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(it))
+        }.orEmpty()
+    }
+    val importedAtLabel = stringResource(R.string.view_photo_detail_import_at_label)
+    val importedTime = remember(importedAt) {
+        importedAt?.let {
+            SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(it))
+        }.orEmpty()
+    }
 
     val pickExportTargetLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { exportTarget ->
             exportTarget ?: return@rememberLauncherForActivityResult
             exportDirectoryUri = exportTarget
-
             handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(ImageViewerUiState.Dialog.ConfirmExport))
         }
 
-    CompositionLocalProvider(
-        LocalContentColor provides Color.White
-    ) {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-        ) {
+    val showFilmstrip by remember(configuration.orientation, showControls, currentItem, items.size) {
+        derivedStateOf {
+            showControls &&
+                items.size > 1 &&
+                !(currentItem is ImageViewerItem.Video && configuration.orientation == ORIENTATION_LANDSCAPE)
+        }
+    }
 
+    val showButtons by remember(configuration.orientation, showControls, currentItem) {
+        derivedStateOf {
+            when (currentItem) {
+                is ImageViewerItem.Image -> showControls
+                is ImageViewerItem.Video -> showControls && configuration.orientation != ORIENTATION_LANDSCAPE
+                null -> showControls
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Box(modifier = modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showControls,
                 enter = fadeIn(),
                 exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .statusBarsPadding()
+                    .padding(top = 9.dp),
             ) {
-                TopAppBar(
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = Color.Transparent,
-                        navigationIconContentColor = LocalContentColor.current,
-                        titleContentColor = LocalContentColor.current,
-                        actionIconContentColor = LocalContentColor.current,
-                        subtitleContentColor = LocalContentColor.current,
-                    ),
-                    title = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            AnimatedVisibility(showPinnedIndicator) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_pin),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .padding(end = 8.dp)
-                                        .size(18.dp),
-                                )
-                            }
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        ViewerGlassIconButton(
+                            icon = R.drawable.ic_back,
+                            contentDescription = stringResource(R.string.common_cancel),
+                            onClick = onBack,
+                        )
 
-                            AnimatedContent(currentItem?.photo?.fileName.orEmpty()) {
+                        GlassPopupSurface(
+                            modifier = Modifier
+                                .width(166.dp)
+                                .height(48.dp),
+                            shape = CircleShape,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(horizontal = 18.dp, vertical = 4.dp)
+                                    .semantics {
+                                        contentDescription = buildString {
+                                            append(importedAtLabel)
+                                            append(" ")
+                                            append(importedDate)
+                                            append(" ")
+                                            append(importedTime)
+                                        }
+                                    },
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center,
+                            ) {
                                 Text(
-                                    text = it,
+                                    text = importedDate,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = importedTime,
+                                    fontSize = 10.sp,
+                                    lineHeight = 11.sp,
+                                    fontWeight = FontWeight.Medium,
                                 )
                             }
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(
-                            onClick = onBack
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_back),
-                                contentDescription = stringResource(R.string.common_cancel)
-                            )
-                        }
-                    },
-                    actions = {
-                        IconButton(
-                            onClick = {
-                                handleUiEvent(
-                                    ImageViewerUiEvent.UpdateCurrentDialog(
-                                        ImageViewerUiState.Dialog.MoreMenu,
-                                    )
-                                )
-                            },
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_more),
+
+                        Box {
+                            ViewerGlassIconButton(
+                                icon = R.drawable.ic_more,
                                 contentDescription = stringResource(R.string.common_more),
+                                onClick = {
+                                    handleUiEvent(
+                                        ImageViewerUiEvent.UpdateCurrentDialog(
+                                            ImageViewerUiState.Dialog.MoreMenu,
+                                        )
+                                    )
+                                },
+                            )
+                            MoreMenu(
+                                visible = uiState.inputs.currentDialog == ImageViewerUiState.Dialog.MoreMenu,
+                                onDismissRequest = {
+                                    handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
+                                },
+                                currentItem = currentItem,
+                                uiState = uiState,
+                                handleUiEvent = handleUiEvent,
                             )
                         }
+                    }
 
-                        // Placed in actions for alignment
-                        MoreMenu(
-                            visible = uiState.inputs.currentDialog == ImageViewerUiState.Dialog.MoreMenu,
-                            onDismissRequest = {
-                                handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
-                            },
-                            currentItem = currentItem,
-                            uiState = uiState,
-                            handleUiEvent = handleUiEvent,
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 24.dp, end = 24.dp, top = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        ViewerGlassTextPill(
+                            text = currentItem?.photo?.type?.name
+                                ?.takeUnless { it == "UNDEFINED" }
+                                ?: "MEDIA",
                         )
-                    },
-                )
-            }
 
-            // Bottom
-
-            val activity = LocalActivity.current
-
-            val configuration = LocalConfiguration.current
-
-            val showFilmstrip by remember(configuration.orientation, showControls, currentItem, items.size) {
-                derivedStateOf {
-                    showControls &&
-                        items.size > 1 &&
-                        !(currentItem is ImageViewerItem.Video && configuration.orientation == ORIENTATION_LANDSCAPE)
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (items.isNotEmpty()) {
+                                ViewerGlassTextPill(
+                                    text = "${(currentPageIndex + 1).coerceIn(1, items.size)} / ${items.size}",
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -229,18 +287,9 @@ fun ImageViewerControls(
                 onSeekVideo = onSeekVideo,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 88.dp),
+                    .navigationBarsPadding()
+                    .padding(bottom = 76.dp),
             )
-
-            val showButtons by remember(configuration.orientation, showControls, currentItem) {
-                derivedStateOf {
-                    when (currentItem) {
-                        is ImageViewerItem.Image -> showControls
-                        is ImageViewerItem.Video -> showControls && configuration.orientation != ORIENTATION_LANDSCAPE
-                        null -> showControls
-                    }
-                }
-            }
 
             AnimatedVisibility(
                 visible = showButtons,
@@ -248,55 +297,88 @@ fun ImageViewerControls(
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
-                BottomAppBar(
-                    containerColor = Color.Transparent,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 24.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(Color.White.copy(alpha = 0.09f))
-                            .border(
-                                width = 1.dp,
-                                color = Color.White.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(28.dp),
+                    ViewerGlassIconButton(
+                        icon = R.drawable.ic_export,
+                        contentDescription = stringResource(R.string.common_export),
+                        onClick = {
+                            pickExportTargetLauncher.launchAndIgnoreTimer(
+                                input = null,
+                                activity = activity,
                             )
-                    ) {
+                        },
+                    )
 
-                        BottomActionItem(
-                            text = stringResource(R.string.common_export),
-                            icon = R.drawable.ic_export,
-                            action = {
-                                pickExportTargetLauncher.launchAndIgnoreTimer(
-                                    input = null,
-                                    activity = activity,
-                                )
-                            },
-                        )
-                        BottomActionItem(
-                            text = stringResource(R.string.menu_ms_add_to_album),
-                            icon = R.drawable.ic_add,
-                            action = {
-                                handleUiEvent(
-                                    ImageViewerUiEvent.UpdateCurrentDialog(
-                                        ImageViewerUiState.Dialog.AlbumPicker
+                    GlassPopupSurface(
+                        modifier = Modifier.height(48.dp),
+                        shape = CircleShape,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                        ) {
+                            ViewerCapsuleIconButton(
+                                icon = R.drawable.ic_add,
+                                contentDescription = stringResource(R.string.menu_ms_add_to_album),
+                                onClick = {
+                                    handleUiEvent(
+                                        ImageViewerUiEvent.UpdateCurrentDialog(
+                                            ImageViewerUiState.Dialog.AlbumPicker
+                                        )
                                     )
+                                },
+                            )
+
+                            if (uiState.albumUuid != null && currentItem != null) {
+                                ViewerCapsuleIconButton(
+                                    icon = if (isPinned) R.drawable.ic_pin_off else R.drawable.ic_pin,
+                                    contentDescription = stringResource(
+                                        if (isPinned) R.string.menu_ms_unpin else R.string.menu_ms_pin,
+                                    ),
+                                    onClick = {
+                                        handleUiEvent(
+                                            ImageViewerUiEvent.SetPinned(
+                                                photoUuid = currentItem.photo.uuid,
+                                                pinned = !isPinned,
+                                            )
+                                        )
+                                    },
                                 )
-                            },
-                        )
-                        BottomActionItem(
-                            text = stringResource(R.string.common_delete),
-                            icon = R.drawable.ic_delete,
-                            action = {
-                                handleUiEvent(
-                                    ImageViewerUiEvent.UpdateCurrentDialog(
-                                        ImageViewerUiState.Dialog.ConfirmDelete
+                            }
+
+                            ViewerCapsuleIconButton(
+                                icon = R.drawable.ic_info,
+                                contentDescription = stringResource(R.string.view_photo_detail_title),
+                                onClick = {
+                                    handleUiEvent(
+                                        ImageViewerUiEvent.UpdateCurrentDialog(
+                                            ImageViewerUiState.Dialog.DetailsSheet
+                                        )
                                     )
-                                )
-                            },
-                        )
+                                },
+                            )
+                        }
                     }
+
+                    ViewerGlassIconButton(
+                        icon = R.drawable.ic_delete,
+                        contentDescription = stringResource(R.string.common_delete),
+                        onClick = {
+                            handleUiEvent(
+                                ImageViewerUiEvent.UpdateCurrentDialog(
+                                    ImageViewerUiState.Dialog.ConfirmDelete
+                                )
+                            )
+                        },
+                    )
                 }
             }
         }
@@ -324,7 +406,7 @@ fun ImageViewerControls(
                         )
                     }
                 }
-            }
+            },
         )
 
         ConfirmationDialog(
@@ -336,17 +418,12 @@ fun ImageViewerControls(
             onConfirm = {
                 if (currentItem != null) {
                     val itemCount = uiState.items.size
-                    handleUiEvent(
-                        ImageViewerUiEvent.ConfirmDelete(
-                            item = currentItem,
-                        )
-                    )
-
+                    handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item = currentItem))
                     if (itemCount <= 1) {
                         onBack()
                     }
                 }
-            }
+            },
         )
 
         AlbumPickerDialog(
@@ -355,6 +432,71 @@ fun ImageViewerControls(
             onDismissRequest = {
                 handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
             },
+        )
+    }
+}
+
+@Composable
+private fun ViewerGlassIconButton(
+    icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GlassPopupSurface(
+        modifier = modifier.size(46.dp),
+        shape = CircleShape,
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(46.dp),
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewerGlassTextPill(
+    text: String,
+    modifier: Modifier = Modifier,
+) {
+    GlassPopupSurface(
+        modifier = modifier.height(28.dp),
+        shape = CircleShape,
+    ) {
+        Box(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = text,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ViewerCapsuleIconButton(
+    icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(44.dp),
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(20.dp),
         )
     }
 }
