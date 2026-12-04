@@ -32,6 +32,7 @@ import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Box
@@ -60,6 +61,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -80,6 +82,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
 import dev.leonlatsch.photok.pro.intruderwarnings.rememberIntruderWarningCount
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.GlassBackdrop
@@ -229,17 +232,20 @@ fun MainMenu(
                     },
                 ),
         ) {
-            val primaryGlass = Glass.Regular.copy(
-                blurRadius = 4.dp,
-                refractionHeight = 2.dp,
-                refractionAmount = 3.dp,
-                dispersion = 0.002f,
-                saturation = 1.06f,
-                brightness = 0.025f,
-                highlightIntensity = 0.48f,
-                shadowRadius = 8.dp,
-                shadowOffset = 2.dp,
-                shadowOpacity = 0.12f,
+            // Match the material used by the multi-selection count pill (GlassPopupSurface).
+            val navigationGlass = Glass.Regular.copy(
+                blurRadius = 3.dp,
+                refractionHeight = 15.dp,
+                refractionAmount = 25.dp,
+                dispersion = 0.025f,
+                magnification = 1.012f,
+                saturation = 1.14f,
+                brightness = 0.34f,
+                highlightIntensity = 0.88f,
+                lightAngle = -45f,
+                shadowRadius = 20.dp,
+                shadowOffset = 6.dp,
+                shadowOpacity = 0.22f,
             )
 
             Box(
@@ -247,9 +253,11 @@ fun MainMenu(
                     .fillMaxSize()
                     .glassEffect(
                         backdrop = backdrop,
-                        glass = primaryGlass,
+                        glass = navigationGlass,
                         shape = CircleShape,
-                    ),
+                    )
+                    .clip(CircleShape)
+                    .border(glassPopupBorder(), CircleShape),
             )
 
             Box(
@@ -269,18 +277,8 @@ fun MainMenu(
                     }
                     .glassEffect(
                         backdrop = backdrop,
-                        glass = Glass.Regular.copy(
-                            blurRadius = 2.dp,
-                            refractionHeight = 2.dp,
-                            refractionAmount = 3.dp,
-                            dispersion = 0.002f,
-                            saturation = 1.06f,
-                            brightness = 0.025f,
+                        glass = navigationGlass.copy(
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
-                            highlightIntensity = 0.58f,
-                            shadowRadius = 7.dp,
-                            shadowOffset = 1.dp,
-                            shadowOpacity = 0.14f,
                             isInteractive = true,
                         ),
                         shape = RoundedCornerShape(28.dp),

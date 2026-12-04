@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -65,6 +66,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -90,8 +92,14 @@ import dev.leonlatsch.photok.ui.components.MagicFab
 import dev.leonlatsch.photok.ui.components.MultiSelectionMenu
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import dev.leonlatsch.photok.ui.theme.Dimens
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 private const val PORTRAIT_COLUMN_COUNT = 3
+private const val ALL_FILES_PORTRAIT_COLUMN_COUNT = 4
 private const val LANDSCAPE_COLUMN_COUNT = 6
 private const val PRO_BANNER_KEY = "pro_banner"
 
@@ -127,6 +135,7 @@ fun PhotoGallery(
             openPhoto = onOpenPhoto,
             contentPadding = contentPadding,
             gridState = gridState,
+            allFiles = albumName == null,
         )
 
         AnimatedVisibility(
@@ -262,14 +271,31 @@ private fun PhotoGrid(
     openPhoto: (PhotoTile) -> Unit,
     contentPadding: PaddingValues,
     gridState: LazyGridState,
+    allFiles: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isPreview = LocalInspectionMode.current
 
     val columnCount = when (LocalConfiguration.current.orientation) {
-        Configuration.ORIENTATION_PORTRAIT -> PORTRAIT_COLUMN_COUNT
+        Configuration.ORIENTATION_PORTRAIT -> {
+            if (allFiles) ALL_FILES_PORTRAIT_COLUMN_COUNT else PORTRAIT_COLUMN_COUNT
+        }
         Configuration.ORIENTATION_LANDSCAPE -> LANDSCAPE_COLUMN_COUNT
-        else -> PORTRAIT_COLUMN_COUNT
+        else -> if (allFiles) ALL_FILES_PORTRAIT_COLUMN_COUNT else PORTRAIT_COLUMN_COUNT
+    }
+
+    val photoSections = remember(photos, allFiles) {
+        if (allFiles) {
+            photos.groupBy { photo ->
+                Instant.ofEpochMilli(photo.importedAt)
+                    .atZone(ZoneId.systemDefault())
+                    .toLocalDate()
+            }.entries
+                .sortedByDescending { it.key }
+                .map { it.key to it.value }
+        } else {
+            emptyList()
+        }
     }
 
     val haptic = LocalHapticFeedback.current
@@ -310,38 +336,89 @@ private fun PhotoGrid(
             }
         }
 
-        items(
-            items = photos,
-            key = { it.uuid },
-            contentType = { "photo_tile" },
-        ) {
-            GalleryPhotoTile(
-                photoTile = it,
-                multiSelectionActive = multiSelectionState.isActive.value,
-                onClicked = {
-                    if (multiSelectionState.isActive.value.not()) {
-                        openPhoto(it)
-                        return@GalleryPhotoTile
-                    }
-
-                    if (multiSelectionState.selectedItems.contains(it.uuid)) {
-                        multiSelectionState.deselectItem(it.uuid)
-                    } else {
-                        multiSelectionState.selectItem(it.uuid)
-                    }
-                    
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                },
-                selected = multiSelectionState.selectedItems.contains(it.uuid),
-                onLongPress = {
-                    if (multiSelectionState.isActive.value.not()) {
-                        multiSelectionState.selectItem(it.uuid)
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                    }
-                },
+        if (allFiles) {
+            photoSections.forEach { (date, dayPhotos) ->
+                item(
+                    key = "date-header-\${date.toEpochDay()}",
+                    span = { GridItemSpan(maxLineSpan) },
+                    contentType = { "date_header" },
+                ) {
+                    GalleryDateHeader(date)
+                }
+                addGalleryPhotoItems(
+                    photos = dayPhotos,
+                    multiSelectionState = multiSelectionState,
+                    openPhoto = openPhoto,
+                    haptic = haptic,
+                )
+            }
+        } else {
+            addGalleryPhotoItems(
+                photos = photos,
+                multiSelectionState = multiSelectionState,
+                openPhoto = openPhoto,
+                haptic = haptic,
             )
         }
     }
+}
+
+
+private fun LazyGridScope.addGalleryPhotoItems(
+    photos: List<PhotoTile>,
+    multiSelectionState: MultiSelectionState,
+    openPhoto: (PhotoTile) -> Unit,
+    haptic: HapticFeedback,
+) {
+    items(
+        items = photos,
+        key = { it.uuid },
+        contentType = { "photo_tile" },
+    ) { photoTile ->
+        GalleryPhotoTile(
+            photoTile = photoTile,
+            multiSelectionActive = multiSelectionState.isActive.value,
+            onClicked = {
+                if (multiSelectionState.isActive.value.not()) {
+                    openPhoto(photoTile)
+                    return@GalleryPhotoTile
+                }
+
+                if (multiSelectionState.selectedItems.contains(photoTile.uuid)) {
+                    multiSelectionState.deselectItem(photoTile.uuid)
+                } else {
+                    multiSelectionState.selectItem(photoTile.uuid)
+                }
+
+                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+            },
+            selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
+            onLongPress = {
+                if (multiSelectionState.isActive.value.not()) {
+                    multiSelectionState.selectItem(photoTile.uuid)
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun GalleryDateHeader(date: LocalDate) {
+    val pattern = if (date.year == LocalDate.now().year) {
+        "EEEE, d MMMM"
+    } else {
+        "EEEE, d MMMM yyyy"
+    }
+    Text(
+        text = date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())),
+        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 8.dp, top = 14.dp, bottom = 8.dp),
+    )
 }
 
 private val VideoIconSize = 20.dp

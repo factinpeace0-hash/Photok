@@ -23,4 +23,5 @@ data class PhotoTile(
     val type: PhotoType,
     val uuid: String,
     val pinned: Boolean = false,
+    val importedAt: Long = 0L,
 )
