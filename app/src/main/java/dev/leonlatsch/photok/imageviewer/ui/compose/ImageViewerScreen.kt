@@ -118,7 +118,7 @@ fun ImageViewerScreen(
         val pagerState = rememberPagerState { uiState.items.size }
         val viewerScope = rememberCoroutineScope()
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
-        var pagerInitialized by rememberSaveable(photoUuid) { mutableStateOf(false) }
+        var pagerInitialized by remember(photoUuid) { mutableStateOf(false) }
 
         val itemIndices = uiState.itemIndicesByUuid
 
@@ -151,7 +151,7 @@ fun ImageViewerScreen(
 
         LaunchedEffect(uiState.items, anchoredPhotoUuid, itemIndices) {
             if (uiState.items.isEmpty()) return@LaunchedEffect
-            val targetIndex = itemIndices[anchoredPhotoUuid] ?: 0
+            val targetIndex = itemIndices[anchoredPhotoUuid] ?: return@LaunchedEffect
 
             if (!pagerInitialized || pagerState.currentPage != targetIndex) {
                 pagerState.scrollToPage(targetIndex)
