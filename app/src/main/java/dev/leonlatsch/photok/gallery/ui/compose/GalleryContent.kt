@@ -61,7 +61,7 @@ fun GalleryContent(
         onExport = { targetUri ->
             handleUiEvent(
                 GalleryUiEvent.OnExport(
-                    multiSelectionState.selectedItems.value.toList(),
+                    multiSelectionState.selectedItems.toList(),
                     targetUri
                 )
             )
@@ -69,7 +69,7 @@ fun GalleryContent(
         onDelete = {
             handleUiEvent(
                 GalleryUiEvent.OnDelete(
-                    multiSelectionState.selectedItems.value.toList()
+                    multiSelectionState.selectedItems.toList()
                 )
             )
         },
