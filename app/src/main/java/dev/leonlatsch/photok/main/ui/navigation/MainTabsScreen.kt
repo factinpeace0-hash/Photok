@@ -280,7 +280,6 @@ fun MainTabsScreen(homeTab: MainTab) {
                             backdrop = glassBackdrop,
                             isCompact = isMenuCompact,
                             modifier = Modifier
-                                .width(navigationWidth)
                                 .align(Alignment.Center)
                                 .offset(x = navigationOffset),
                         )
