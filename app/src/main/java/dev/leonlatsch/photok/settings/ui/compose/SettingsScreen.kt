@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -60,7 +59,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -288,6 +286,7 @@ fun SettingsCallbacks(
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForBackup,
         subtitle = stringResource(R.string.backup_confirm_password),
+        nativeStyle = true,
         onSuccess = {
             backupLauncher.launchAndIgnoreTimer(
                 createBackupFilename(),
@@ -304,6 +303,7 @@ fun SettingsCallbacks(
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForReset,
         subtitle = stringResource(R.string.settings_advanced_reset_confirmation),
+        nativeStyle = true,
         onSuccess = {
             viewModel.resetApp()
 
