@@ -18,18 +18,11 @@ package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import io.github.itshedimisawi.vitro.Glass
-import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.glassEffect
-
-/**
- * The shared backdrop for navigation-layer glass. It is populated by MainTabsScreen so
- * top-level bars and the floating tab bar sample the same live app content.
- */
-val LocalPhotokGlassBackdrop = compositionLocalOf<GlassBackdrop?> { null }
+import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 
 /**
  * Gives top app bars a restrained, transparent glass material while keeping page content solid.
