@@ -19,10 +19,11 @@ package dev.leonlatsch.photok.uicomponnets.base
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import kotlin.math.roundToInt
 import android.view.View
-import androidx.core.content.res.ResourcesCompat
 import androidx.fragment.app.DialogFragment
-import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
+import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 
 /**
  * Base for all Dialog Fragments.
@@ -37,9 +38,14 @@ abstract class BaseDialogFragment : DialogFragment() {
         super.onViewCreated(view, savedInstanceState)
 
         // Set necessary drawables for rounded corners
-        dialog?.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-        view.background =
-            ResourcesCompat.getDrawable(resources, R.drawable.bg_dialog_round, null)
+        dialog?.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            applyGlassBlurBehind(
+                blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
+                dimAmount = 0.24f,
+            )
+        }
+        view.background = requireContext().createGlassPopupBackground()
     }
 
 }

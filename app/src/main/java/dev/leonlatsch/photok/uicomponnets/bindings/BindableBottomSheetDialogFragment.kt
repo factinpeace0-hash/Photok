@@ -16,14 +16,19 @@
 
 package dev.leonlatsch.photok.uicomponnets.bindings
 
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.annotation.LayoutRes
 import androidx.databinding.DataBindingUtil
 import androidx.databinding.ViewDataBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
+import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
+import kotlin.math.roundToInt
 
 /**
  * Base for all BottomSheetDialogs that use data binding.
@@ -39,6 +44,23 @@ abstract class BindableBottomSheetDialogFragment<BindingType : ViewDataBinding>(
 ) : BottomSheetDialogFragment(), Bindable<BindingType> {
 
     final override lateinit var binding: BindingType
+
+    override fun onStart() {
+        super.onStart()
+
+        dialog?.window?.apply {
+            setBackgroundDrawable(ColorDrawable(android.graphics.Color.TRANSPARENT))
+            applyGlassBlurBehind(
+                blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
+                dimAmount = 0.34f,
+            )
+        }
+
+        dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
+            sheet.background = requireContext().createGlassPopupBackground(topCornersOnly = true)
+            sheet.clipToOutline = true
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,

@@ -18,14 +18,16 @@ package dev.leonlatsch.photok.backup.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -34,6 +36,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.components.DialogViewModelStoreOwner
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
 import dev.leonlatsch.photok.ui.components.PasswordField
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
@@ -73,32 +77,22 @@ private fun Content(
     handleUiEvent: (ConfirmPasswordUiEvent) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    AlertDialog(
+    GlassPopupDialog(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        confirmButton = {
-            Button(
-                onClick = {
-                    handleUiEvent(ConfirmPasswordUiEvent.ConfirmPassword)
-                },
-                enabled = uiState.password.isNotEmpty() && !uiState.loading,
-            ) {
-                Text(stringResource(R.string.common_ok))
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismissRequest,
-                enabled = !uiState.loading,
-            ) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-        title = {
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+        ) {
             Text(
-                text = stringResource(R.string.setup_confirm_password)
+                text = stringResource(R.string.setup_confirm_password),
+                style = MaterialTheme.typography.titleLarge,
             )
-        },
-        text = {
+
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -116,10 +110,31 @@ private fun Content(
                     onDone = { handleUiEvent(ConfirmPasswordUiEvent.ConfirmPassword) },
                 )
             }
-        }
-    )
-}
 
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                GlassPopupActionButton(
+                    onClick = onDismissRequest,
+                    enabled = !uiState.loading,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                GlassPopupActionButton(
+                    onClick = { handleUiEvent(ConfirmPasswordUiEvent.ConfirmPassword) },
+                    enabled = uiState.password.isNotEmpty() && !uiState.loading,
+                    primary = true,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text(stringResource(R.string.common_ok))
+                }
+            }
+        }
+    }
+}
 @PreviewLightDark
 @Composable
 private fun Preview() {
