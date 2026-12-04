@@ -125,12 +125,14 @@ fun PhotoGallery(
 ) {
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
+    var mediaImportPickerSheetVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     // Hide magic fab menu when multi selection active
     LaunchedEffect(multiSelectionState.isActive.value) {
         if (multiSelectionState.isActive.value) {
             importMenuBottomSheetVisible = false
+            mediaImportPickerSheetVisible = false
         }
     }
 
@@ -155,9 +157,24 @@ fun PhotoGallery(
             ) {
                 MagicFab(
                     label = stringResource(R.string.import_menu_fab_label),
-                    onClick = { importMenuBottomSheetVisible = true },
+                    onClick = { mediaImportPickerSheetVisible = true },
                 )
             }
+
+            MediaImportPickerSheet(
+                open = mediaImportPickerSheetVisible,
+                onDismissRequest = { mediaImportPickerSheetVisible = false },
+                onImport = { uris ->
+                    mediaImportPickerSheetVisible = false
+                    if (uris.isNotEmpty()) {
+                        onImportChoice(ImportChoice.AddNewFiles(uris))
+                    }
+                },
+                onOpenImportOptions = {
+                    mediaImportPickerSheetVisible = false
+                    importMenuBottomSheetVisible = true
+                },
+            )
 
             ImportMenuBottomSheet(
                 open = importMenuBottomSheetVisible,
