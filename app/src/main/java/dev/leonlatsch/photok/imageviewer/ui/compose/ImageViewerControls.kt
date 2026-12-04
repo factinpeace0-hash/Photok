@@ -22,7 +22,8 @@ import java.util.Date
 import java.text.SimpleDateFormat
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.semantics.semantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
