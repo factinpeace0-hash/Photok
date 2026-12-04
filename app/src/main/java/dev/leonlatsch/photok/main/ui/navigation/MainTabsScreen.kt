@@ -231,7 +231,9 @@ fun MainTabsScreen(homeTab: MainTab) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 20.dp)
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing),
+                        // Lift the floating bar closer to the import FAB while keeping
+                        // the existing reserved content inset unchanged.
+                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 10.dp),
                 )
             }
         }
