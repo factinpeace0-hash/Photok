@@ -337,55 +337,72 @@ fun GlassPopupSheet(
     if (sheetMounted) {
         Dialog(
             onDismissRequest = { requestDismiss() },
-            properties = glassDialogProperties(),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
             GlassPopupWindowBlurEffect(32.dp)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
-                AnimatedVisibility(
-                    visible = sheetVisible,
-                    enter = fadeIn(tween(170)) + slideInVertically(
-                        initialOffsetY = { it },
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-                    ),
-                    exit = fadeOut(tween(150)) + slideOutVertically(
-                        targetOffsetY = { it },
-                        animationSpec = tween(180),
-                    ),
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.BottomCenter,
                 ) {
-                    GlassPopupSurface(
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .heightIn(max = maxSheetHeight)
-                            .graphicsLayer { translationY = dragOffset.value },
-                        shape = GlassSheetShape,
+                    AnimatedVisibility(
+                        visible = sheetVisible,
+                        modifier = Modifier.fillMaxWidth(),
+                        enter = fadeIn(tween(170)) + slideInVertically(
+                            initialOffsetY = { it },
+                            animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                        ),
+                        exit = fadeOut(tween(150)) + slideOutVertically(
+                            targetOffsetY = { it },
+                            animationSpec = tween(180),
+                        ),
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth()) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(36.dp)
-                                    .pointerInput(visible) {
-                                        detectVerticalDragGestures(
-                                            onDragStart = {
-                                                val dragHaptic = if (Build.VERSION.SDK_INT >= 34) {
-                                                    HapticFeedbackConstants.DRAG_START
-                                                } else {
-                                                    HapticFeedbackConstants.LONG_PRESS
-                                                }
-                                                view.performHapticFeedback(dragHaptic)
-                                            },
-                                            onVerticalDrag = { change, dragAmount ->
-                                                change.consume()
-                                                scope.launch {
-                                                    dragOffset.snapTo(
-                                                        (dragOffset.value + dragAmount).coerceAtLeast(0f)
-                                                    )
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                if (dragOffset.value >= dismissThresholdPx) {
-                                                    requestDismiss()
-                                                } else {
+                        GlassPopupSurface(
+                            modifier = modifier
+                                .fillMaxWidth()
+                                .heightIn(max = maxSheetHeight)
+                                .graphicsLayer { translationY = dragOffset.value },
+                            shape = GlassSheetShape,
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(36.dp)
+                                        .pointerInput(visible) {
+                                            detectVerticalDragGestures(
+                                                onDragStart = {
+                                                    val dragHaptic = if (Build.VERSION.SDK_INT >= 34) {
+                                                        HapticFeedbackConstants.DRAG_START
+                                                    } else {
+                                                        HapticFeedbackConstants.LONG_PRESS
+                                                    }
+                                                    view.performHapticFeedback(dragHaptic)
+                                                },
+                                                onVerticalDrag = { change, dragAmount ->
+                                                    change.consume()
+                                                    scope.launch {
+                                                        dragOffset.snapTo(
+                                                            (dragOffset.value + dragAmount).coerceAtLeast(0f)
+                                                        )
+                                                    }
+                                                },
+                                                onDragEnd = {
+                                                    if (dragOffset.value >= dismissThresholdPx) {
+                                                        requestDismiss()
+                                                    } else {
+                                                        scope.launch {
+                                                            dragOffset.animateTo(
+                                                                targetValue = 0f,
+                                                                animationSpec = spring(
+                                                                    dampingRatio = 0.78f,
+                                                                    stiffness = 520f,
+                                                                ),
+                                                            )
+                                                        }
+                                                    }
+                                                },
+                                                onDragCancel = {
                                                     scope.launch {
                                                         dragOffset.animateTo(
                                                             targetValue = 0f,
@@ -395,29 +412,18 @@ fun GlassPopupSheet(
                                                             ),
                                                         )
                                                     }
-                                                }
-                                            },
-                                            onDragCancel = {
-                                                scope.launch {
-                                                    dragOffset.animateTo(
-                                                        targetValue = 0f,
-                                                        animationSpec = spring(
-                                                            dampingRatio = 0.78f,
-                                                            stiffness = 520f,
-                                                        ),
-                                                    )
-                                                }
-                                            },
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                GlassSheetDragHandle()
-                            }
-                            CompositionLocalProvider(
-                                LocalGlassPopupDismissRequest provides ::requestDismiss,
-                            ) {
-                                content()
+                                                },
+                                            )
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    GlassSheetDragHandle()
+                                }
+                                CompositionLocalProvider(
+                                    LocalGlassPopupDismissRequest provides ::requestDismiss,
+                                ) {
+                                    content()
+                                }
                             }
                         }
                     }
