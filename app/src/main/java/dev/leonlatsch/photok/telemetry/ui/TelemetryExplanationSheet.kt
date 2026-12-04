@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.telemetry.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,12 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.other.openUrl
 import dev.leonlatsch.photok.ui.theme.AppTheme
@@ -73,8 +80,16 @@ private fun SheetContent(
     ModalBottomSheet(
         sheetState = state,
         onDismissRequest = onDismissRequest,
-        dragHandle = null,
+        dragHandle = { GlassSheetDragHandle() },
+        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        shape = GlassSheetShape,
+        containerColor = glassSheetContainerColor(),
+        tonalElevation = 0.dp,
+        scrimColor = glassSheetScrimColor(),
+
     ) {
+            GlassPopupWindowBlurEffect()
+
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             modifier = Modifier

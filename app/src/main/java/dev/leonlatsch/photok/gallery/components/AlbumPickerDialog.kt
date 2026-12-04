@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.gallery.components
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -42,6 +43,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumItem
@@ -61,7 +69,16 @@ fun AlbumPickerDialog(
         val viewModel: AlbumPickerViewModel = hiltViewModel()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        ModalBottomSheet(onDismissRequest = onDismissRequest) {
+        
+        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        shape = GlassSheetShape,
+        containerColor = glassSheetContainerColor(),
+        tonalElevation = 0.dp,
+        scrimColor = glassSheetScrimColor(),
+            dragHandle = { GlassSheetDragHandle() },
+ModalBottomSheet(onDismissRequest = onDismissRequest) {
+            GlassPopupWindowBlurEffect()
+
             AlbumPickerContent(
                 selectedItemIds = selectedItemIds,
                 uiState = uiState,

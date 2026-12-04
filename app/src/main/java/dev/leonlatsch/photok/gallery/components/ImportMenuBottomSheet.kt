@@ -20,6 +20,7 @@ import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,6 +60,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
@@ -85,10 +92,15 @@ fun ImportMenuBottomSheet(
         ModalBottomSheet(
             modifier = modifier,
             onDismissRequest = onDismissRequest,
-            dragHandle = {
-                BottomSheetDefaults.DragHandle()
-            }
+            shape = GlassSheetShape,
+            containerColor = glassSheetContainerColor(),
+            tonalElevation = 0.dp,
+            scrimColor = glassSheetScrimColor(),
+
+            dragHandle = { GlassSheetDragHandle() }
         ) {
+            GlassPopupWindowBlurEffect()
+
             ImportMenuDialogContent(
                 onImportChoice = onImportChoice,
                 onDismissRequest = onDismissRequest,

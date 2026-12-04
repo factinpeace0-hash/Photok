@@ -28,10 +28,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
-import dev.leonlatsch.photok.ui.components.GlassPopupShape
-import dev.leonlatsch.photok.ui.components.glassPopupBorder
-import dev.leonlatsch.photok.ui.components.glassPopupContainerColor
-import dev.leonlatsch.photok.ui.components.glassPopupMenuProperties
 
 @Composable
 fun RoundedDropdownMenu(
@@ -41,8 +37,8 @@ fun RoundedDropdownMenu(
     offset: DpOffset = DpOffset(0.dp, 0.dp),
     scrollState: ScrollState = rememberScrollState(),
     containerColor: Color? = null,
-    tonalElevation: Dp = MenuDefaults.TonalElevation,
-    shadowElevation: Dp = MenuDefaults.ShadowElevation,
+    tonalElevation: Dp = 0.dp,
+    shadowElevation: Dp = 24.dp,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
