@@ -59,6 +59,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +99,8 @@ import kotlinx.coroutines.launch
 
 private const val DIALOG_EXIT_MS = 170L
 private const val DIALOG_SCRIM_ALPHA = 0.42f
+
+val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
 val GlassPopupShape: CornerBasedShape = RoundedCornerShape(28.dp)
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
@@ -487,7 +490,11 @@ fun GlassPopupSheet(
                             ) {
                                 GlassSheetDragHandle()
                             }
-                            content()
+                            CompositionLocalProvider(
+                                LocalGlassPopupDismissRequest provides ::requestDismiss,
+                            ) {
+                                content()
+                            }
                         }
                     }
                 }
@@ -518,7 +525,11 @@ fun GlassPopupSheet(
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         GlassSheetDragHandle()
-                        content()
+                        CompositionLocalProvider(
+                            LocalGlassPopupDismissRequest provides ::requestDismiss,
+                        ) {
+                            content()
+                        }
                     }
                 }
             }

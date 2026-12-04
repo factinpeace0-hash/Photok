@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.recovery.ui
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -130,6 +131,8 @@ fun RecoveryPhraseSheet(
         },
     ) {
 
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
+
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
@@ -201,8 +204,7 @@ fun RecoveryPhraseSheet(
                 uiState.inputs.savedTo != null -> {
                     Button(
                         onClick = {
-                            scope.launch { sheetState.hide() }
-                                .invokeOnCompletion { onDismissRequest() }
+                            dismissSheet()
                         },
                         modifier = Modifier
                             .navigationBarsPadding()
