@@ -28,7 +28,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -241,15 +240,6 @@ internal fun ImageViewerFilmstrip(
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
                                             .height(13.dp)
-                                            .pointerInput(videoDuration) {
-                                                detectTapGestures { offset ->
-                                                    val width = size.width.toFloat()
-                                                    if (videoDuration > 0L && width > 0f) {
-                                                        val fraction = (offset.x / width).coerceIn(0f, 1f)
-                                                        latestSeekVideo((videoDuration * fraction).toLong())
-                                                    }
-                                                }
-                                            }
                                             .pointerInput(videoDuration) {
                                                 var lastDispatchedPosition = Long.MIN_VALUE
                                                 var latestPosition = 0L
