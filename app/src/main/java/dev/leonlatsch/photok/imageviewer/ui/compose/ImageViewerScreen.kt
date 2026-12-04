@@ -20,6 +20,7 @@ import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.snap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -168,10 +169,23 @@ fun ImageViewerScreen(
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
         var dismissProgress by remember(photoUuid) { mutableStateOf(0f) }
+        var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
+        val animatedDismissProgress by animateFloatAsState(
+            targetValue = dismissProgress,
+            animationSpec = if (isDraggingViewer) {
+                snap()
+            } else {
+                androidx.compose.animation.core.tween(
+                    durationMillis = if (dismissingViewer) 220 else 180,
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                )
+            },
+            label = "viewer-grid-dismiss-progress",
+        )
         LaunchedEffect(dismissingViewer) {
             if (dismissingViewer) {
-                delay(280L)
+                delay(240L)
                 PhotoViewerTransitionBounds.clear(photoUuid)
                 navigator.goBack()
             }
@@ -361,12 +375,14 @@ fun ImageViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(Color.Black.copy(alpha = 1f - animatedDismissProgress))
                 .onGloballyPositioned { viewerBounds = it.boundsInWindow() }
                 .pointerInput(photoUuid, dismissingViewer) {
                     var gestureStartedInDismissZone = false
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
                             gestureStartedInDismissZone = offset.y <= size.height * 0.40f && !dismissingViewer
+                            isDraggingViewer = gestureStartedInDismissZone
                         },
                         onVerticalDrag = { change, dragAmount ->
                             if (gestureStartedInDismissZone && !dismissingViewer) {
@@ -377,6 +393,7 @@ fun ImageViewerScreen(
                         },
                         onDragEnd = {
                             if (gestureStartedInDismissZone) {
+                                isDraggingViewer = false
                                 if (dismissProgress >= 0.18f) {
                                     dismissingViewer = true
                                     dismissProgress = 1f
@@ -387,20 +404,15 @@ fun ImageViewerScreen(
                             gestureStartedInDismissZone = false
                         },
                         onDragCancel = {
-                            if (gestureStartedInDismissZone && !dismissingViewer) dismissProgress = 0f
+                            if (gestureStartedInDismissZone && !dismissingViewer) {
+                                isDraggingViewer = false
+                                dismissProgress = 0f
+                            }
                             gestureStartedInDismissZone = false
                         },
                     )
                 },
         ) {
-            val animatedDismissProgress by animateFloatAsState(
-                targetValue = dismissProgress,
-                animationSpec = androidx.compose.animation.core.tween(
-                    durationMillis = if (dismissingViewer) 260 else 90,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                ),
-                label = "viewer-grid-dismiss-progress",
-            )
             val rootBounds = viewerBounds
             val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
             val targetScale = if (validSourceBounds != null && rootBounds != null) {
@@ -460,28 +472,36 @@ fun ImageViewerScreen(
                     }
                 }
 
-                ImageViewerControls(
-                    showControls = uiState.inputs.showControls,
-                    currentItem = currentItem,
-                    items = uiState.items,
-                    currentPageIndex = currentPageIndex,
-                    onSelectPage = { index ->
-                        viewerScope.launch {
-                            pagerState.animateScrollToPage(index)
-                        }
-                    },
-                    onScrubPage = { index ->
-                        viewerScope.launch {
-                            pagerState.scrollToPage(index)
-                        }
-                    },
-                    videoPosition = exoPlayerState.position,
-                    videoDuration = exoPlayerState.duration,
-                    onSeekVideo = player::seekTo,
-                    handleUiEvent = handleUiEvent,
-                    uiState = uiState,
-                    onBack = navigator::goBack,
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            alpha = (1f - animatedDismissProgress / 0.16f).coerceIn(0f, 1f)
+                        },
+                ) {
+                    ImageViewerControls(
+                        showControls = uiState.inputs.showControls,
+                        currentItem = currentItem,
+                        items = uiState.items,
+                        currentPageIndex = currentPageIndex,
+                        onSelectPage = { index ->
+                            viewerScope.launch {
+                                pagerState.animateScrollToPage(index)
+                            }
+                        },
+                        onScrubPage = { index ->
+                            viewerScope.launch {
+                                pagerState.scrollToPage(index)
+                            }
+                        },
+                        videoPosition = exoPlayerState.position,
+                        videoDuration = exoPlayerState.duration,
+                        onSeekVideo = player::seekTo,
+                        handleUiEvent = handleUiEvent,
+                        uiState = uiState,
+                        onBack = navigator::goBack,
+                    )
+                }
             }
 
             currentItem?.let { item ->
@@ -495,8 +515,8 @@ fun ImageViewerScreen(
             }
         }
 
-        StatusBarBackground(Color.Black)
-        NavigationBarBackground(Color.Black)
+        StatusBarBackground(Color.Black.copy(alpha = 1f - animatedDismissProgress))
+        NavigationBarBackground(Color.Black.copy(alpha = 1f - animatedDismissProgress))
         ImageViewerSystemBarsVisibility(visible = uiState.inputs.showControls)
     }
 }

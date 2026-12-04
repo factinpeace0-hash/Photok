@@ -22,6 +22,8 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -484,11 +486,16 @@ private fun GalleryPhotoTile(
             )
         }
 
+        val selectedOverlayColor by animateColorAsState(
+            targetValue = if (selected) Color(0xB30B1422) else Color.Transparent,
+            animationSpec = tween(durationMillis = 170),
+            label = "gallery-selection-dim-overlay",
+        )
         if (selected) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFF0A84FF).copy(alpha = 0.10f))
+                    .background(selectedOverlayColor)
             )
         }
 

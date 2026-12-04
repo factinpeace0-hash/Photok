@@ -16,21 +16,32 @@
 
 package dev.leonlatsch.photok.gallery.albums.ui.compose
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -47,6 +58,7 @@ import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.ui.ObserveAsEvents
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -83,6 +95,9 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                 actions = {
                     val content = uiState as? AlbumsUiState.Content
 
+                    CreateAlbumPill(
+                        onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
+                    )
                     if (content != null) {
                         DisplayModeIconButton(
                             displayMode = content.displayMode,
@@ -126,4 +141,37 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
     }
 
     StartupSheets()
+}
+
+
+@Composable
+private fun CreateAlbumPill(
+    onClick: () -> Unit,
+) {
+    GlassPopupSurface(
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick),
+        shape = CircleShape,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(17.dp),
+            )
+            Text(
+                text = "Album",
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+        }
+    }
 }

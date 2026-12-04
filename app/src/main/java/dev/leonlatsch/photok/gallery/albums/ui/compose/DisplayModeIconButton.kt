@@ -18,14 +18,15 @@ package dev.leonlatsch.photok.gallery.albums.ui.compose
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
+import dev.leonlatsch.photok.ui.components.GlassCircleButton
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
 @Composable
@@ -34,24 +35,27 @@ fun DisplayModeIconButton(
     onDisplayModeSelected: (DisplayMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Crossfade(displayMode) {
-        when (it) {
-            DisplayMode.Grid -> {
-                IconButton(onClick = { onDisplayModeSelected(DisplayMode.List) }, modifier = modifier) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_list_view),
-                        contentDescription = stringResource(R.string.gallery_albums_show_as_list),
-                    )
-                }
-            }
+    GlassCircleButton(
+        onClick = {
+            onDisplayModeSelected(
+                if (displayMode == DisplayMode.Grid) DisplayMode.List else DisplayMode.Grid
+            )
+        },
+        modifier = modifier,
+    ) {
+        Crossfade(displayMode) { mode ->
+            when (mode) {
+                DisplayMode.Grid -> Icon(
+                    painter = painterResource(R.drawable.ic_list_view),
+                    contentDescription = stringResource(R.string.gallery_albums_show_as_list),
+                    modifier = Modifier.size(20.dp),
+                )
 
-            DisplayMode.List -> {
-                IconButton(onClick = { onDisplayModeSelected(DisplayMode.Grid) }, modifier = modifier) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_grid_view),
-                        contentDescription = stringResource(R.string.gallery_albums_show_as_grid),
-                    )
-                }
+                DisplayMode.List -> Icon(
+                    painter = painterResource(R.drawable.ic_grid_view),
+                    contentDescription = stringResource(R.string.gallery_albums_show_as_grid),
+                    modifier = Modifier.size(20.dp),
+                )
             }
         }
     }
