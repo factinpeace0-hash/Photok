@@ -36,6 +36,8 @@ import dev.leonlatsch.photok.uicomponnets.bindings.BindableDialogFragment
 class ToggleAppVisibilityDialog :
     BindableDialogFragment<DialogToggleAppVisibilityBinding>(R.layout.dialog_toggle_app_visibility) {
 
+    override val nativeStyle: Boolean = true
+
     val viewModel: ToggleAppVisibilityViewModel by viewModels()
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
