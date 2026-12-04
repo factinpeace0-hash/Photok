@@ -36,6 +36,12 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.Icons
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -81,6 +87,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.leonlatsch.photok.R
@@ -119,6 +126,7 @@ fun ImageViewerControls(
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
+    var isViewerFavorite by remember(currentItem?.photo?.uuid) { mutableStateOf(false) }
     val activity = LocalActivity.current
     val configuration = LocalConfiguration.current
 
@@ -164,8 +172,8 @@ fun ImageViewerControls(
         Box(modifier = modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(animationSpec = tween(110)),
+                exit = fadeOut(animationSpec = tween(90)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -266,9 +274,69 @@ fun ImageViewerControls(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            if (items.isNotEmpty()) {
-                                ViewerGlassTextPill(
-                                    text = "${(currentPageIndex + 1).coerceIn(1, items.size)} / ${items.size}",
+                            GlassPopupSurface(
+                                modifier = Modifier.height(28.dp),
+                                shape = CircleShape,
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    ViewerCapsuleIconButton(
+                                        icon = R.drawable.ic_star_filled,
+                                        contentDescription = if (uiState.albumUuid != null) {
+                                            stringResource(if (isPinned) R.string.menu_ms_unpin else R.string.menu_ms_pin)
+                                        } else {
+                                            stringResource(R.string.menu_ms_add_to_album)
+                                        },
+                                        onClick = {
+                                            if (currentItem != null && uiState.albumUuid != null) {
+                                                handleUiEvent(
+                                                    ImageViewerUiEvent.SetPinned(
+                                                        photoUuid = currentItem.photo.uuid,
+                                                        pinned = !isPinned,
+                                                    )
+                                                )
+                                            } else {
+                                                handleUiEvent(
+                                                    ImageViewerUiEvent.UpdateCurrentDialog(
+                                                        ImageViewerUiState.Dialog.AlbumPicker
+                                                    )
+                                                )
+                                            }
+                                        },
+                                        size = 34.dp,
+                                        iconSize = 15.dp,
+                                    )
+                                    ViewerCapsuleVectorButton(
+                                        image = Icons.Filled.ExpandMore,
+                                        contentDescription = stringResource(R.string.common_more),
+                                        onClick = {
+                                            handleUiEvent(
+                                                ImageViewerUiEvent.UpdateCurrentDialog(
+                                                    ImageViewerUiState.Dialog.MoreMenu
+                                                )
+                                            )
+                                        },
+                                        size = 30.dp,
+                                    )
+                                }
+                            }
+                            GlassPopupSurface(
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .height(28.dp),
+                                shape = CircleShape,
+                            ) {
+                                ViewerCapsuleIconButton(
+                                    icon = R.drawable.ic_image,
+                                    contentDescription = stringResource(R.string.view_photo_detail_title),
+                                    onClick = {
+                                        handleUiEvent(
+                                            ImageViewerUiEvent.UpdateCurrentDialog(
+                                                ImageViewerUiState.Dialog.DetailsSheet
+                                            )
+                                        )
+                                    },
+                                    size = 34.dp,
+                                    iconSize = 14.dp,
                                 )
                             }
                         }
@@ -293,8 +361,8 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showButtons,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                enter = fadeIn(animationSpec = tween(110)),
+                exit = fadeOut(animationSpec = tween(90)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 Row(
@@ -325,35 +393,12 @@ fun ImageViewerControls(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.Center,
                         ) {
-                            ViewerCapsuleIconButton(
-                                icon = R.drawable.ic_add,
-                                contentDescription = stringResource(R.string.menu_ms_add_to_album),
-                                onClick = {
-                                    handleUiEvent(
-                                        ImageViewerUiEvent.UpdateCurrentDialog(
-                                            ImageViewerUiState.Dialog.AlbumPicker
-                                        )
-                                    )
-                                },
+                            ViewerCapsuleVectorButton(
+                                image = if (isViewerFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = "Favorite",
+                                onClick = { isViewerFavorite = !isViewerFavorite },
+                                tint = if (isViewerFavorite) Color(0xFFFF6B83) else Color.White,
                             )
-
-                            if (uiState.albumUuid != null && currentItem != null) {
-                                ViewerCapsuleIconButton(
-                                    icon = if (isPinned) R.drawable.ic_pin_off else R.drawable.ic_pin,
-                                    contentDescription = stringResource(
-                                        if (isPinned) R.string.menu_ms_unpin else R.string.menu_ms_pin,
-                                    ),
-                                    onClick = {
-                                        handleUiEvent(
-                                            ImageViewerUiEvent.SetPinned(
-                                                photoUuid = currentItem.photo.uuid,
-                                                pinned = !isPinned,
-                                            )
-                                        )
-                                    },
-                                )
-                            }
-
                             ViewerCapsuleIconButton(
                                 icon = R.drawable.ic_info,
                                 contentDescription = stringResource(R.string.view_photo_detail_title),
@@ -361,6 +406,17 @@ fun ImageViewerControls(
                                     handleUiEvent(
                                         ImageViewerUiEvent.UpdateCurrentDialog(
                                             ImageViewerUiState.Dialog.DetailsSheet
+                                        )
+                                    )
+                                },
+                            )
+                            ViewerCapsuleVectorButton(
+                                image = Icons.Filled.Tune,
+                                contentDescription = stringResource(R.string.common_more),
+                                onClick = {
+                                    handleUiEvent(
+                                        ImageViewerUiEvent.UpdateCurrentDialog(
+                                            ImageViewerUiState.Dialog.MoreMenu
                                         )
                                     )
                                 },
@@ -488,14 +544,37 @@ private fun ViewerCapsuleIconButton(
     icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
+    size: Dp = 44.dp,
+    iconSize: Dp = 20.dp,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(size),
     ) {
         Icon(
             painter = painterResource(icon),
             contentDescription = contentDescription,
+            modifier = Modifier.size(iconSize),
+        )
+    }
+}
+
+@Composable
+private fun ViewerCapsuleVectorButton(
+    image: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    size: Dp = 44.dp,
+    tint: Color = Color.White,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = Modifier.size(size),
+    ) {
+        Icon(
+            imageVector = image,
+            contentDescription = contentDescription,
+            tint = tint,
             modifier = Modifier.size(20.dp),
         )
     }
