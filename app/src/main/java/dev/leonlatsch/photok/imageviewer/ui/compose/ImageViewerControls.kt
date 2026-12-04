@@ -23,7 +23,7 @@ import java.text.SimpleDateFormat
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.semantics.semantics
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.height
@@ -187,8 +187,8 @@ fun ImageViewerControls(
 
                         GlassPopupSurface(
                             modifier = Modifier
-                                .height(48.dp)
-                                .widthIn(min = 150.dp),
+                                .width(166.dp)
+                                .height(48.dp),
                             shape = CircleShape,
                         ) {
                             Column(
@@ -267,24 +267,7 @@ fun ImageViewerControls(
                         ) {
                             if (items.isNotEmpty()) {
                                 ViewerGlassTextPill(
-                                    text = "\${(currentPageIndex + 1).coerceIn(1, items.size)} / \${items.size}",
-                                )
-                            }
-                            if (uiState.albumUuid != null && currentItem != null) {
-                                ViewerGlassIconButton(
-                                    icon = if (isPinned) R.drawable.ic_pin_off else R.drawable.ic_pin,
-                                    contentDescription = stringResource(
-                                        if (isPinned) R.string.menu_ms_unpin else R.string.menu_ms_pin,
-                                    ),
-                                    onClick = {
-                                        handleUiEvent(
-                                            ImageViewerUiEvent.SetPinned(
-                                                photoUuid = currentItem.photo.uuid,
-                                                pinned = !isPinned,
-                                            )
-                                        )
-                                    },
-                                    modifier = Modifier.padding(start = 6.dp),
+                                    text = "${(currentPageIndex + 1).coerceIn(1, items.size)} / ${items.size}",
                                 )
                             }
                         }
@@ -486,9 +469,7 @@ private fun ViewerGlassTextPill(
         shape = CircleShape,
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
