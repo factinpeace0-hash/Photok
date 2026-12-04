@@ -148,6 +148,7 @@ private fun Preview() {
             subtitle = "Subtitle",
             handleUiEvent = {},
             onDismissRequest = {},
+            nativeStyle = false,
         )
     }
 }
