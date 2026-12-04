@@ -63,10 +63,10 @@ class ToggleAppVisibilityDialog :
      * Ask for confirmation and run viewModel.toggleMainComponent.
      */
     fun toggleAppVisibility() {
-        Dialogs.showConfirmDialog(requireContext(), viewModel.confirmText) { _, _ ->
+        Dialogs.showConfirmDialog(requireContext(), viewModel.confirmText, onPositiveButtonClicked = { _, _ ->
             viewModel.toggleMainComponent()
             dismiss()
-        }
+        }, nativeStyle = true)
     }
 
     override fun bind(binding: DialogToggleAppVisibilityBinding) {
