@@ -76,7 +76,9 @@ import dev.leonlatsch.photok.ui.animation.slideForward
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.scrollEdgeEffect
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.collectLatest
 
 private val RoutesWithMenu = listOfNotNull(
     AppRoute.Gallery,
@@ -157,6 +159,7 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
     val accumulatedScroll = remember { floatArrayOf(0f) }
+    val menuScrollIdle = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
 
     val menuScrollConnection = remember(scrollThresholdPx) {
@@ -169,6 +172,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                 val deltaY = consumed.y
                 if (deltaY == 0f) return Offset.Zero
 
+                menuScrollIdle.tryEmit(Unit)
                 accumulatedScroll[0] += deltaY
                 if (accumulatedScroll[0] <= -scrollThresholdPx) {
                     if (!isMenuCompact) isMenuCompact = true
@@ -179,6 +183,13 @@ fun MainTabsScreen(homeTab: MainTab) {
                 }
                 return Offset.Zero
             }
+        }
+    }
+
+    LaunchedEffect(menuScrollIdle) {
+        menuScrollIdle.collectLatest {
+            delay(520)
+            isMenuCompact = false
         }
     }
 
