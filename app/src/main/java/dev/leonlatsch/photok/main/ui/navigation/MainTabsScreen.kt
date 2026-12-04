@@ -155,8 +155,8 @@ fun MainTabsScreen(homeTab: MainTab) {
         bottom = ExpandedMenuHeight + navigationBarBottomInset + MenuBottomSpacing,
     )
 
-    var isMenuCompact by rememberSaveable { mutableStateOf(false) }
-    var accumulatedScroll by remember { mutableFloatStateOf(0f) }
+    val menuCompactState = rememberSaveable { mutableStateOf(false) }
+    val accumulatedScrollState = remember { mutableFloatStateOf(0f) }
     val scrollThresholdPx = with(LocalDensity.current) { 12.dp.toPx() }
 
     val menuScrollConnection = remember(scrollThresholdPx) {
@@ -169,13 +169,13 @@ fun MainTabsScreen(homeTab: MainTab) {
                 val deltaY = consumed.y
                 if (deltaY == 0f) return Offset.Zero
 
-                accumulatedScroll += deltaY
-                if (accumulatedScroll <= -scrollThresholdPx) {
-                    isMenuCompact = true
-                    accumulatedScroll = 0f
-                } else if (accumulatedScroll >= scrollThresholdPx) {
-                    isMenuCompact = false
-                    accumulatedScroll = 0f
+                accumulatedScrollState.floatValue += deltaY
+                if (accumulatedScrollState.floatValue <= -scrollThresholdPx) {
+                    menuCompactState.value = true
+                    accumulatedScrollState.floatValue = 0f
+                } else if (accumulatedScrollState.floatValue >= scrollThresholdPx) {
+                    menuCompactState.value = false
+                    accumulatedScrollState.floatValue = 0f
                 }
                 return Offset.Zero
             }
@@ -183,8 +183,8 @@ fun MainTabsScreen(homeTab: MainTab) {
     }
 
     LaunchedEffect(currentRoute, selectedTab) {
-        isMenuCompact = false
-        accumulatedScroll = 0f
+        menuCompactState.value = false
+        accumulatedScrollState.floatValue = 0f
     }
 
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -252,8 +252,8 @@ fun MainTabsScreen(homeTab: MainTab) {
                 MainMenu(
                     selectedTab = selectedTab,
                     onTabClicked = { tab ->
-                        isMenuCompact = false
-                        accumulatedScroll = 0f
+                        menuCompactState.value = false
+                        accumulatedScrollState.floatValue = 0f
                         if (tab == selectedTab && selectedBackStack.size > 1) {
                             popToRoot(selectedBackStack)
                         } else if (tab == selectedTab) {
@@ -263,7 +263,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                         }
                     },
                     backdrop = glassBackdrop,
-                    isCompact = isMenuCompact,
+                    isCompact = menuCompactState.value,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 20.dp)
