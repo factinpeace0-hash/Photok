@@ -247,13 +247,7 @@ fun GlassPopupDialog(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val backdrop = LocalPhotokGlassBackdrop.current
     var dialogMounted by remember { mutableStateOf(visible) }
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (visible && backdrop != null) DIALOG_SCRIM_ALPHA else 0f,
-        animationSpec = tween(durationMillis = if (visible) 190 else 150),
-        label = "glass-popup-scrim",
-    )
 
     LaunchedEffect(visible) {
         if (visible) {
@@ -264,34 +258,18 @@ fun GlassPopupDialog(
         }
     }
 
-    BackHandler(enabled = backdrop != null && visible) {
-        onDismissRequest()
-    }
-
-    if (backdrop != null) {
-        if (dialogMounted) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(1000f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = scrimAlpha))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = onDismissRequest,
-                        ),
-                )
-
+    if (dialogMounted) {
+        Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = glassDialogProperties(),
+        ) {
+            GlassPopupWindowBlurEffect(28.dp)
+            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 AnimatedVisibility(
                     visible = visible,
-                    modifier = Modifier.align(Alignment.Center),
                     enter = fadeIn(tween(170)) + scaleIn(
-                        initialScale = 0.88f,
-                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 430f),
+                        initialScale = 0.90f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
                     ),
                     exit = fadeOut(tween(130)) + scaleOut(
                         targetScale = 0.95f,
@@ -299,44 +277,14 @@ fun GlassPopupDialog(
                     ),
                 ) {
                     GlassPopupSurface(
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .widthIn(max = 400.dp)
-                            .wrapContentHeight()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {},
-                            ),
+                        modifier = modifier.fillMaxWidth(),
                         content = content,
                     )
                 }
             }
         }
-    } else if (dialogMounted) {
-        Dialog(
-            onDismissRequest = onDismissRequest,
-            properties = glassDialogProperties(),
-        ) {
-            GlassPopupWindowBlurEffect(28.dp)
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(170)) + scaleIn(
-                    initialScale = 0.90f,
-                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
-                ),
-                exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.95f, animationSpec = tween(130)),
-            ) {
-                GlassPopupSurface(
-                    modifier = modifier.fillMaxWidth(),
-                    content = content,
-                )
-            }
-        }
     }
 }
-
 
 /**
  * An in-window Liquid Glass sheet. Keeping it in the host Compose window lets Vitro sample and
@@ -351,7 +299,6 @@ fun GlassPopupSheet(
     onDismissBlocked: () -> Unit = {},
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val backdrop = LocalPhotokGlassBackdrop.current
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -360,11 +307,6 @@ fun GlassPopupSheet(
     val dragOffset = remember { Animatable(0f) }
     var sheetMounted by remember { mutableStateOf(visible) }
     var sheetVisible by remember { mutableStateOf(visible) }
-    val scrimAlpha by animateFloatAsState(
-        targetValue = if (sheetVisible && backdrop != null) 0.48f else 0f,
-        animationSpec = tween(durationMillis = if (sheetVisible) 190 else 150),
-        label = "glass-sheet-scrim",
-    )
 
     fun requestDismiss() {
         if (!canDismiss()) {
@@ -392,33 +334,15 @@ fun GlassPopupSheet(
         }
     }
 
-    BackHandler(enabled = backdrop != null && sheetVisible) {
-        requestDismiss()
-    }
-
-    if (backdrop != null) {
-        if (sheetMounted) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .zIndex(1000f),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = scrimAlpha))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { requestDismiss() },
-                        ),
-                )
-
+    if (sheetMounted) {
+        Dialog(
+            onDismissRequest = { requestDismiss() },
+            properties = glassDialogProperties(),
+        ) {
+            GlassPopupWindowBlurEffect(32.dp)
+            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 AnimatedVisibility(
                     visible = sheetVisible,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth(),
                     enter = fadeIn(tween(170)) + slideInVertically(
                         initialOffsetY = { it },
                         animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
@@ -495,40 +419,6 @@ fun GlassPopupSheet(
                             ) {
                                 content()
                             }
-                        }
-                    }
-                }
-            }
-        }
-    } else if (sheetMounted) {
-        Dialog(
-            onDismissRequest = { requestDismiss() },
-            properties = glassDialogProperties(),
-        ) {
-            GlassPopupWindowBlurEffect(32.dp)
-            AnimatedVisibility(
-                visible = sheetVisible,
-                enter = fadeIn(tween(170)) + slideInVertically(
-                    initialOffsetY = { it },
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
-                ),
-                exit = fadeOut(tween(150)) + slideOutVertically(
-                    targetOffsetY = { it },
-                    animationSpec = tween(180),
-                ),
-            ) {
-                GlassPopupSurface(
-                    modifier = modifier
-                        .fillMaxWidth()
-                        .heightIn(max = maxSheetHeight),
-                    shape = GlassSheetShape,
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        GlassSheetDragHandle()
-                        CompositionLocalProvider(
-                            LocalGlassPopupDismissRequest provides ::requestDismiss,
-                        ) {
-                            content()
                         }
                     }
                 }
