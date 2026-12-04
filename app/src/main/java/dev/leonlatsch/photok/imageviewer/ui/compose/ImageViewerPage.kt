@@ -23,6 +23,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -239,8 +240,8 @@ fun BoxScope.ImageViewerVideoPage(
 
     AnimatedVisibility(
         visible = uiState.inputs.showControls,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = tween(110)),
+        exit = fadeOut(animationSpec = tween(90)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(
@@ -424,8 +425,8 @@ private fun BoxScope.TopGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = tween(110)),
+        exit = fadeOut(animationSpec = tween(90)),
         modifier = Modifier.align(Alignment.TopCenter)
 
     ) {
@@ -457,8 +458,8 @@ private fun BoxScope.BottomGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = tween(110)),
+        exit = fadeOut(animationSpec = tween(90)),
         modifier = Modifier.align(Alignment.BottomCenter)
 
     ) {
@@ -491,8 +492,8 @@ private fun BoxScope.BottomVideoGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(),
-        exit = fadeOut(),
+        enter = fadeIn(animationSpec = tween(110)),
+        exit = fadeOut(animationSpec = tween(90)),
         modifier = Modifier.align(Alignment.BottomCenter)
 
     ) {
