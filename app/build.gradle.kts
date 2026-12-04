@@ -10,6 +10,23 @@ plugins {
 
 val isReleaseBuildInvocation: Boolean = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
 
+val releaseSigningStoreFile = System.getenv("PHOTOK_RELEASE_STORE_FILE")
+val releaseSigningStorePassword = System.getenv("PHOTOK_RELEASE_STORE_PASSWORD")
+val releaseSigningKeyAlias = System.getenv("PHOTOK_RELEASE_KEY_ALIAS")
+val releaseSigningKeyPassword = System.getenv("PHOTOK_RELEASE_KEY_PASSWORD")
+
+if (isReleaseBuildInvocation && listOf(
+        releaseSigningStoreFile,
+        releaseSigningStorePassword,
+        releaseSigningKeyAlias,
+        releaseSigningKeyPassword
+    ).any { it.isNullOrBlank() }
+) {
+    throw GradleException(
+        "FOSS release signing is not configured. Set the PHOTOK_RELEASE_* signing environment variables."
+    )
+}
+
 val appVersionName: String by project
 val appVersionCode: String by project
 
@@ -56,12 +73,24 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            if (!releaseSigningStoreFile.isNullOrBlank()) {
+                storeFile = file(releaseSigningStoreFile)
+                storePassword = releaseSigningStorePassword
+                keyAlias = releaseSigningKeyAlias
+                keyPassword = releaseSigningKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         getByName("debug") {
             isDebuggable = true
         }
 
         getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = true
 
             proguardFiles(
