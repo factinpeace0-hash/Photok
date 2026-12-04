@@ -19,8 +19,6 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -83,10 +81,10 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 26.dp
-private val FilmstripSlotHeight = 36.dp
-private val FilmstripSelectedHeight = 31.dp
-private val FilmstripRestingHeight = 25.dp
+private val FilmstripSlotWidth = 30.dp
+private val FilmstripSlotHeight = 40.dp
+private val FilmstripSelectedHeight = 34.dp
+private val FilmstripRestingHeight = 28.dp
 private val FilmstripSpacing = 2.dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -206,16 +204,8 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    val thumbnailWidth by animateDpAsState(
-                        targetValue = if (selected) FilmstripSlotWidth else 20.dp,
-                        animationSpec = tween(durationMillis = 135),
-                        label = "filmstrip-thumbnail-width",
-                    )
-                    val thumbnailHeight by animateDpAsState(
-                        targetValue = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight,
-                        animationSpec = tween(durationMillis = 135),
-                        label = "filmstrip-thumbnail-height",
-                    )
+                    val thumbnailWidth = if (selected) FilmstripSlotWidth else 23.dp
+                    val thumbnailHeight = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
                         EncryptedImageRequestData.Thumbnail(
                             uuid = photo.uuid,
