@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.news.newfeatures.ui
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -144,33 +145,14 @@ const val FEATURE_VERSION_CODE = 15
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
-    val state = rememberModalBottomSheetState(
-        skipPartiallyExpanded = true,
-    )
-
-    ModalBottomSheet(
-        sheetState = state,
+    GlassPopupSheet(
+        visible = true,
         onDismissRequest = onDismissRequest,
-        dragHandle = { GlassSheetDragHandle() },
-        sheetGesturesEnabled = false,
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = Color.Transparent,
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        contentWindowInsets = { WindowInsets() },
     ) {
-        GlassPopupWindowBlurEffect()
-        val scope = rememberCoroutineScope()
 
         NewFeaturesContent(
             onContinueClick = {
-                scope.launch {
-                    state.hide()
-                }.invokeOnCompletion {
-                    onDismissRequest()
-                }
+                onDismissRequest()
             },
             modifier = Modifier.statusBarsPadding(),
         )
@@ -184,7 +166,7 @@ private fun NewFeaturesContent(
 ) {
     Surface(
         shape = BottomSheetDefaults.ExpandedShape,
-        color = glassSheetContainerColor(),
+        color = Color.Transparent,
         modifier = modifier
     ) {
         Box(
