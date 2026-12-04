@@ -274,7 +274,11 @@ fun GlassPopupDialog(
                     ),
                 ) {
                     GlassPopupSurface(
-                        modifier = modifier.fillMaxWidth(),
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 400.dp)
+                            .wrapContentHeight(),
                         content = content,
                     )
                 }
@@ -284,8 +288,7 @@ fun GlassPopupDialog(
 }
 
 /**
- * An in-window Liquid Glass sheet. Keeping it in the host Compose window lets Vitro sample and
- * refract the live screen behind it instead of presenting an opaque second-window card.
+ * A window-level Liquid Glass sheet that stays above app navigation and system UI overlays.
  */
 @Composable
 fun GlassPopupSheet(
