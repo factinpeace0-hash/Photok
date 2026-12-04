@@ -94,6 +94,7 @@ private val RoutesWithMenu = listOfNotNull(
 
 private val ExpandedMenuHeight = 70.dp
 private val MenuBottomSpacing = 8.dp
+private const val IMAGE_VIEWER_OVERLAY_METADATA = "dev.leonlatsch.photok.imageViewerOverlay"
 
 val LocalSelectionModeChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
 
@@ -277,7 +278,11 @@ private fun tabEntry(tab: MainTab, key: NavKey): NavEntry<NavKey> {
     return NavEntry(
         key = key,
         contentKey = "${tab.name}:${entry.contentKey}",
-        metadata = entry.metadata,
+        metadata = if (key is AppRoute.ImageViewer) {
+            entry.metadata + (IMAGE_VIEWER_OVERLAY_METADATA to true)
+        } else {
+            entry.metadata
+        },
         content = { entry.Content() },
     )
 }
@@ -348,7 +353,7 @@ private class ImageViewerOverlaySceneStrategy : SceneStrategy<NavKey> {
         entries: List<NavEntry<NavKey>>,
     ): Scene<NavKey>? {
         val overlayEntry = entries.lastOrNull() ?: return null
-        if (overlayEntry.key !is AppRoute.ImageViewer || entries.size < 2) return null
+        if (overlayEntry.metadata[IMAGE_VIEWER_OVERLAY_METADATA] != true || entries.size < 2) return null
 
         return ImageViewerOverlayScene(
             overlayEntry = overlayEntry,
