@@ -18,8 +18,12 @@ package dev.leonlatsch.photok.uicomponnets
 
 import android.content.Context
 import android.content.DialogInterface
+import android.graphics.drawable.ColorDrawable
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
+import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
+import kotlin.math.roundToInt
 import androidx.core.text.HtmlCompat
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.other.onMain
@@ -39,11 +43,22 @@ object Dialogs {
         onPositiveButtonClicked: DialogInterface.OnClickListener,
     ) {
         onMain {
-            AlertDialog.Builder(context)
+            val dialog = AlertDialog.Builder(context)
                 .setMessage(HtmlCompat.fromHtml(title, HtmlCompat.FROM_HTML_MODE_LEGACY))
                 .setPositiveButton(R.string.common_yes, onPositiveButtonClicked)
                 .setNegativeButton(R.string.common_no, onNegativeButtonClicked)
-                .show()
+                .create()
+
+            dialog.setOnShowListener {
+                dialog.window?.apply {
+                    setBackgroundDrawable(context.createGlassPopupBackground())
+                    applyGlassBlurBehind(
+                        blurRadiusPx = (24f * context.resources.displayMetrics.density).roundToInt(),
+                        dimAmount = 0.24f,
+                    )
+                }
+            }
+            dialog.show()
         }
     }
 
