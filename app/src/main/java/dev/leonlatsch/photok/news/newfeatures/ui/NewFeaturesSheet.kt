@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.news.newfeatures.ui
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
@@ -150,10 +151,9 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
         onDismissRequest = onDismissRequest,
     ) {
 
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
         NewFeaturesContent(
-            onContinueClick = {
-                onDismissRequest()
-            },
+            onContinueClick = { dismissSheet() },
             modifier = Modifier.statusBarsPadding(),
         )
     }
