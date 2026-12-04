@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.telemetry.ui
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -76,7 +77,7 @@ private fun SheetContent(
         visible = true,
         onDismissRequest = onDismissRequest,
     ) {
-
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
 
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -119,7 +120,7 @@ private fun SheetContent(
                 TextButton(
                     onClick = {
                         updateEnabled(false)
-                        onDismissRequest()
+                        dismissSheet()
                     },
                 ) {
                     Text(stringResource(R.string.telemetry_choice_no))
