@@ -67,23 +67,20 @@ fun AlbumPickerDialog(
     onDismissRequest: () -> Unit,
     onAlbumSelected: () -> Unit = {},
 ) {
-    if (visible) {
+    GlassPopupSheet(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+    ) {
         val viewModel: AlbumPickerViewModel = hiltViewModel()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-        GlassPopupSheet(
-            visible = true,
-            onDismissRequest = onDismissRequest,
-        ) {
-            val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
-            AlbumPickerContent(
-                selectedItemIds = selectedItemIds,
-                uiState = uiState,
-                handleUiEvent = viewModel::handleUiEvent,
-                onDismissRequest = dismissSheet,
-                onAlbumSelected = onAlbumSelected,
-            )
-        }
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
+        AlbumPickerContent(
+            selectedItemIds = selectedItemIds,
+            uiState = uiState,
+            handleUiEvent = viewModel::handleUiEvent,
+            onDismissRequest = dismissSheet,
+            onAlbumSelected = onAlbumSelected,
+        )
     }
 }
 @OptIn(ExperimentalMaterial3Api::class)

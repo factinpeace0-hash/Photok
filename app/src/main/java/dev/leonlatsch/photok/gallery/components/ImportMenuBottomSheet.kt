@@ -90,18 +90,17 @@ fun ImportMenuBottomSheet(
     albumName: String?,
     modifier: Modifier = Modifier,
 ) {
-    if (open) {
-        GlassPopupSheet(
-            visible = true,
-            onDismissRequest = onDismissRequest,
-        ) {
-            val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
-            ImportMenuDialogContent(
-                onImportChoice = onImportChoice,
-                onDismissRequest = dismissSheet,
-                albumName = albumName,
-            )
-        }
+    GlassPopupSheet(
+        visible = open,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+    ) {
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
+        ImportMenuDialogContent(
+            onImportChoice = onImportChoice,
+            onDismissRequest = dismissSheet,
+            albumName = albumName,
+        )
     }
 }
 
