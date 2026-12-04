@@ -58,7 +58,11 @@ fun AlbumsList(
             .padding(horizontal = Dimens.spacingLarge)
 
     ) {
-        items(albums, key = { it.id }) { album ->
+        items(
+            items = albums,
+            key = { it.id },
+            contentType = { "album_list_item" },
+        ) { album ->
             AlbumListItem(
                 album = album,
                 onAlbumClicked = onAlbumClicked,
