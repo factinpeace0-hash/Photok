@@ -54,6 +54,9 @@ fun RoundedDropdownMenu(
         shadowElevation = shadowElevation,
         border = border ?: glassPopupBorder(),
         properties = glassPopupMenuProperties(),
-        content = content,
+        content = {
+            GlassPopupWindowBlurEffect(16.dp)
+            content()
+        },
     )
 }
