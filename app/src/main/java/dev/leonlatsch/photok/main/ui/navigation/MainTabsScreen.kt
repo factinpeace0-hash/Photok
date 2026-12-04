@@ -242,10 +242,9 @@ fun MainTabsScreen(homeTab: MainTab) {
                     isCompact = isMenuCompact,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
-                        .padding(horizontal = 20.dp)
-                        // Lift the floating bar closer to the import FAB while keeping
-                        // the existing reserved content inset unchanged.
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 10.dp),
+                        // Keep the 65%-width pill centered on the screen and slightly
+                        // lift it without changing the reserved content inset.
+                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp),
                 )
             }
         }
