@@ -60,6 +60,11 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.scene.OverlayScene
+import androidx.navigation3.scene.Scene
+import androidx.navigation3.scene.SceneStrategy
+import androidx.navigation3.scene.SceneStrategyScope
+import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.backup.ui.restore.RestoreBackupScreen
@@ -209,6 +214,10 @@ fun MainTabsScreen(homeTab: MainTab) {
         ) {
                 NavDisplay(
                     entries = selectedEntries,
+                    sceneStrategies = listOf(
+                        ImageViewerOverlaySceneStrategy(),
+                        SinglePaneSceneStrategy(),
+                    ),
                     onBack = tabNavigator::goBack,
                     modifier = Modifier
                         .fillMaxSize()
@@ -317,4 +326,33 @@ private val tabEntryProvider = entryProvider<NavKey> {
         RestoreBackupScreen(backupUri = route.backupUri.toUri())
     }
     proEntries()
+}
+
+
+/**
+ * Keeps the destination below the image viewer rendered as a live scene.
+ * The viewer itself is then composited above that destination and can reveal it during drag.
+ */
+private data class ImageViewerOverlayScene<T : Any>(
+    private val overlayEntry: NavEntry<T>,
+    override val previousEntries: List<NavEntry<T>>,
+) : OverlayScene<T> {
+    override val key: Any = overlayEntry.contentKey
+    override val entries: List<NavEntry<T>> = listOf(overlayEntry)
+    override val overlaidEntries: List<NavEntry<T>> = previousEntries
+    override val content: @Composable () -> Unit = { overlayEntry.Content() }
+}
+
+private class ImageViewerOverlaySceneStrategy : SceneStrategy<NavKey> {
+    override fun SceneStrategyScope<NavKey>.calculateScene(
+        entries: List<NavEntry<NavKey>>,
+    ): Scene<NavKey>? {
+        val overlayEntry = entries.lastOrNull() ?: return null
+        if (overlayEntry.key !is AppRoute.ImageViewer || entries.size < 2) return null
+
+        return ImageViewerOverlayScene(
+            overlayEntry = overlayEntry,
+            previousEntries = entries.dropLast(1),
+        )
+    }
 }

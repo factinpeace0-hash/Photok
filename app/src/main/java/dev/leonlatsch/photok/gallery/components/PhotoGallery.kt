@@ -491,13 +491,11 @@ private fun GalleryPhotoTile(
             animationSpec = tween(durationMillis = 170),
             label = "gallery-selection-dim-overlay",
         )
-        if (selected) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(selectedOverlayColor)
-            )
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(selectedOverlayColor)
+        )
 
         if (photoTile.type.isVideo && !selected) {
             Icon(
