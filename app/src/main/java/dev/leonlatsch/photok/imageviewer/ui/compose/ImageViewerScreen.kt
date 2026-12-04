@@ -127,7 +127,7 @@ fun ImageViewerScreen(
                 if (pagerInitialized) {
                     pagerState.settledPage
                 } else {
-                    itemIndices[anchoredPhotoUuid] ?: pagerState.settledPage
+                    itemIndices[anchoredPhotoUuid] ?: -1
                 }
             }
         }
@@ -287,22 +287,22 @@ fun ImageViewerScreen(
             modifier = Modifier.fillMaxSize(),
         ) {
             HorizontalPager(
-            state = pagerState,
-            key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
-            beyondViewportPageCount = 1,
-        ) { pageIndex ->
-            val item = uiState.items[pageIndex]
+                state = pagerState,
+                key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
+                beyondViewportPageCount = 1,
+            ) { pageIndex ->
+                val item = uiState.items[pageIndex]
 
-            Box {
-                when (item) {
-                    is ImageViewerItem.Image -> ImageViewerImagePage(
+                Box {
+                    when (item) {
+                        is ImageViewerItem.Image -> ImageViewerImagePage(
                         item = item,
                         isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                         uiState = uiState,
                         handleUiEvent = handleUiEvent,
                     )
 
-                    is ImageViewerItem.Video -> ImageViewerVideoPage(
+                        is ImageViewerItem.Video -> ImageViewerVideoPage(
                         item = item,
                         isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                         exoPlayerState = exoPlayerState,
