@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.albums.toUi
 import dev.leonlatsch.photok.settings.data.Config
 import kotlinx.coroutines.CoroutineScope
@@ -57,7 +58,9 @@ class AlbumPickerViewModel @Inject constructor(
         config.valuesFlow,
     ) { albums, configValues ->
         AlbumPickerUiState.Content(
-            albums = albums.map { it.toUi() },
+            albums = albums
+                .filterNot { it.uuid == SpecialAlbums.FAVOURITES_UUID }
+                .map { it.toUi() },
             displayMode = DisplayMode.fromConfigValue(
                 configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
             ),

@@ -50,7 +50,7 @@ fun ContentResolver.getSourceAlbumName(context: Context, uri: Uri): String? {
     val mediaUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
         DocumentsContract.isDocumentUri(context, uri)
     ) {
-        runCatching { DocumentsContract.getMediaUri(context, uri) }.getOrNull()
+        runCatching { MediaStore.getMediaUri(context, uri) }.getOrNull()
     } else {
         null
     }

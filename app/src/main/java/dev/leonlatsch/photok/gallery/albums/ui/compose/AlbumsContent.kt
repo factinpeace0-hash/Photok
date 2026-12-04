@@ -17,7 +17,9 @@
 package dev.leonlatsch.photok.gallery.albums.ui.compose
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -39,15 +41,16 @@ fun AlbumsContent(
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
 ) {
-    AlbumsGridOrList(
+    Box(modifier = modifier.fillMaxSize()) {
+        AlbumsGridOrList(
         albums = content.albums,
         onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
         displayMode = content.displayMode,
         contentPadding = contentPadding,
         gridState = gridState,
         listState = listState,
-        modifier = modifier,
-    )
+        )
+    }
 }
 
 @Composable
