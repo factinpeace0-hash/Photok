@@ -30,7 +30,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -198,7 +197,6 @@ fun MainTabsScreen(homeTab: MainTab) {
                 .fillMaxSize()
                 .nestedScroll(menuScrollConnection),
         ) {
-            key(selectedTab) {
                 NavDisplay(
                     entries = selectedEntries,
                     onBack = tabNavigator::goBack,
@@ -213,7 +211,6 @@ fun MainTabsScreen(homeTab: MainTab) {
                     popTransitionSpec = { slideBackward() },
                     predictivePopTransitionSpec = { slideBackward() },
                 )
-            }
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
                 MainMenu(

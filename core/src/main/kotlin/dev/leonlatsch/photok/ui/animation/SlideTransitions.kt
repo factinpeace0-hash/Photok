@@ -26,7 +26,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 
 /** Matches the duration of the fragment navigation slide animations in `res/anim`. */
-const val SlideTransitionDuration = 300
+const val SlideTransitionDuration = 200
 
 /**
  * Navigating forward: the new content slides in from the right, the old one leaves to the left.
