@@ -282,12 +282,12 @@ fun MainMenu(
             ) {
                 MainTabs.forEach { tab ->
                     val isSelected = tab == selectedTab
-                    val iconAlpha by animateFloatAsState(
+                    val iconAlpha = animateFloatAsState(
                         targetValue = if (isSelected) 1f else 0.72f,
                         animationSpec = tween(180),
                         label = "tab-icon-alpha-${tab.name}",
                     )
-                    val iconScale by animateFloatAsState(
+                    val iconScale = animateFloatAsState(
                         targetValue = if (isSelected) 1.08f else 1f,
                         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
                         label = "tab-icon-scale-${tab.name}",
@@ -334,9 +334,9 @@ fun MainMenu(
                         val iconModifier = Modifier
                             .size(26.dp)
                             .graphicsLayer {
-                                scaleX = iconScale
-                                scaleY = iconScale
-                                alpha = iconAlpha
+                                scaleX = iconScale.value
+                                scaleY = iconScale.value
+                                alpha = iconAlpha.value
                             }
 
                         when (tab) {

@@ -352,15 +352,15 @@ private val CheckmarkPadding = SelectedPadding - 9.dp
 
 @Composable
 fun Modifier.multiSelectionItem(selected: Boolean): Modifier {
-    val animatedPadding by animateDpAsState(
-        targetValue = if (selected) { SelectedPadding } else { 0.dp }
+    val animatedPadding = animateDpAsState(
+        targetValue = if (selected) SelectedPadding else 0.dp,
     )
-    val animatedShape by animateDpAsState(
-        targetValue = if (selected) { 12.dp } else { 0.dp }
+    val animatedShape = animateDpAsState(
+        targetValue = if (selected) 12.dp else 0.dp,
     )
 
     return this.graphicsLayer {
-        val insetPx = animatedPadding.toPx()
+        val insetPx = animatedPadding.value.toPx()
         val widthPx = size.width
         val scale = if (widthPx > 0f) {
             ((widthPx - insetPx * 2f) / widthPx).coerceIn(0f, 1f)
@@ -370,7 +370,7 @@ fun Modifier.multiSelectionItem(selected: Boolean): Modifier {
 
         scaleX = scale
         scaleY = scale
-        shape = RoundedCornerShape(animatedShape)
+        shape = RoundedCornerShape(animatedShape.value)
         clip = true
     }
 }
