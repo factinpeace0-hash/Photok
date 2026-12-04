@@ -22,7 +22,6 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Window
-import android.content.Context
 import android.view.WindowManager
 import kotlin.math.max
 import kotlin.math.roundToInt
