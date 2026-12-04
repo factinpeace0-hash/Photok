@@ -113,14 +113,14 @@ fun MainMenu(
 
     val barHeight by animateDpAsState(
         targetValue = when {
-            isHeld -> 70.dp
-            isCompact -> 48.dp
-            else -> 54.dp
+            isHeld -> 64.dp
+            isCompact -> 42.dp
+            else -> 46.dp
         },
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
     )
-    val indicatorHeight = barHeight - 4.dp
+    val indicatorHeight = barHeight - 2.dp
     val glassState = rememberGlassEffectState()
     val badgeCount = rememberIntruderWarningCount()
 
@@ -222,16 +222,16 @@ fun MainMenu(
                 ),
         ) {
             val primaryGlass = Glass.Regular.copy(
-                blurRadius = 6.dp,
-                refractionHeight = 4.dp,
-                refractionAmount = 6.dp,
-                dispersion = 0.006f,
-                saturation = 1.12f,
-                brightness = 0.05f,
-                highlightIntensity = 0.76f,
-                shadowRadius = 12.dp,
-                shadowOffset = 3.dp,
-                shadowOpacity = 0.14f,
+                blurRadius = 4.dp,
+                refractionHeight = 2.dp,
+                refractionAmount = 3.dp,
+                dispersion = 0.002f,
+                saturation = 1.06f,
+                brightness = 0.025f,
+                highlightIntensity = 0.48f,
+                shadowRadius = 8.dp,
+                shadowOffset = 2.dp,
+                shadowOpacity = 0.12f,
             )
 
             Box(
@@ -258,17 +258,17 @@ fun MainMenu(
                     .glassEffect(
                         backdrop = backdrop,
                         glass = Glass.Regular.copy(
-                            blurRadius = 3.dp,
-                            refractionHeight = 5.dp,
-                            refractionAmount = 6.dp,
-                            dispersion = 0.01f,
-                            saturation = 1.12f,
-                            brightness = 0.04f,
-                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                            highlightIntensity = 0.92f,
-                            shadowRadius = 10.dp,
-                            shadowOffset = 2.dp,
-                            shadowOpacity = 0.18f,
+                            blurRadius = 2.dp,
+                            refractionHeight = 2.dp,
+                            refractionAmount = 3.dp,
+                            dispersion = 0.002f,
+                            saturation = 1.06f,
+                            brightness = 0.025f,
+                            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
+                            highlightIntensity = 0.58f,
+                            shadowRadius = 7.dp,
+                            shadowOffset = 1.dp,
+                            shadowOpacity = 0.14f,
                             isInteractive = true,
                         ),
                         shape = RoundedCornerShape(28.dp),
