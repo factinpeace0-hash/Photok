@@ -99,6 +99,8 @@ private const val DIALOG_EXIT_MS = 170L
 
 val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
+val LocalGlassPopupNativeStyle = compositionLocalOf { false }
+
 val GlassPopupShape: CornerBasedShape = RoundedCornerShape(28.dp)
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
@@ -235,7 +237,8 @@ fun GlassPopupSurface(
             ),
     ) {
         CompositionLocalProvider(
-            LocalContentColor provides if (backdrop != null) {
+            LocalGlassPopupNativeStyle provides nativeStyle,
+            LocalContentColor provides if (backdrop != null && !nativeStyle) {
                 glassState.contentColor
             } else {
                 MaterialTheme.colorScheme.onSurface
@@ -462,6 +465,7 @@ fun GlassPopupActionButton(
     primary: Boolean = false,
     content: @Composable RowScope.() -> Unit,
 ) {
+    val nativeStyle = LocalGlassPopupNativeStyle.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -470,12 +474,17 @@ fun GlassPopupActionButton(
         label = "glass-popup-button-scale",
     )
 
-    val baseColor = if (primary) {
+    val baseColor = if (nativeStyle) {
+        if (primary) MaterialTheme.colorScheme.surfaceContainerHighest
+        else MaterialTheme.colorScheme.surfaceContainerLow
+    } else if (primary) {
         MaterialTheme.colorScheme.primary
     } else {
         Color.White.copy(alpha = if (pressed) 0.15f else 0.07f)
     }
-    val pressedColor = if (primary) {
+    val pressedColor = if (nativeStyle) {
+        MaterialTheme.colorScheme.surfaceVariant
+    } else if (primary) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
     } else {
         Color.White.copy(alpha = 0.16f)
@@ -485,7 +494,9 @@ fun GlassPopupActionButton(
         animationSpec = spring(dampingRatio = 1f, stiffness = 650f),
         label = "glass-popup-button-background",
     )
-    val contentColor = if (primary) {
+    val contentColor = if (nativeStyle) {
+        MaterialTheme.colorScheme.onSurface
+    } else if (primary) {
         MaterialTheme.colorScheme.onPrimary
     } else {
         MaterialTheme.colorScheme.onSurface
