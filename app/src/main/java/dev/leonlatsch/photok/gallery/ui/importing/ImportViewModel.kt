@@ -49,6 +49,11 @@ class ImportViewModel @Inject constructor(
     val reviewTrigger = _reviewTrigger.receiveAsFlow()
 
     override suspend fun processItem(item: Uri) {
+        // Resolve the source folder before safeImportPhoto can delete the original URI.
+        val sourceAlbumName = photoRepository.getImportSourceAlbumName(item)
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+
         val photoUUID = photoRepository.safeImportPhoto(
             sourceUri = item,
             importSource = importSource,
@@ -62,13 +67,10 @@ class ImportViewModel @Inject constructor(
             ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
             ?.let { albumRepository.link(listOf(photoUUID), it) }
 
-        photoRepository.getImportSourceAlbumName(item)
-            ?.trim()
-            ?.takeIf(String::isNotBlank)
-            ?.let { sourceAlbumName ->
-                val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceAlbumName)
-                albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
-            }
+        sourceAlbumName?.let { sourceName ->
+            val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
+            albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
+        }
     }
 
     override suspend fun postProcess() {
