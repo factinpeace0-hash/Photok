@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.onboarding.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -55,6 +56,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.encryption.domain.PasswordUtils
 import dev.leonlatsch.photok.encryption.domain.models.KekSpec
@@ -75,7 +82,15 @@ fun CrackTimeExplanationSheet(onDismissRequest: () -> Unit) {
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         onDismissRequest = onDismissRequest,
         contentWindowInsets = { BottomSheetDefaults.windowInsets.only(WindowInsetsSides.Top) },
+        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        shape = GlassSheetShape,
+        containerColor = glassSheetContainerColor(),
+        tonalElevation = 0.dp,
+        scrimColor = glassSheetScrimColor(),
+
     ) {
+            GlassPopupWindowBlurEffect()
+
         CrackTimeExplanationContent()
     }
 }

@@ -21,8 +21,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,23 +36,24 @@ fun RoundedDropdownMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
     scrollState: ScrollState = rememberScrollState(),
-    containerColor: Color = MenuDefaults.containerColor,
-    tonalElevation: Dp = MenuDefaults.TonalElevation,
-    shadowElevation: Dp = MenuDefaults.ShadowElevation,
+    containerColor: Color? = null,
+    tonalElevation: Dp = 0.dp,
+    shadowElevation: Dp = 24.dp,
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.clip(MaterialTheme.shapes.large),
+        modifier = modifier.clip(GlassPopupShape),
         offset = offset,
         scrollState = scrollState,
-        shape = MaterialTheme.shapes.large,
-        containerColor = containerColor,
+        shape = GlassPopupShape,
+        containerColor = containerColor ?: glassPopupContainerColor(),
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
-        border = border,
+        border = border ?: glassPopupBorder(),
+        properties = glassPopupMenuProperties(),
         content = content,
     )
 }

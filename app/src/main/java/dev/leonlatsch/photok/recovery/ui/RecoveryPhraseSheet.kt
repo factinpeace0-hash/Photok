@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.recovery.ui
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +53,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.encryption.domain.crypto.Bip39WordCount
 import dev.leonlatsch.photok.other.AndroidFeatures
@@ -128,7 +135,15 @@ fun RecoveryPhraseSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
+        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        shape = GlassSheetShape,
+        containerColor = glassSheetContainerColor(),
+        tonalElevation = 0.dp,
+        scrimColor = glassSheetScrimColor(),
+
     ) {
+            GlassPopupWindowBlurEffect()
+
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())

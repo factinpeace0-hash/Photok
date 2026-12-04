@@ -56,6 +56,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.border
+import androidx.compose.ui.draw.shadow
+import dev.leonlatsch.photok.ui.components.GlassPopupShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassPopupContainerColor
+import dev.leonlatsch.photok.ui.components.glassDialogProperties
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.settings.data.Config
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
@@ -91,7 +97,14 @@ fun SecretLaunchCodeDialog(
         }
 
         AlertDialog(
+            modifier = Modifier
+                .shadow(30.dp, GlassPopupShape, clip = false)
+                .border(glassPopupBorder(), GlassPopupShape),
             onDismissRequest = onDismissRequest,
+            shape = GlassPopupShape,
+            containerColor = glassPopupContainerColor(),
+            tonalElevation = 0.dp,
+            properties = glassDialogProperties(),
             confirmButton = {
                 Button(
                     onClick = {

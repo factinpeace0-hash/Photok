@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.annotation.SuppressLint
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,6 +45,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.databinding.BindingConverters
 import dev.leonlatsch.photok.imageviewer.ui.forceLightSystemBarIcons
@@ -87,7 +94,14 @@ fun ImageDetailsSheet(
         ModalBottomSheet(
             sheetState = state,
             onDismissRequest = onDismissRequest,
+            modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+            shape = GlassSheetShape,
+            containerColor = glassSheetContainerColor(),
+            tonalElevation = 0.dp,
+            scrimColor = glassSheetScrimColor(),
         ) {
+            GlassPopupWindowBlurEffect()
+
             val window = findWindow()
 
             SideEffect {

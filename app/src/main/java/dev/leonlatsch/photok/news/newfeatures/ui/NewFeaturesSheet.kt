@@ -20,6 +20,7 @@ import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -68,6 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.GlassSheetDragHandle
+import dev.leonlatsch.photok.ui.components.GlassSheetShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassSheetContainerColor
+import dev.leonlatsch.photok.ui.components.glassSheetScrimColor
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.other.openUrl
@@ -144,12 +151,17 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
     ModalBottomSheet(
         sheetState = state,
         onDismissRequest = onDismissRequest,
-        dragHandle = null,
+        dragHandle = { GlassSheetDragHandle() },
         sheetGesturesEnabled = false,
+        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        shape = GlassSheetShape,
         containerColor = Color.Transparent,
+        tonalElevation = 0.dp,
+        scrimColor = glassSheetScrimColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        contentWindowInsets = { WindowInsets() }
+        contentWindowInsets = { WindowInsets() },
     ) {
+        GlassPopupWindowBlurEffect()
         val scope = rememberCoroutineScope()
 
         NewFeaturesContent(
@@ -164,7 +176,6 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
         )
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewFeaturesContent(
@@ -173,7 +184,7 @@ private fun NewFeaturesContent(
 ) {
     Surface(
         shape = BottomSheetDefaults.ExpandedShape,
-        color = BottomSheetDefaults.ContainerColor,
+        color = glassSheetContainerColor(),
         modifier = modifier
     ) {
         Box(
@@ -213,7 +224,7 @@ private fun NewFeaturesContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .background(BottomSheetDefaults.ContainerColor)
+                    .background(glassSheetContainerColor())
                     .padding(horizontal = Dimens.spacingLarge)
             ) {
                 val context = LocalContext.current
