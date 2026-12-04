@@ -43,6 +43,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -95,6 +97,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -814,8 +817,14 @@ private fun MediaGridTile(
     onPreview: () -> Unit,
     onToggleSelection: () -> Unit,
 ) {
+    val imageScale by animateFloatAsState(
+        targetValue = if (selected) 0.787f else 1f,
+        animationSpec = tween(durationMillis = 200),
+        label = "telegram-media-selection-scale",
+    )
     Box(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            .background(Color.Black)
             .clip(RoundedCornerShape(4.dp))
             .combinedClickable(onClick = onPreview, onLongClick = onToggleSelection),
     ) {
@@ -823,25 +832,21 @@ private fun MediaGridTile(
             model = item.uri,
             contentDescription = item.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = imageScale
+                scaleY = imageScale
+            },
         )
         if (item.isVideo) {
             Text(
-                text = formatDuration(item.durationMs),
+                text = "▶ " + formatDuration(item.durationMs),
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color.Black.copy(alpha = 0.68f))
                     .padding(horizontal = 5.dp, vertical = 3.dp),
-            )
-        }
-        if (selected) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
             )
         }
         Box(
