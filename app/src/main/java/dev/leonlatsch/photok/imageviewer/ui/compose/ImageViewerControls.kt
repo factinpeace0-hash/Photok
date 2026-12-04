@@ -552,15 +552,6 @@ private fun MoreMenu(
         )
     }
 
-    currentItem?.let {
-        ImageDetailsSheet(
-            visible = uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet,
-            onDismissRequest = {
-                handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
-            },
-            photo = it.photo
-        )
-    }
 }
 
 @Composable

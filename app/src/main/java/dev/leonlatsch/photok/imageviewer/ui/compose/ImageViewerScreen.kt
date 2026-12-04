@@ -20,6 +20,7 @@ import android.view.WindowManager
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -37,6 +38,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -149,6 +151,14 @@ fun ImageViewerScreen(
         val currentItem by remember(uiState.items, settledPageIndex) {
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
         }
+
+        val detailsSheetVisible =
+            uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
+        val viewerContentScale by animateFloatAsState(
+            targetValue = if (detailsSheetVisible) 0.94f else 1f,
+            animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
+            label = "viewer-content-details-scale",
+        )
 
         // Keep low-resolution thumbnails visible while the user is moving quickly.
         // Full-resolution decryption/decoding starts only after the selected page settles.
@@ -310,57 +320,79 @@ fun ImageViewerScreen(
             }
         }
 
-        HorizontalPager(
-            state = pagerState,
-            key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
-            beyondViewportPageCount = 1,
-        ) { pageIndex ->
-            val item = uiState.items[pageIndex]
+        Box(modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        scaleX = viewerContentScale
+                        scaleY = viewerContentScale
+                        shape = RoundedCornerShape(28.dp)
+                        clip = detailsSheetVisible
+                    },
+            ) {
+                HorizontalPager(
+                    state = pagerState,
+                    key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
+                    beyondViewportPageCount = 1,
+                ) { pageIndex ->
+                    val item = uiState.items[pageIndex]
 
-            Box {
-                when (item) {
-                    is ImageViewerItem.Image -> ImageViewerImagePage(
-                        item = item,
-                        isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
-                        uiState = uiState,
-                        handleUiEvent = handleUiEvent,
-                    )
+                    Box {
+                        when (item) {
+                            is ImageViewerItem.Image -> ImageViewerImagePage(
+                                item = item,
+                                isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
+                                uiState = uiState,
+                                handleUiEvent = handleUiEvent,
+                            )
 
-                    is ImageViewerItem.Video -> ImageViewerVideoPage(
-                        item = item,
-                        isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
-                        exoPlayerState = exoPlayerState,
-                        player = player,
-                        uiState = uiState,
-                        handleUiEvent = handleUiEvent,
-                    )
+                            is ImageViewerItem.Video -> ImageViewerVideoPage(
+                                item = item,
+                                isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
+                                exoPlayerState = exoPlayerState,
+                                player = player,
+                                uiState = uiState,
+                                handleUiEvent = handleUiEvent,
+                            )
+                        }
+                    }
                 }
+
+                ImageViewerControls(
+                    showControls = uiState.inputs.showControls,
+                    currentItem = currentItem,
+                    items = uiState.items,
+                    currentPageIndex = currentPageIndex,
+                    onSelectPage = { index ->
+                        viewerScope.launch {
+                            pagerState.animateScrollToPage(index)
+                        }
+                    },
+                    onScrubPage = { index ->
+                        viewerScope.launch {
+                            pagerState.scrollToPage(index)
+                        }
+                    },
+                    videoPosition = exoPlayerState.position,
+                    videoDuration = exoPlayerState.duration,
+                    onSeekVideo = player::seekTo,
+                    handleUiEvent = handleUiEvent,
+                    uiState = uiState,
+                    onBack = navigator::goBack,
+                )
+            }
+
+            currentItem?.let { item ->
+                ImageDetailsSheet(
+                    visible = detailsSheetVisible,
+                    onDismissRequest = {
+                        handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
+                    },
+                    photo = item.photo,
+                )
             }
         }
-
-
-        ImageViewerControls(
-            showControls = uiState.inputs.showControls,
-            currentItem = currentItem,
-            items = uiState.items,
-            currentPageIndex = currentPageIndex,
-            onSelectPage = { index ->
-                viewerScope.launch {
-                    pagerState.animateScrollToPage(index)
-                }
-            },
-            onScrubPage = { index ->
-                viewerScope.launch {
-                    pagerState.scrollToPage(index)
-                }
-            },
-            videoPosition = exoPlayerState.position,
-            videoDuration = exoPlayerState.duration,
-            onSeekVideo = player::seekTo,
-            handleUiEvent = handleUiEvent,
-            uiState = uiState,
-            onBack = navigator::goBack,
-        )
 
         StatusBarBackground(Color.Black)
         NavigationBarBackground(Color.Black)
