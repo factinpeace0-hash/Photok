@@ -17,6 +17,10 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,8 +72,6 @@ import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
 import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
-import dev.leonlatsch.photok.ui.animation.slideBackward
-import dev.leonlatsch.photok.ui.animation.slideForward
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.scrollEdgeEffect
@@ -207,9 +209,17 @@ fun MainTabsScreen(homeTab: MainTab) {
                             top = statusBarTopInset,
                             bottom = navigationBarBottomInset,
                         ),
-                    transitionSpec = { slideForward() },
-                    popTransitionSpec = { slideBackward() },
-                    predictivePopTransitionSpec = { slideBackward() },
+                    // Cross-fade whole pages instead of translating two independent
+                    // Scaffold top bars through each other during navigation.
+                    transitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
+                    popTransitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
+                    predictivePopTransitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
                 )
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
