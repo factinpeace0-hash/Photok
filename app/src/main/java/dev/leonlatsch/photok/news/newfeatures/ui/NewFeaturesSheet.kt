@@ -159,10 +159,9 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
         tonalElevation = 0.dp,
         scrimColor = glassSheetScrimColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
-        contentWindowInsets = { WindowInsets() }
-    ) {{
-            GlassPopupWindowBlurEffect()
-
+        contentWindowInsets = { WindowInsets() },
+    ) {
+        GlassPopupWindowBlurEffect()
         val scope = rememberCoroutineScope()
 
         NewFeaturesContent(
@@ -177,7 +176,6 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
         )
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NewFeaturesContent(

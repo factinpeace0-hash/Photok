@@ -69,14 +69,7 @@ fun AlbumPickerDialog(
         val viewModel: AlbumPickerViewModel = hiltViewModel()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-            dragHandle = { GlassSheetDragHandle() },
-ModalBottomSheet(
+        ModalBottomSheet(
             modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
             onDismissRequest = onDismissRequest,
             shape = GlassSheetShape,
@@ -96,7 +89,6 @@ ModalBottomSheet(
         }
     }
 }
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AlbumPickerContent(
