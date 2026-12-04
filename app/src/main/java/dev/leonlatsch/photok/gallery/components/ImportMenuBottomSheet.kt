@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.gallery.components
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -89,17 +90,10 @@ fun ImportMenuBottomSheet(
     modifier: Modifier = Modifier,
 ) {
     if (open) {
-        ModalBottomSheet(
-            modifier = modifier.border(glassPopupBorder(), GlassSheetShape),
+        GlassPopupSheet(
+            visible = true,
             onDismissRequest = onDismissRequest,
-            shape = GlassSheetShape,
-            containerColor = glassSheetContainerColor(),
-            tonalElevation = 0.dp,
-            scrimColor = glassSheetScrimColor(),
-
-            dragHandle = { GlassSheetDragHandle() }
         ) {
-            GlassPopupWindowBlurEffect()
 
             ImportMenuDialogContent(
                 onImportChoice = onImportChoice,

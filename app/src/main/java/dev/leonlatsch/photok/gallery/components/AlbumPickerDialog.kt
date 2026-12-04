@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.gallery.components
 
+import dev.leonlatsch.photok.ui.components.GlassPopupSheet
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -69,16 +70,10 @@ fun AlbumPickerDialog(
         val viewModel: AlbumPickerViewModel = hiltViewModel()
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-        ModalBottomSheet(
-            modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+        GlassPopupSheet(
+            visible = true,
             onDismissRequest = onDismissRequest,
-            shape = GlassSheetShape,
-            containerColor = glassSheetContainerColor(),
-            tonalElevation = 0.dp,
-            scrimColor = glassSheetScrimColor(),
-            dragHandle = { GlassSheetDragHandle() },
         ) {
-            GlassPopupWindowBlurEffect()
             AlbumPickerContent(
                 selectedItemIds = selectedItemIds,
                 uiState = uiState,
