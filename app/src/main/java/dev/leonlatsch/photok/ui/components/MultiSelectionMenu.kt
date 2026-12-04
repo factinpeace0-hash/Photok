@@ -20,6 +20,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ColumnScope
@@ -51,6 +52,7 @@ import dev.leonlatsch.photok.ui.theme.AppTheme
 fun GlassCircleButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     GlassPopupSurface(
@@ -63,8 +65,23 @@ fun GlassCircleButton(
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center,
-            content = content,
-        )
+        ) {
+            if (highlighted) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f),
+                            CircleShape,
+                        )
+                )
+            }
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+                content = content,
+            )
+        }
     }
 }
 

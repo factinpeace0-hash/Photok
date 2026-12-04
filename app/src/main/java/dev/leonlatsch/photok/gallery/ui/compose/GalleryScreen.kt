@@ -19,7 +19,6 @@ package dev.leonlatsch.photok.gallery.ui.compose
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -119,11 +118,13 @@ fun GalleryScreen(
                         var showSortMenu by remember { mutableStateOf(false) }
 
                         SelectionModePill(multiSelectionState)
-                        GlassCircleButton(onClick = { showSortMenu = true }) {
+                        GlassCircleButton(
+                            onClick = { showSortMenu = true },
+                            highlighted = sort != SortConfig.Gallery.default,
+                        ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_sort),
                                 contentDescription = stringResource(R.string.sorting_sort),
-                                modifier = Modifier.size(20.dp),
                             )
                         }
 
