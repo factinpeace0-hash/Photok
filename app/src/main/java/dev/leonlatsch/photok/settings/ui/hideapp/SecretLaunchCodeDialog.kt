@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.settings.ui.hideapp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicTextField
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.settings.data.Config
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 
