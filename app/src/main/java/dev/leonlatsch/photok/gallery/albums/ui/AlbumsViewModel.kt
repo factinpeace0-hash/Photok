@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
@@ -44,6 +45,12 @@ class AlbumsViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val showCreateDialog = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            albumsRepositoryImpl.ensureFavoritesAlbum()
+        }
+    }
 
 
     private val contentStateFlow = combine(

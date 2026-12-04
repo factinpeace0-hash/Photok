@@ -17,24 +17,18 @@
 package dev.leonlatsch.photok.gallery.albums.ui.compose
 
 import androidx.compose.animation.Crossfade
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
-import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsUiEvent
 import dev.leonlatsch.photok.gallery.components.AlbumsGrid
 import dev.leonlatsch.photok.gallery.components.AlbumsList
-import dev.leonlatsch.photok.ui.components.MagicFab
 
 @Composable
 fun AlbumsContent(
@@ -45,26 +39,15 @@ fun AlbumsContent(
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
 ) {
-    Box(
-        modifier = modifier.fillMaxSize(),
-    ) {
-        AlbumsGridOrList(
-            albums = content.albums,
-            onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
-            displayMode = content.displayMode,
-            contentPadding = contentPadding,
-            gridState = gridState,
-            listState = listState,
-        )
-
-        MagicFab(
-            label = stringResource(R.string.magic_fab_new_album_label),
-            onClick = {
-                handleUiEvent(AlbumsUiEvent.ShowCreateDialog)
-            },
-            modifier = Modifier.padding(bottom = contentPadding.calculateBottomPadding()),
-        )
-    }
+    AlbumsGridOrList(
+        albums = content.albums,
+        onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
+        displayMode = content.displayMode,
+        contentPadding = contentPadding,
+        gridState = gridState,
+        listState = listState,
+        modifier = modifier,
+    )
 }
 
 @Composable

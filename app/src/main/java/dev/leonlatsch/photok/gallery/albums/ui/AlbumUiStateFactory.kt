@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.gallery.albums.ui
 
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.domain.model.Album
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.albums.toUi
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumsUiState
 import javax.inject.Inject
@@ -33,7 +34,12 @@ class AlbumUiStateFactory @Inject constructor() {
         }
 
         return AlbumsUiState.Content(
-            albums = albums.map { album -> album.toUi() },
+            albums = albums
+                .sortedWith(
+                    compareByDescending<Album> { it.uuid == SpecialAlbums.FAVOURITES_UUID }
+                        .thenByDescending { it.modifiedAt }
+                )
+                .map { album -> album.toUi() },
             showCreateDialog = showCreateDialog,
             displayMode = displayMode,
         )

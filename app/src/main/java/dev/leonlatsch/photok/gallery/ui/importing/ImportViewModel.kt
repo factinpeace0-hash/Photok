@@ -20,6 +20,7 @@ import android.app.Application
 import android.net.Uri
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
 import dev.leonlatsch.photok.uicomponnets.base.processdialogs.BaseProcessViewModel
@@ -57,9 +58,17 @@ class ImportViewModel @Inject constructor(
             return
         }
 
-        albumUUID?.let {
-            albumRepository.link(listOf(photoUUID), it)
-        }
+        albumUUID
+            ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
+            ?.let { albumRepository.link(listOf(photoUUID), it) }
+
+        photoRepository.getImportSourceAlbumName(item)
+            ?.trim()
+            ?.takeIf(String::isNotBlank)
+            ?.let { sourceAlbumName ->
+                val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceAlbumName)
+                albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
+            }
     }
 
     override suspend fun postProcess() {

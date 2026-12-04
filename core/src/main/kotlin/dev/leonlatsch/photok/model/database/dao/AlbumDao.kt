@@ -45,6 +45,28 @@ abstract class AlbumDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract suspend fun insert(album: AlbumTable): Long
 
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    abstract suspend fun insertIfAbsent(album: AlbumTable): Long
+
+    @Query("SELECT * FROM album WHERE name = :name COLLATE NOCASE AND album_uuid != :excludedUUID LIMIT 1")
+    abstract suspend fun getAlbumByName(name: String, excludedUUID: String): AlbumTable?
+
+    @Transaction
+    open suspend fun getOrCreateAlbumByName(name: String, excludedUUID: String): AlbumTable {
+        getAlbumByName(name, excludedUUID)?.let { return it }
+        val album = AlbumTable(name = name, modifiedAt = System.currentTimeMillis())
+        insertIfAbsent(album)
+        return getAlbumByName(name, excludedUUID) ?: album
+    }
+
+    @Transaction
+    open suspend fun getOrCreateAlbum(uuid: String, name: String): AlbumTable {
+        getAlbum(uuid)?.let { return it }
+        val album = AlbumTable(uuid = uuid, name = name, modifiedAt = System.currentTimeMillis())
+        insertIfAbsent(album)
+        return getAlbum(uuid) ?: album
+    }
+
     @Delete
     abstract suspend fun delete(album: AlbumTable): Int
 
@@ -114,6 +136,9 @@ abstract class AlbumDao {
 
     @Query("SELECT * FROM album_photos_cross_ref")
     abstract suspend fun getAllAlbumPhotoRefs(): List<AlbumPhotoCrossRefTable>
+
+    @Query("SELECT photo_uuid FROM album_photos_cross_ref WHERE album_uuid = :albumUUID")
+    abstract fun observePhotoUUIDsForAlbum(albumUUID: String): Flow<List<String>>
 
     @Query("SELECT photo_uuid FROM album_photos_cross_ref WHERE album_uuid = :albumUUID AND pinned = 1")
     abstract fun observePinnedPhotoUUIDs(albumUUID: String): Flow<List<String>>

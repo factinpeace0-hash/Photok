@@ -15,9 +15,9 @@
   -->
 
 <resources>
-    <color name="colorPrimary">#50C9C3</color>
-    <color name="colorPrimaryDark">#319f99</color>
-    <color name="colorAccent">#50c9c3</color>
+    <color name="colorPrimary">#0A84FF</color>
+    <color name="colorPrimaryDark">#0A84FF</color>
+    <color name="colorAccent">#0A84FF</color>
     <color name="colorComplementary">#c95056</color>
 
     <!-- Components -->

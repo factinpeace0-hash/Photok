@@ -33,6 +33,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.detail.ui.AlbumDetailUiEvent
 import dev.leonlatsch.photok.gallery.albums.detail.ui.AlbumDetailUiState
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.components.AlbumPickerDialog
 import dev.leonlatsch.photok.gallery.components.MultiSelectionState
 import dev.leonlatsch.photok.gallery.components.PhotoGallery
@@ -57,6 +58,7 @@ fun AlbumDetailContent(
         contentPadding = contentPadding,
         photos = uiState.photos,
         albumName = uiState.albumName,
+        showImportButton = uiState.albumId != SpecialAlbums.FAVOURITES_UUID,
         multiSelectionState = multiSelectionState,
         onOpenPhoto = { handleUiEvent(AlbumDetailUiEvent.OpenPhoto(it)) },
         onExport = { targetUri ->

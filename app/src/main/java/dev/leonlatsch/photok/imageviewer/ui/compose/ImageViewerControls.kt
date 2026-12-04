@@ -124,7 +124,7 @@ fun ImageViewerControls(
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
-    var isViewerFavorite by remember(currentItem?.photo?.uuid) { mutableStateOf(false) }
+    val isViewerFavorite = currentItem?.photo?.uuid in uiState.favoritePhotoIds
     val activity = LocalActivity.current
     val configuration = LocalConfiguration.current
 
@@ -395,7 +395,16 @@ fun ImageViewerControls(
                             ViewerCapsuleVectorButton(
                                 image = if (isViewerFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
                                 contentDescription = "Favorite",
-                                onClick = { isViewerFavorite = !isViewerFavorite },
+                                onClick = {
+                                    currentItem?.photo?.uuid?.let { photoUuid ->
+                                        handleUiEvent(
+                                            ImageViewerUiEvent.SetFavorite(
+                                                photoUuid = photoUuid,
+                                                favorite = !isViewerFavorite,
+                                            )
+                                        )
+                                    }
+                                },
                                 tint = if (isViewerFavorite) Color(0xFFFF6B83) else Color.White,
                             )
                             ViewerCapsuleIconButton(

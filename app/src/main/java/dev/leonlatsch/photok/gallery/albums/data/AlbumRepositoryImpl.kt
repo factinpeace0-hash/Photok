@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.gallery.albums.data
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.model.Album
 import dev.leonlatsch.photok.gallery.albums.domain.model.AlbumPhotoRef
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.albums.toData
 import dev.leonlatsch.photok.gallery.albums.toDomain
 import dev.leonlatsch.photok.model.database.dao.AlbumDao
@@ -70,6 +71,32 @@ class AlbumRepositoryImpl @Inject constructor(
         when (albumDao.insert(album.toData())) {
             -1L -> Result.failure(IOException())
             else -> Result.success(album.copy())
+        }
+    }
+
+    override suspend fun getOrCreateAlbumByName(name: String): Album = withContext(IO) {
+        albumDao.getOrCreateAlbumByName(name.trim(), SpecialAlbums.FAVOURITES_UUID).toDomain()
+    }
+
+    override suspend fun ensureFavoritesAlbum(): String = withContext(IO) {
+        albumDao.getOrCreateAlbum(
+            uuid = SpecialAlbums.FAVOURITES_UUID,
+            name = SpecialAlbums.FAVOURITES_NAME,
+        ).uuid
+    }
+
+    override fun observeFavoritePhotoUUIDs(): Flow<Set<String>> =
+        albumDao.observePhotoUUIDsForAlbum(SpecialAlbums.FAVOURITES_UUID).map { it.toSet() }
+
+    override suspend fun setFavorite(photoUUID: String, favorite: Boolean) = withContext(IO) {
+        val album = albumDao.getOrCreateAlbum(
+            uuid = SpecialAlbums.FAVOURITES_UUID,
+            name = SpecialAlbums.FAVOURITES_NAME,
+        )
+        if (favorite) {
+            albumDao.link(photoId = photoUUID, albumId = album.uuid, linkedAt = System.currentTimeMillis())
+        } else {
+            albumDao.unlink(listOf(photoUUID), album.uuid)
         }
     }
     override suspend fun deleteAlbum(album: Album): Result<Unit> = withContext(IO) {

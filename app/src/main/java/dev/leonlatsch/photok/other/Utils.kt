@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.other
 
 import android.content.ContentResolver
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -44,6 +45,51 @@ data class FileMetaData(
     val size: Long?,
     val lastModified: Long?,
 )
+
+fun ContentResolver.getSourceAlbumName(context: Context, uri: Uri): String? {
+    val mediaUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+        DocumentsContract.isDocumentUri(context, uri)
+    ) {
+        runCatching { DocumentsContract.getMediaUri(context, uri) }.getOrNull()
+    } else {
+        null
+    }
+
+    listOfNotNull(mediaUri, uri).distinct().forEach { candidate ->
+        val cursor = runCatching { query(candidate, null, null, null, null) }.getOrNull()
+        cursor?.use {
+            if (it.moveToFirst()) {
+                val relativePathIndex = it.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                if (relativePathIndex >= 0) {
+                    val folder = it.getString(relativePathIndex)
+                        ?.trim('/')
+                        ?.split('/')
+                        ?.filter(String::isNotBlank)
+                        ?.lastOrNull()
+                    if (!folder.isNullOrBlank()) return folder
+                }
+
+                val bucketIndex = it.getColumnIndex(MediaStore.Images.Media.BUCKET_DISPLAY_NAME)
+                if (bucketIndex >= 0) {
+                    val bucketName = it.getString(bucketIndex)?.trim()
+                    if (!bucketName.isNullOrBlank()) return bucketName
+                }
+            }
+        }
+    }
+
+    if (DocumentsContract.isDocumentUri(context, uri)) {
+        val documentPath = runCatching {
+            DocumentsContract.getDocumentId(uri).substringAfter(':', "")
+        }.getOrNull().orEmpty()
+        val segments = documentPath.split('/').filter(String::isNotBlank)
+        if (segments.size >= 2) {
+            return segments[segments.lastIndex - 1].trim().takeIf(String::isNotBlank)
+        }
+    }
+
+    return null
+}
 
 fun ContentResolver.getMetadataFor(uri: Uri): FileMetaData {
     val mimeType: String? = this.getType(uri)

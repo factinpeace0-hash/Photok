@@ -46,6 +46,12 @@ class AlbumPickerViewModel @Inject constructor(
     private val config: Config,
 ) : ViewModel() {
 
+    init {
+        appScope.launch(IO) {
+            albumRepository.ensureFavoritesAlbum()
+        }
+    }
+
     val uiState: StateFlow<AlbumPickerUiState> = combine(
         albumRepository.observeAllAlbumsWithPhotos(),
         config.valuesFlow,

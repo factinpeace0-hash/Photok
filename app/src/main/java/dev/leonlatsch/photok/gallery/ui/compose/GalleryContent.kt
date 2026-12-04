@@ -56,6 +56,7 @@ fun GalleryContent(
         modifier = modifier.fillMaxSize(),
         photos = uiState.photos,
         albumName = null,
+        showImportButton = false,
         multiSelectionState = multiSelectionState,
         onOpenPhoto = { handleUiEvent(GalleryUiEvent.OpenPhoto(it)) },
         onExport = { targetUri ->

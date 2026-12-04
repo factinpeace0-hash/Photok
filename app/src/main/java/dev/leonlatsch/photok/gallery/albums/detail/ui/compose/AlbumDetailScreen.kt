@@ -51,6 +51,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.detail.ui.AlbumDetailNavigator
 import dev.leonlatsch.photok.gallery.albums.detail.ui.AlbumDetailUiEvent
 import dev.leonlatsch.photok.gallery.albums.detail.ui.AlbumDetailViewModel
+import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.albums.ui.compose.RenameAlbumDialog
 import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
 import dev.leonlatsch.photok.gallery.components.rememberMultiSelectionState
@@ -150,45 +151,47 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
                                 onSortChanged = { viewModel.handleUiEvent(AlbumDetailUiEvent.SortChanged(it)) },
                             )
 
-                            IconButton(onClick = { showMore = true }) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_more),
-                                    contentDescription = stringResource(R.string.common_more)
-                                )
-                            }
+                            if (uiState.albumId != SpecialAlbums.FAVOURITES_UUID) {
+                                IconButton(onClick = { showMore = true }) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_more),
+                                        contentDescription = stringResource(R.string.common_more)
+                                    )
+                                }
 
-                            RoundedDropdownMenu(
-                                expanded = showMore,
-                                onDismissRequest = { showMore = false },
-                                modifier = Modifier.animateContentSize()
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_delete)) },
-                                    onClick = {
-                                        showMore = false
-                                        showConfirmDeleteDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_delete),
-                                            contentDescription = stringResource(R.string.common_delete)
-                                        )
-                                    }
-                                )
+                                RoundedDropdownMenu(
+                                    expanded = showMore,
+                                    onDismissRequest = { showMore = false },
+                                    modifier = Modifier.animateContentSize()
+                                ) {
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.common_delete)) },
+                                        onClick = {
+                                            showMore = false
+                                            showConfirmDeleteDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_delete),
+                                                contentDescription = stringResource(R.string.common_delete)
+                                            )
+                                        }
+                                    )
 
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.common_rename)) },
-                                    onClick = {
-                                        showMore = false
-                                        showRenameDialog = true
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_edit),
-                                            contentDescription = stringResource(R.string.common_rename),
-                                        )
-                                    }
-                                )
+                                    DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.common_rename)) },
+                                        onClick = {
+                                            showMore = false
+                                            showRenameDialog = true
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_edit),
+                                                contentDescription = stringResource(R.string.common_rename),
+                                            )
+                                        }
+                                    )
+                                }
                             }
                         }
                     }

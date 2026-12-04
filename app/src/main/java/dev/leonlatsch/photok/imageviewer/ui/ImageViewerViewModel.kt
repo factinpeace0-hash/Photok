@@ -60,6 +60,7 @@ sealed interface ImageViewerUiEvent {
         val photoUuid: String,
         val pinned: Boolean,
     ) : ImageViewerUiEvent
+    data class SetFavorite(val photoUuid: String, val favorite: Boolean) : ImageViewerUiEvent
     data class UpdateLoopVideos(val newValue: Boolean) : ImageViewerUiEvent
     data class UpdateVideoPlaybackSpeed(val newValue: Float) : ImageViewerUiEvent
     data class UpdateShowControls(val newValue: Boolean) : ImageViewerUiEvent
@@ -72,6 +73,7 @@ data class ImageViewerUiState(
     val items: List<ImageViewerItem> = emptyList(),
     val albumUuid: String? = null,
     val pinnedPhotoIds: Set<String> = emptySet(),
+    val favoritePhotoIds: Set<String> = emptySet(),
     val loopVideos: Boolean = false,
     val muteVideoPlayer: Boolean = false,
     val videoPlaybackSpeed: Float = 1f,
@@ -123,13 +125,15 @@ class ImageViewerViewModel @AssistedInject constructor(
     val uiState = combine(
         itemsFlow,
         createPinnedPhotoIdsFlow(),
+        albumRepository.observeFavoritePhotoUUIDs(),
         config.valuesFlow,
         inputs,
-    ) { items, pinnedPhotoIds, configValues, inputs ->
+    ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs ->
         ImageViewerUiState(
             items = items,
             albumUuid = albumUuid,
             pinnedPhotoIds = pinnedPhotoIds,
+            favoritePhotoIds = favoritePhotoIds,
             loopVideos = configValues.getOrDefault(Config.IMAGE_VIEWER_LOOP_VIDEO, false) as Boolean,
             muteVideoPlayer = configValues.getOrDefault(Config.IMAGE_VIEWER_MUTE_VIDEO_PLAYER, false) as Boolean,
             videoPlaybackSpeed = configValues.getOrDefault(Config.IMAGE_VIEWER_PLAYBACK_SPEED, 1f) as Float,
@@ -154,6 +158,10 @@ class ImageViewerViewModel @AssistedInject constructor(
                     albumUUID = albumUuid,
                     pinned = event.pinned,
                 )
+            }
+
+            is ImageViewerUiEvent.SetFavorite -> viewModelScope.launch {
+                albumRepository.setFavorite(event.photoUuid, event.favorite)
             }
 
             is ImageViewerUiEvent.UpdateLoopVideos -> viewModelScope.launch {

@@ -28,6 +28,10 @@ interface AlbumRepository {
     fun observeAlbumWithPhotos(uuid: String, sort: Sort): Flow<Album>
     suspend fun getPhotosForAlbum(uuid: String): List<Photo>
     suspend fun createAlbum(album: Album): Result<Album>
+    suspend fun getOrCreateAlbumByName(name: String): Album
+    suspend fun ensureFavoritesAlbum(): String
+    fun observeFavoritePhotoUUIDs(): Flow<Set<String>>
+    suspend fun setFavorite(photoUUID: String, favorite: Boolean)
     suspend fun deleteAlbum(album: Album): Result<Unit>
     suspend fun deleteAll()
 

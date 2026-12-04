@@ -31,6 +31,7 @@ import dev.leonlatsch.photok.model.io.ThumbnailFiles
 import dev.leonlatsch.photok.other.extensions.empty
 import dev.leonlatsch.photok.other.extensions.lazyClose
 import dev.leonlatsch.photok.other.getMetadataFor
+import dev.leonlatsch.photok.other.getSourceAlbumName
 import dev.leonlatsch.photok.settings.data.Config
 import dev.leonlatsch.photok.sort.domain.Sort
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
@@ -128,6 +129,9 @@ class PhotoRepository @Inject constructor(
      * Collects meta data and calls [safeCreatePhoto].
      * Returns re created uuid
      */
+    fun getImportSourceAlbumName(sourceUri: Uri): String? =
+        app.contentResolver.getSourceAlbumName(app, sourceUri)
+
     suspend fun safeImportPhoto(sourceUri: Uri, importSource: ImportSource): String {
         val metaData = app.contentResolver.getMetadataFor(sourceUri)
 

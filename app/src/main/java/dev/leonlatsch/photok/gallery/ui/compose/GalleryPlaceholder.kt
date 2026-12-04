@@ -29,10 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
@@ -46,8 +42,6 @@ import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.ui.GalleryUiEvent
-import dev.leonlatsch.photok.gallery.components.ImportMenuBottomSheet
-import dev.leonlatsch.photok.ui.components.MagicFab
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
 @Composable
@@ -56,8 +50,6 @@ fun GalleryPlaceholder(
     modifier: Modifier = Modifier,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
-
-        var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -78,23 +70,6 @@ fun GalleryPlaceholder(
             )
         }
 
-        MagicFab(
-            label = stringResource(R.string.import_menu_fab_label),
-            onClick = {
-                importMenuBottomSheetVisible = true
-            }
-        )
-
-        ImportMenuBottomSheet(
-            open = importMenuBottomSheetVisible,
-            onDismissRequest = {
-                importMenuBottomSheetVisible = false
-            },
-            albumName = null,
-            onImportChoice = {
-                handleUiEvent(GalleryUiEvent.OnImportChoice(it))
-            }
-        )
     }
 }
 

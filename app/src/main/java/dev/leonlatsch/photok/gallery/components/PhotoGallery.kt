@@ -116,6 +116,7 @@ fun PhotoGallery(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
+    showImportButton: Boolean = true,
 ) {
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
@@ -138,30 +139,28 @@ fun PhotoGallery(
             allFiles = albumName == null,
         )
 
-        AnimatedVisibility(
-            visible = multiSelectionState.isActive.value.not(),
-            enter = slideInVertically { it },
-            exit = slideOutVertically { it },
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(bottom = contentPadding.calculateBottomPadding())
-        ) {
-            MagicFab(
-                label = stringResource(R.string.import_menu_fab_label),
-                onClick = {
-                    importMenuBottomSheetVisible = true
-                }
+        if (showImportButton) {
+            AnimatedVisibility(
+                visible = multiSelectionState.isActive.value.not(),
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = contentPadding.calculateBottomPadding())
+            ) {
+                MagicFab(
+                    label = stringResource(R.string.import_menu_fab_label),
+                    onClick = { importMenuBottomSheetVisible = true },
+                )
+            }
+
+            ImportMenuBottomSheet(
+                open = importMenuBottomSheetVisible,
+                onDismissRequest = { importMenuBottomSheetVisible = false },
+                onImportChoice = onImportChoice,
+                albumName = albumName,
             )
         }
-
-        ImportMenuBottomSheet(
-            open = importMenuBottomSheetVisible,
-            onDismissRequest = {
-                importMenuBottomSheetVisible = false
-            },
-            onImportChoice = onImportChoice,
-            albumName = albumName,
-        )
 
         var showDeleteConfirmationDialog by remember {
             mutableStateOf(false)

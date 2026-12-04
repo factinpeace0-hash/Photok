@@ -37,7 +37,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsUiEvent
-import dev.leonlatsch.photok.ui.components.MagicFab
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
 
@@ -66,12 +65,6 @@ fun AlbumsPlaceholder(
             )
         }
 
-        MagicFab(
-            label = stringResource(R.string.magic_fab_new_album_label),
-            onClick = {
-                handleUiEvent(AlbumsUiEvent.ShowCreateDialog)
-            },
-        )
     }
 }
 
