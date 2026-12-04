@@ -18,6 +18,8 @@ package dev.leonlatsch.photok.uicomponnets.base
 
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.content.res.Configuration
 import android.os.Bundle
 import kotlin.math.roundToInt
 import android.view.View
@@ -34,18 +36,38 @@ import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
  */
 abstract class BaseDialogFragment : DialogFragment() {
 
+    protected open val nativeStyle: Boolean = false
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
         // Set necessary drawables for rounded corners
         dialog?.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            applyGlassBlurBehind(
-                blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
-                dimAmount = 0.24f,
-            )
+            if (!nativeStyle) {
+                applyGlassBlurBehind(
+                    blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
+                    dimAmount = 0.24f,
+                )
+            }
         }
-        view.background = requireContext().createGlassPopupBackground()
+        view.background = if (nativeStyle) {
+            val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                Configuration.UI_MODE_NIGHT_YES
+            val density = resources.displayMetrics.density
+            GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 20f * density
+                setColor(if (dark) android.graphics.Color.rgb(42, 45, 52) else android.graphics.Color.rgb(242, 243, 246))
+                setStroke(
+                    maxOf(1, density.roundToInt()),
+                    if (dark) android.graphics.Color.argb(36, 255, 255, 255)
+                    else android.graphics.Color.argb(30, 0, 0, 0),
+                )
+            }
+        } else {
+            requireContext().createGlassPopupBackground()
+        }
     }
 
 }
