@@ -169,19 +169,46 @@ fun ImageViewerScreen(
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
         var dismissProgress by remember(photoUuid) { mutableStateOf(0f) }
+        var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
+        val rootBounds = viewerBounds
+        val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
+        val targetScale = if (validSourceBounds != null && rootBounds != null) {
+            min(
+                validSourceBounds.width / rootBounds.width.coerceAtLeast(1f),
+                validSourceBounds.height / rootBounds.height.coerceAtLeast(1f),
+            ).coerceIn(0.08f, 0.45f)
+        } else 0.12f
+        val targetTranslationX = if (validSourceBounds != null && rootBounds != null) {
+            validSourceBounds.center.x - rootBounds.center.x
+        } else 0f
+        val targetTranslationY = if (validSourceBounds != null && rootBounds != null) {
+            validSourceBounds.center.y - rootBounds.center.y
+        } else (rootBounds?.height ?: 1200f) * 0.34f
+
+        val settleAnimationSpec = androidx.compose.animation.core.tween<Float>(
+            durationMillis = if (dismissingViewer) 220 else 180,
+            easing = androidx.compose.animation.core.FastOutSlowInEasing,
+        )
         val animatedDismissProgress by animateFloatAsState(
             targetValue = dismissProgress,
-            animationSpec = if (isDraggingViewer) {
-                snap()
-            } else {
-                androidx.compose.animation.core.tween(
-                    durationMillis = if (dismissingViewer) 220 else 180,
-                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
-                )
-            },
+            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
             label = "viewer-grid-dismiss-progress",
+        )
+        val animatedViewerTranslationX by animateFloatAsState(
+            targetValue = if (dismissingViewer) targetTranslationX else 0f,
+            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
+            label = "viewer-grid-dismiss-translation-x",
+        )
+        val animatedViewerTranslationY by animateFloatAsState(
+            targetValue = when {
+                isDraggingViewer -> dragOffsetY
+                dismissingViewer -> targetTranslationY
+                else -> 0f
+            },
+            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
+            label = "viewer-grid-dismiss-translation-y",
         )
         LaunchedEffect(dismissingViewer) {
             if (dismissingViewer) {
@@ -382,13 +409,17 @@ fun ImageViewerScreen(
                     detectVerticalDragGestures(
                         onDragStart = { offset ->
                             gestureStartedInDismissZone = offset.y <= size.height * 0.40f && !dismissingViewer
+                            if (gestureStartedInDismissZone) {
+                                dragOffsetY = 0f
+                                dismissProgress = 0f
+                            }
                             isDraggingViewer = gestureStartedInDismissZone
                         },
                         onVerticalDrag = { change, dragAmount ->
                             if (gestureStartedInDismissZone && !dismissingViewer) {
                                 change.consume()
-                                dismissProgress = (dismissProgress + dragAmount / (size.height * 0.72f))
-                                    .coerceIn(0f, 1f)
+                                dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
+                                dismissProgress = (dragOffsetY / (size.height * 0.72f)).coerceIn(0f, 1f)
                             }
                         },
                         onDragEnd = {
@@ -399,6 +430,7 @@ fun ImageViewerScreen(
                                     dismissProgress = 1f
                                 } else {
                                     dismissProgress = 0f
+                                    dragOffsetY = 0f
                                 }
                             }
                             gestureStartedInDismissZone = false
@@ -407,27 +439,13 @@ fun ImageViewerScreen(
                             if (gestureStartedInDismissZone && !dismissingViewer) {
                                 isDraggingViewer = false
                                 dismissProgress = 0f
+                                dragOffsetY = 0f
                             }
                             gestureStartedInDismissZone = false
                         },
                     )
                 },
         ) {
-            val rootBounds = viewerBounds
-            val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
-            val targetScale = if (validSourceBounds != null && rootBounds != null) {
-                min(
-                    validSourceBounds.width / rootBounds.width.coerceAtLeast(1f),
-                    validSourceBounds.height / rootBounds.height.coerceAtLeast(1f),
-                ).coerceIn(0.08f, 0.45f)
-            } else 0.12f
-            val targetTranslationX = if (validSourceBounds != null && rootBounds != null) {
-                validSourceBounds.center.x - rootBounds.center.x
-            } else 0f
-            val targetTranslationY = if (validSourceBounds != null && rootBounds != null) {
-                validSourceBounds.center.y - rootBounds.center.y
-            } else (rootBounds?.height ?: 1200f) * 0.34f
-
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -437,8 +455,8 @@ fun ImageViewerScreen(
                         val dismissScale = 1f + (targetScale - 1f) * progress
                         scaleX = baseScale * dismissScale
                         scaleY = baseScale * dismissScale
-                        translationX = targetTranslationX * progress
-                        translationY = targetTranslationY * progress
+                        translationX = animatedViewerTranslationX
+                        translationY = animatedViewerTranslationY
                         alpha = if (isCurrentVideo) 1f else viewerEnterAlpha
                         shape = RoundedCornerShape(28.dp)
                         clip = detailsSheetVisible || progress > 0f
