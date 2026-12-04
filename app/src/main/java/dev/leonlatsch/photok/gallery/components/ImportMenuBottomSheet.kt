@@ -90,7 +90,7 @@ fun ImportMenuBottomSheet(
 ) {
     if (open) {
         ModalBottomSheet(
-            modifier = modifier,
+            modifier = modifier.border(glassPopupBorder(), GlassSheetShape),
             onDismissRequest = onDismissRequest,
             shape = GlassSheetShape,
             containerColor = glassSheetContainerColor(),

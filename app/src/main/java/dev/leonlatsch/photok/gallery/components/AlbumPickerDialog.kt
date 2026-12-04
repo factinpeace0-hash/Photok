@@ -76,9 +76,16 @@ fun AlbumPickerDialog(
         tonalElevation = 0.dp,
         scrimColor = glassSheetScrimColor(),
             dragHandle = { GlassSheetDragHandle() },
-ModalBottomSheet(onDismissRequest = onDismissRequest) {
+ModalBottomSheet(
+            modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+            onDismissRequest = onDismissRequest,
+            shape = GlassSheetShape,
+            containerColor = glassSheetContainerColor(),
+            tonalElevation = 0.dp,
+            scrimColor = glassSheetScrimColor(),
+            dragHandle = { GlassSheetDragHandle() },
+        ) {
             GlassPopupWindowBlurEffect()
-
             AlbumPickerContent(
                 selectedItemIds = selectedItemIds,
                 uiState = uiState,

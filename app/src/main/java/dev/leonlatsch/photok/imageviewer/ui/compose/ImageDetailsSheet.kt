@@ -94,12 +94,11 @@ fun ImageDetailsSheet(
         ModalBottomSheet(
             sheetState = state,
             onDismissRequest = onDismissRequest,
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
-        tonalElevation = 0.dp,
-        scrimColor = glassSheetScrimColor(),
-
+            modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
+            shape = GlassSheetShape,
+            containerColor = glassSheetContainerColor(),
+            tonalElevation = 0.dp,
+            scrimColor = glassSheetScrimColor(),
         ) {
             GlassPopupWindowBlurEffect()
 

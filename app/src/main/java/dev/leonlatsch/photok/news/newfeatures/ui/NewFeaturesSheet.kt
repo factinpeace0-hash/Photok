@@ -156,21 +156,15 @@ fun NewFeaturesSheet(onDismissRequest: () -> Unit) {
         modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
         shape = GlassSheetShape,
         containerColor = Color.Transparent,
-        scrimColor = glassSheetScrimColor(),
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.border(glassPopupBorder(), GlassSheetShape),
-        shape = GlassSheetShape,
-        containerColor = glassSheetContainerColor(),
         tonalElevation = 0.dp,
         scrimColor = glassSheetScrimColor(),
-
+        contentColor = MaterialTheme.colorScheme.onSurface,
         contentWindowInsets = { WindowInsets() }
-    ) {
+    ) {{
             GlassPopupWindowBlurEffect()
 
         val scope = rememberCoroutineScope()
 
-        GlassPopupWindowBlurEffect()
         NewFeaturesContent(
             onContinueClick = {
                 scope.launch {
