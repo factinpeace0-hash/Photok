@@ -38,6 +38,7 @@ import dev.leonlatsch.photok.sort.domain.SortConfig
 import dev.leonlatsch.photok.sort.domain.SortRepository
 import dev.leonlatsch.photok.transcoding.data.AesCbcRandomAccessDataSource
 import dev.leonlatsch.photok.uicomponnets.bindings.ObservableViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -46,6 +47,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,6 +72,7 @@ sealed interface ImageViewerUiEvent {
 
 data class ImageViewerUiState(
     val items: List<ImageViewerItem> = emptyList(),
+    val itemIndicesByUuid: Map<String, Int> = emptyMap(),
     val albumUuid: String? = null,
     val pinnedPhotoIds: Set<String> = emptySet(),
     val loopVideos: Boolean = false,
@@ -107,8 +110,13 @@ class ImageViewerViewModel @AssistedInject constructor(
 
     private val inputs = MutableStateFlow(ImageViewerUiState.Inputs())
 
-    private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow().map { photos ->
-        photos.map { photo ->
+    private data class ViewerItems(
+        val items: List<ImageViewerItem>,
+        val indicesByUuid: Map<String, Int>,
+    )
+
+    private val itemsFlow: Flow<ViewerItems> = createPhotosFlow().map { photos ->
+        val items = photos.map { photo ->
             if (photo.type.isVideo) {
                 ImageViewerItem.Video(
                     photo = photo,
@@ -118,16 +126,21 @@ class ImageViewerViewModel @AssistedInject constructor(
                 ImageViewerItem.Image(photo)
             }
         }
-    }
+        ViewerItems(
+            items = items,
+            indicesByUuid = items.mapIndexed { index, item -> item.photo.uuid to index }.toMap(),
+        )
+    }.flowOn(Dispatchers.IO)
 
     val uiState = combine(
         itemsFlow,
         createPinnedPhotoIdsFlow(),
         config.valuesFlow,
         inputs,
-    ) { items, pinnedPhotoIds, configValues, inputs ->
+    ) { viewerItems, pinnedPhotoIds, configValues, inputs ->
         ImageViewerUiState(
-            items = items,
+            items = viewerItems.items,
+            itemIndicesByUuid = viewerItems.indicesByUuid,
             albumUuid = albumUuid,
             pinnedPhotoIds = pinnedPhotoIds,
             loopVideos = configValues.getOrDefault(Config.IMAGE_VIEWER_LOOP_VIDEO, false) as Boolean,
