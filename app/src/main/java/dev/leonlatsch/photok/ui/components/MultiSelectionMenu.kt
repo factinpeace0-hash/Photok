@@ -26,8 +26,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.components.MultiSelectionState
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
 @Composable
@@ -55,9 +54,8 @@ fun MultiSelectionMenu(
         enter = slideInVertically { it },
         exit = slideOutVertically { it },
     ) {
-        Card(
+        GlassPopupSurface(
             shape = CircleShape,
-            elevation = CardDefaults.cardElevation(defaultElevation = 4.dp),
             modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
         ) {
             Box {
