@@ -21,7 +21,7 @@
 package dev.leonlatsch.photok.gallery.components
 
 import android.Manifest
-import android.content.ContentObserver
+import android.database.ContentObserver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context

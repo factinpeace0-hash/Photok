@@ -58,7 +58,7 @@ fun AlbumDetailContent(
         contentPadding = contentPadding,
         photos = uiState.photos,
         albumName = uiState.albumName,
-        showImportButton = uiState.albumId != SpecialAlbums.FAVOURITES_UUID,
+        showImportButton = false,
         multiSelectionState = multiSelectionState,
         onOpenPhoto = { handleUiEvent(AlbumDetailUiEvent.OpenPhoto(it)) },
         onExport = { targetUri ->

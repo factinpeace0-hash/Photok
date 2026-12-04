@@ -256,7 +256,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
                     BoxWithConstraints(
-                        modifier = Modifier.padding(
+                        modifier = Modifier.fillMaxWidth().padding(
                             bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp,
                         ),
                     ) {
