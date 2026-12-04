@@ -19,6 +19,8 @@ package dev.leonlatsch.photok.ui.animation
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -26,7 +28,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 
 /** Matches the duration of the fragment navigation slide animations in `res/anim`. */
-const val SlideTransitionDuration = 200
+const val SlideTransitionDuration = 180
 
 /**
  * Navigating forward: the new content slides in from the right, the old one leaves to the left.
@@ -35,9 +37,9 @@ const val SlideTransitionDuration = 200
  * `res/anim/slide_out_to_left` are for fragment navigation.
  */
 fun slideForward(): ContentTransform =
-    slideInHorizontally(tween(SlideTransitionDuration)) { width -> width }
+    (fadeIn(tween(150)) + slideInHorizontally(tween(SlideTransitionDuration)) { width -> width / 12 })
         .togetherWith(
-            slideOutHorizontally(tween(SlideTransitionDuration)) { width -> -width }
+            fadeOut(tween(130)) + slideOutHorizontally(tween(SlideTransitionDuration)) { width -> -width / 16 }
         )
 
 /**
@@ -47,17 +49,19 @@ fun slideForward(): ContentTransform =
  * `res/anim/slide_out_to_right` are for fragment navigation.
  */
 fun slideBackward(): ContentTransform =
-    slideInHorizontally(tween(SlideTransitionDuration)) { width -> -width }
+    (fadeIn(tween(150)) + slideInHorizontally(tween(SlideTransitionDuration)) { width -> -width / 12 })
         .togetherWith(
-            slideOutHorizontally(tween(SlideTransitionDuration)) { width -> width }
+            fadeOut(tween(130)) + slideOutHorizontally(tween(SlideTransitionDuration)) { width -> width / 16 }
         )
 
 /** Opening a modal screen: the new content slides up from the bottom over the old one. */
 fun slideUp(): ContentTransform =
-    slideInVertically(tween(SlideTransitionDuration)) { height -> height }
-        .togetherWith(slideOutVertically(tween(SlideTransitionDuration)) { 0 })
+    (fadeIn(tween(150)) + slideInVertically(tween(SlideTransitionDuration)) { height -> height / 12 })
+        .togetherWith(fadeOut(tween(130)))
 
 /** Closing a modal screen: the old content slides down and reveals the new one underneath. */
 fun slideDown(): ContentTransform =
     EnterTransition.None
-        .togetherWith(slideOutVertically(tween(SlideTransitionDuration)) { height -> height })
+        .togetherWith(
+            fadeOut(tween(130)) + slideOutVertically(tween(SlideTransitionDuration)) { height -> height / 12 }
+        )

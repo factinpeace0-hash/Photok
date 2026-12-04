@@ -115,19 +115,26 @@ fun ImageViewerScreen(
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
         var pagerInitialized by rememberSaveable(photoUuid) { mutableStateOf(false) }
 
-        val currentItem by remember(uiState.items, anchoredPhotoUuid, pagerState.settledPage) {
-            derivedStateOf {
-                uiState.items.find { it.photo.uuid == anchoredPhotoUuid }
-                    ?: uiState.items.getOrNull(pagerState.settledPage)
+        val itemIndices = remember(uiState.items) {
+            buildMap(uiState.items.size) {
+                uiState.items.forEachIndexed { index, item ->
+                    put(item.photo.uuid, index)
+                }
             }
         }
 
-        val currentPageIndex by remember(uiState.items, currentItem?.photo?.uuid) {
+        val currentPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.settledPage) {
             derivedStateOf {
-                uiState.items.indexOfFirst { it.photo.uuid == currentItem?.photo?.uuid }
-                    .takeIf { it >= 0 }
-                    ?: pagerState.settledPage
+                if (pagerInitialized) {
+                    pagerState.settledPage
+                } else {
+                    itemIndices[anchoredPhotoUuid] ?: pagerState.settledPage
+                }
             }
+        }
+
+        val currentItem by remember(uiState.items, currentPageIndex) {
+            derivedStateOf { uiState.items.getOrNull(currentPageIndex) }
         }
 
         LaunchedEffect(currentItem?.photo?.uuid) {
@@ -143,11 +150,9 @@ fun ImageViewerScreen(
             }
         }
 
-        LaunchedEffect(uiState.items, anchoredPhotoUuid) {
-            val targetIndex = uiState.items.indexOfFirst { it.photo.uuid == anchoredPhotoUuid }
-            if (targetIndex < 0) {
-                return@LaunchedEffect
-            }
+        LaunchedEffect(uiState.items, anchoredPhotoUuid, itemIndices) {
+            val targetIndex = itemIndices[anchoredPhotoUuid]
+                ?: return@LaunchedEffect
 
             if (!pagerInitialized || pagerState.currentPage != targetIndex) {
                 pagerState.scrollToPage(targetIndex)

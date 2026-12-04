@@ -61,11 +61,17 @@ class GalleryViewModel @Inject constructor(
     private val showAlbumSelectionDialog = MutableStateFlow(false)
 
     val uiState: StateFlow<GalleryUiState> = combine(
-        photosFlow,
+        combine(photosFlow, sortFlow) { photos, sort ->
+            galleryUiStateFactory.create(photos, false, sort)
+        },
         showAlbumSelectionDialog,
-        sortFlow,
-    ) { photos, showAlbumSelection, sort ->
-        galleryUiStateFactory.create(photos, showAlbumSelection, sort)
+    ) { contentState, showAlbumSelection ->
+        when (contentState) {
+            is GalleryUiState.Content -> contentState.copy(
+                showAlbumSelectionDialog = showAlbumSelection,
+            )
+            GalleryUiState.Empty -> GalleryUiState.Empty
+        }
     }.stateIn(viewModelScope, SharingStarted.Lazily, GalleryUiState.Empty)
 
     private val eventsChannel = Channel<GalleryNavigationEvent>(Channel.UNLIMITED)

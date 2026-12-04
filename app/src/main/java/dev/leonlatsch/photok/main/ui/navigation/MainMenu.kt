@@ -59,7 +59,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -283,10 +282,10 @@ fun MainMenu(
             ) {
                 MainTabs.forEach { tab ->
                     val isSelected = tab == selectedTab
-                    val iconTint by animateFloatAsState(
+                    val iconAlpha by animateFloatAsState(
                         targetValue = if (isSelected) 1f else 0.72f,
                         animationSpec = tween(180),
-                        label = "tab-icon-tint-${tab.name}",
+                        label = "tab-icon-alpha-${tab.name}",
                     )
                     val iconScale by animateFloatAsState(
                         targetValue = if (isSelected) 1.08f else 1f,
@@ -296,7 +295,7 @@ fun MainMenu(
                     val iconColor = if (isSelected) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        glassState.contentColor.copy(alpha = iconTint)
+                        glassState.contentColor
                     }
 
                     Column(
@@ -334,7 +333,11 @@ fun MainMenu(
                     ) {
                         val iconModifier = Modifier
                             .size(26.dp)
-                            .scale(iconScale)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                                alpha = iconAlpha
+                            }
 
                         when (tab) {
                             MainTab.Gallery -> Icon(
