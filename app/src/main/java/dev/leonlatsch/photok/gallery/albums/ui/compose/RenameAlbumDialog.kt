@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -45,9 +44,10 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.theme.AppTheme
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 
 @Composable
 fun RenameAlbumDialog(
@@ -60,64 +60,64 @@ fun RenameAlbumDialog(
         FocusRequester()
     }
 
-    if (show) {
+    GlassPopupDialog(
+        visible = show,
+        onDismissRequest = onDismiss,
+    ) {
         LaunchedEffect(Unit) {
             focusRequester.requestFocus()
         }
 
-        Dialog(onDismissRequest = onDismiss) {
-            Card(
-                shape = MaterialTheme.shapes.extraLarge,
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.padding(16.dp)
-                ) {
-                    var albumName by remember { mutableStateOf(currentName) }
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(20.dp)
+        ) {
+            var albumName by remember { mutableStateOf(currentName) }
 
-                    Text(
-                        stringResource(R.string.gallery_albums_rename_title),
-                        style = MaterialTheme.typography.headlineSmall
-                    )
+            Text(
+                stringResource(R.string.gallery_albums_rename_title),
+                style = MaterialTheme.typography.headlineSmall
+            )
 
-                    OutlinedTextField(
-                        value = albumName,
-                        onValueChange = { albumName = it },
-                        placeholder = { Text(stringResource(R.string.gallery_albums_create_placeholder)) },
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            autoCorrect = true,
-                            keyboardType = KeyboardType.Text,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                onDismiss()
-                                onRename(albumName.trim())
-                            }
-                        ),
-                        maxLines = 1,
-                        modifier = Modifier.focusRequester(focusRequester)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        TextButton(onClick = onDismiss) {
-                            Text(stringResource(R.string.common_cancel))
-                        }
-                        Button(
-                            onClick = {
-                                onDismiss()
-                                onRename(albumName.trim())
-                            },
-                            enabled = albumName.isNotEmpty()
-                        ) {
-                            Text(stringResource(R.string.common_rename))
-                        }
+            OutlinedTextField(
+                value = albumName,
+                onValueChange = { albumName = it },
+                placeholder = { Text(stringResource(R.string.gallery_albums_create_placeholder)) },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    autoCorrect = true,
+                    keyboardType = KeyboardType.Text,
+                    imeAction = ImeAction.Done,
+                ),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        onDismiss()
+                        onRename(albumName.trim())
                     }
+                ),
+                maxLines = 1,
+                modifier = Modifier.focusRequester(focusRequester)
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                GlassPopupActionButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+                GlassPopupActionButton(
+                    onClick = {
+                        onDismiss()
+                        onRename(albumName.trim())
+                    },
+                    enabled = albumName.isNotEmpty(),
+                    primary = true,
+                ) {
+                    Text(stringResource(R.string.common_rename))
                 }
             }
         }

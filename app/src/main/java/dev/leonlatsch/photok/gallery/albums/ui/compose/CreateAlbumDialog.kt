@@ -16,7 +16,6 @@
 
 package dev.leonlatsch.photok.gallery.albums.ui.compose
 
-import android.inputmethodservice.Keyboard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -46,10 +44,11 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.theme.AppTheme
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 
 @Composable
 fun CreateAlbumDialog(
@@ -59,16 +58,15 @@ fun CreateAlbumDialog(
 ) {
     val viewModel: CreateAlbumViewModel = hiltViewModel()
 
-    if (show) {
-        Dialog(
+    GlassPopupDialog(
+        visible = show,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+    ) {
+        CreateAlbumDialogContent(
             onDismissRequest = onDismissRequest,
-        ) {
-            CreateAlbumDialogContent(
-                onDismissRequest = onDismissRequest,
-                onCreatePressed = { viewModel.createAlbum(it) },
-                modifier = modifier,
-            )
-        }
+            onCreatePressed = { viewModel.createAlbum(it) },
+        )
     }
 }
 
@@ -86,62 +84,60 @@ private fun CreateAlbumDialogContent(
         focusRequester.requestFocus()
     }
 
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.extraLarge,
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(20.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            modifier = Modifier.padding(16.dp)
+        var albumName by remember { mutableStateOf("") }
+
+        Text(
+            stringResource(R.string.gallery_albums_create_title),
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        OutlinedTextField(
+            value = albumName,
+            onValueChange = { albumName = it },
+            placeholder = { Text(stringResource(R.string.gallery_albums_create_placeholder)) },
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Words,
+                autoCorrect = true,
+                keyboardType = KeyboardType.Text,
+                imeAction = ImeAction.Done,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    onCreatePressed(albumName.trim())
+                    onDismissRequest()
+                }
+            ),
+            maxLines = 1,
+            modifier = Modifier.focusRequester(focusRequester)
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            var albumName by remember { mutableStateOf("") }
-
-            Text(
-                stringResource(R.string.gallery_albums_create_title),
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            OutlinedTextField(
-                value = albumName,
-                onValueChange = { albumName = it },
-                placeholder = { Text(stringResource(R.string.gallery_albums_create_placeholder)) },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Words,
-                    autoCorrect = true,
-                    keyboardType = KeyboardType.Text,
-                    imeAction = ImeAction.Done,
-                ),
-                keyboardActions = KeyboardActions(
-                    onDone = {
-                        onCreatePressed(albumName.trim())
-                        onDismissRequest()
-                    }
-                ),
-                maxLines = 1,
-                modifier = Modifier.focusRequester(focusRequester)
-            )
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+            GlassPopupActionButton(onClick = onDismissRequest) {
+                Text(stringResource(R.string.common_cancel))
+            }
+            GlassPopupActionButton(
+                onClick = {
+                    onCreatePressed(albumName.trim())
+                    onDismissRequest()
+                },
+                enabled = albumName.isNotEmpty(),
+                primary = true,
             ) {
-                TextButton(onClick = onDismissRequest) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-                Button(
-                    onClick = {
-                        onCreatePressed(albumName.trim())
-                        onDismissRequest()
-                    },
-                    enabled = albumName.isNotEmpty()
-                ) {
-                    Text(stringResource(R.string.common_create))
-                }
+                Text(stringResource(R.string.common_create))
             }
         }
     }
-}
+
 
 @Preview
 @Composable

@@ -16,14 +16,18 @@
 
 package dev.leonlatsch.photok.ui.components
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.core.R
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
@@ -35,29 +39,38 @@ fun ConfirmationDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (show) {
-        AlertDialog(
-            modifier = modifier,
-            onDismissRequest = onDismissRequest,
-            dismissButton = {
-                TextButton(onClick = { onDismissRequest() }) {
+    GlassPopupDialog(
+        visible = show,
+        onDismissRequest = onDismissRequest,
+        modifier = modifier,
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(22.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+        ) {
+            Text(text = text)
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                GlassPopupActionButton(onClick = onDismissRequest) {
                     Text(text = stringResource(R.string.common_no))
                 }
-            },
-            confirmButton = {
-                Button(
+                GlassPopupActionButton(
                     onClick = {
                         onConfirm()
                         onDismissRequest()
-                    }
+                    },
+                    primary = true,
                 ) {
                     Text(text = stringResource(R.string.common_yes))
                 }
-            },
-            text = {
-                Text(text = text)
             }
-        )
+        }
     }
 }
 
@@ -67,9 +80,9 @@ private fun ConfirmationDialogPreview() {
     AppTheme {
         ConfirmationDialog(
             show = true,
-            onDismissRequest = { /*TODO*/ },
+            onDismissRequest = {},
             text = "This is a simple example",
-            onConfirm = { /*TODO*/ }
+            onConfirm = {}
         )
     }
 }

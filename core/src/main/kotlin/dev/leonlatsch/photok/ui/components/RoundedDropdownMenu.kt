@@ -21,8 +21,6 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.MenuDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,6 +28,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.ui.components.GlassPopupShape
+import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassPopupContainerColor
+import dev.leonlatsch.photok.ui.components.glassPopupMenuProperties
 
 @Composable
 fun RoundedDropdownMenu(
@@ -38,7 +40,7 @@ fun RoundedDropdownMenu(
     modifier: Modifier = Modifier,
     offset: DpOffset = DpOffset(0.dp, 0.dp),
     scrollState: ScrollState = rememberScrollState(),
-    containerColor: Color = MenuDefaults.containerColor,
+    containerColor: Color? = null,
     tonalElevation: Dp = MenuDefaults.TonalElevation,
     shadowElevation: Dp = MenuDefaults.ShadowElevation,
     border: BorderStroke? = null,
@@ -47,14 +49,15 @@ fun RoundedDropdownMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,
-        modifier = modifier.clip(MaterialTheme.shapes.large),
+        modifier = modifier.clip(GlassPopupShape),
         offset = offset,
         scrollState = scrollState,
-        shape = MaterialTheme.shapes.large,
-        containerColor = containerColor,
+        shape = GlassPopupShape,
+        containerColor = containerColor ?: glassPopupContainerColor(),
         tonalElevation = tonalElevation,
         shadowElevation = shadowElevation,
-        border = border,
+        border = border ?: glassPopupBorder(),
+        properties = glassPopupMenuProperties(),
         content = content,
     )
 }
