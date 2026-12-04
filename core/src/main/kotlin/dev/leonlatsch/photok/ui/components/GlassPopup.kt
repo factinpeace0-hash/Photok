@@ -27,7 +27,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -35,6 +38,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
@@ -45,6 +49,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -57,6 +62,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -72,6 +78,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -85,6 +92,7 @@ import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private const val DIALOG_EXIT_MS = 170L
 private const val DIALOG_SCRIM_ALPHA = 0.42f
@@ -319,6 +327,156 @@ fun GlassPopupDialog(
                     modifier = modifier.fillMaxWidth(),
                     content = content,
                 )
+            }
+        }
+    }
+}
+
+
+/**
+ * An in-window Liquid Glass sheet. Keeping it in the host Compose window lets Vitro sample and
+ * refract the live screen behind it instead of presenting an opaque second-window card.
+ */
+@Composable
+fun GlassPopupSheet(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val backdrop = LocalPhotokGlassBackdrop.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val dismissThresholdPx = with(density) { 96.dp.toPx() }
+    val dragOffset = remember { Animatable(0f) }
+    var sheetMounted by remember { mutableStateOf(visible) }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (visible && backdrop != null) 0.48f else 0f,
+        animationSpec = tween(durationMillis = if (visible) 190 else 150),
+        label = "glass-sheet-scrim",
+    )
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            sheetMounted = true
+            dragOffset.snapTo(0f)
+            view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        } else if (sheetMounted) {
+            delay(230L)
+            sheetMounted = false
+        }
+    }
+
+    BackHandler(enabled = backdrop != null && visible) {
+        onDismissRequest()
+    }
+
+    if (backdrop != null) {
+        if (sheetMounted) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1000f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = scrimAlpha))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismissRequest,
+                        ),
+                )
+
+                AnimatedVisibility(
+                    visible = visible,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth(),
+                    enter = fadeIn(tween(170)) + slideInVertically(
+                        initialOffsetY = { it },
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                    ),
+                    exit = fadeOut(tween(150)) + slideOutVertically(
+                        targetOffsetY = { it },
+                        animationSpec = tween(180),
+                    ),
+                ) {
+                    GlassPopupSurface(
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .graphicsLayer { translationY = dragOffset.value },
+                        shape = GlassSheetShape,
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(36.dp)
+                                    .pointerInput(visible) {
+                                        detectVerticalDragGestures(
+                                            onVerticalDrag = { change, dragAmount ->
+                                                change.consume()
+                                                scope.launch {
+                                                    dragOffset.snapTo(
+                                                        (dragOffset.value + dragAmount).coerceAtLeast(0f)
+                                                    )
+                                                }
+                                            },
+                                            onDragEnd = {
+                                                if (dragOffset.value >= dismissThresholdPx) {
+                                                    onDismissRequest()
+                                                } else {
+                                                    scope.launch {
+                                                        dragOffset.animateTo(
+                                                            targetValue = 0f,
+                                                            animationSpec = spring(
+                                                                dampingRatio = 0.78f,
+                                                                stiffness = 520f,
+                                                            ),
+                                                        )
+                                                    }
+                                                }
+                                            },
+                                            onDragCancel = {
+                                                scope.launch {
+                                                    dragOffset.animateTo(
+                                                        targetValue = 0f,
+                                                        animationSpec = spring(
+                                                            dampingRatio = 0.78f,
+                                                            stiffness = 520f,
+                                                        ),
+                                                    )
+                                                }
+                                            },
+                                        )
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                GlassSheetDragHandle()
+                            }
+                            content()
+                        }
+                    }
+                }
+            }
+        }
+    } else if (visible) {
+        Dialog(
+            onDismissRequest = onDismissRequest,
+            properties = glassDialogProperties(),
+        ) {
+            GlassPopupWindowBlurEffect(32.dp)
+            GlassPopupSurface(
+                modifier = modifier.fillMaxWidth(),
+                shape = GlassSheetShape,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    GlassSheetDragHandle()
+                    content()
+                }
             }
         }
     }
