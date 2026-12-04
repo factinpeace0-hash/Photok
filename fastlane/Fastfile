@@ -23,12 +23,12 @@ platform :android do
 
   desc "Run unit tests (foss flavor, no :pro submodule needed)"
   lane :test_foss do
-    gradle(task: "testFossDebugUnitTest")
+    gradle_with_maven_retry(task: "testFossDebugUnitTest")
   end
 
   desc "Compile foss flavor (CI build check, no :pro submodule needed)"
   lane :build_foss do
-    gradle(task: "assembleFossDebug")
+    gradle_with_maven_retry(task: "assembleFossDebug")
   end
 
   desc "Run unit tests (play flavor, needs :pro submodule)"
@@ -191,6 +191,25 @@ end
 #
 # ---- Helpers --------------------------------------------------------------
 #
+
+# Maven Central occasionally responds with HTTP 429 during dependency resolution.
+# Retry only that transient failure; real compilation/configuration errors still fail immediately.
+def gradle_with_maven_retry(options)
+  attempts = 0
+
+  begin
+    gradle(**options)
+  rescue StandardError => error
+    attempts += 1
+    rate_limited = error.message.match?(/HTTP 429|status code 429|Too Many Requests/i)
+    raise unless rate_limited && attempts < 3
+
+    delay = attempts * 20
+    UI.important("Maven Central returned HTTP 429; retrying Gradle in #{delay}s (attempt #{attempts + 1}/3).")
+    sleep(delay)
+    retry
+  end
+end
 
 def gradle_property(key)
   path = File.expand_path("../gradle.properties", __dir__)
