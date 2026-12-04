@@ -47,6 +47,7 @@ fun ConfirmPasswordDialog(
     subtitle: String? = null,
     onSuccess: () -> Unit,
     onDismissRequest: () -> Unit,
+    nativeStyle: Boolean = false,
 ) {
     if (visible) {
         DialogViewModelStoreOwner {
@@ -64,7 +65,8 @@ fun ConfirmPasswordDialog(
                 uiState = uiState,
                 subtitle = subtitle,
                 handleUiEvent = viewModel::handleUiEvent,
-                onDismissRequest = onDismissRequest
+                onDismissRequest = onDismissRequest,
+                nativeStyle = nativeStyle,
             )
         }
     }
@@ -76,10 +78,12 @@ private fun Content(
     subtitle: String? = null,
     handleUiEvent: (ConfirmPasswordUiEvent) -> Unit,
     onDismissRequest: () -> Unit,
+    nativeStyle: Boolean,
 ) {
     GlassPopupDialog(
         visible = true,
         onDismissRequest = onDismissRequest,
+        nativeStyle = nativeStyle,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(16.dp),
