@@ -187,6 +187,7 @@ fun GlassPopupSurface(
     modifier: Modifier = Modifier,
     shape: Shape = GlassPopupShape,
     containerColor: Color? = null,
+    nativeStyle: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
@@ -194,7 +195,9 @@ fun GlassPopupSurface(
     val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
     val fallbackColor = containerColor ?: glassPopupContainerColor()
 
-    val materialModifier = if (backdrop != null) {
+    val materialModifier = if (nativeStyle) {
+        Modifier.background(containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh, shape)
+    } else if (backdrop != null) {
         Modifier.glassEffect(
             backdrop = backdrop,
             glass = Glass.Regular.copy(
@@ -224,7 +227,12 @@ fun GlassPopupSurface(
         modifier = modifier
             .then(materialModifier)
             .clip(shape)
-            .border(glassPopupBorder(), shape),
+            .then(
+                if (nativeStyle) Modifier.border(
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                    shape,
+                ) else Modifier.border(glassPopupBorder(), shape),
+            ),
     ) {
         CompositionLocalProvider(
             LocalContentColor provides if (backdrop != null) {
@@ -242,6 +250,7 @@ fun GlassPopupDialog(
     visible: Boolean,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
+    nativeStyle: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     var dialogMounted by remember { mutableStateOf(visible) }
@@ -260,7 +269,7 @@ fun GlassPopupDialog(
             onDismissRequest = onDismissRequest,
             properties = glassDialogProperties(),
         ) {
-            GlassPopupWindowBlurEffect(28.dp)
+            if (!nativeStyle) GlassPopupWindowBlurEffect(28.dp)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 AnimatedVisibility(
                     visible = visible,
@@ -279,6 +288,7 @@ fun GlassPopupDialog(
                             .padding(horizontal = 24.dp)
                             .widthIn(max = 400.dp)
                             .wrapContentHeight(),
+                        nativeStyle = nativeStyle,
                         content = content,
                     )
                 }
@@ -297,6 +307,7 @@ fun GlassPopupSheet(
     modifier: Modifier = Modifier,
     canDismiss: () -> Boolean = { true },
     onDismissBlocked: () -> Unit = {},
+    nativeStyle: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val view = LocalView.current
@@ -339,7 +350,7 @@ fun GlassPopupSheet(
             onDismissRequest = { requestDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            GlassPopupWindowBlurEffect(32.dp)
+            if (!nativeStyle) GlassPopupWindowBlurEffect(32.dp)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
@@ -372,6 +383,7 @@ fun GlassPopupSheet(
                                 .heightIn(max = maxSheetHeight)
                                 .graphicsLayer { translationY = dragOffset.value },
                             shape = GlassSheetShape,
+                            nativeStyle = nativeStyle,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
                                 Box(
