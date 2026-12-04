@@ -41,7 +41,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -76,7 +76,7 @@ class AlbumDetailViewModel @AssistedInject constructor(
         pinnedPhotoIdsFlow,
     ) { album, sort, pinnedIds ->
         Triple(album, sort, pinnedIds)
-    }.mapLatest { (album, sort, pinnedIds) ->
+    }.map { (album, sort, pinnedIds) ->
         withContext(Dispatchers.Default) {
             AlbumDetailUiState(
                 albumId = album.uuid,

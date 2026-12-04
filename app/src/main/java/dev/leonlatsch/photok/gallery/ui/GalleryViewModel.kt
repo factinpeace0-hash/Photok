@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -65,7 +65,7 @@ class GalleryViewModel @Inject constructor(
 
     private val contentStateFlow = combine(photosFlow, sortFlow) { photos, sort ->
         photos to sort
-    }.mapLatest { (photos, sort) ->
+    }.map { (photos, sort) ->
         withContext(Dispatchers.Default) {
             galleryUiStateFactory.create(photos, false, sort)
         }

@@ -30,7 +30,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
@@ -53,7 +53,7 @@ class AlbumsViewModel @Inject constructor(
         albums to DisplayMode.fromConfigValue(
             configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
         )
-    }.mapLatest { (albums, displayMode) ->
+    }.map { (albums, displayMode) ->
         withContext(Dispatchers.Default) {
             albumUiStateFactory.create(albums, false, displayMode)
         }
