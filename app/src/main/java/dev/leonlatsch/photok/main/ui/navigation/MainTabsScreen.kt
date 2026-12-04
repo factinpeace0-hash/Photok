@@ -17,6 +17,9 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -206,9 +209,45 @@ fun MainTabsScreen(homeTab: MainTab) {
                             top = statusBarTopInset,
                             bottom = navigationBarBottomInset,
                         ),
-                    transitionSpec = { slideForward() },
-                    popTransitionSpec = { slideBackward() },
-                    predictivePopTransitionSpec = { slideBackward() },
+                    transitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val fromTab = from?.contentKey?.toString()?.substringBefore(':')
+                        val toTab = to?.contentKey?.toString()?.substringBefore(':')
+                        val switchingTabs = fromTab != null && toTab != null && fromTab != toTab
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (switchingTabs || crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideForward()
+                        }
+                    },
+                    popTransitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideBackward()
+                        }
+                    },
+                    predictivePopTransitionSpec = {
+                        val from = initialState.entries.lastOrNull()
+                        val to = targetState.entries.lastOrNull()
+                        val crossingViewerBoundary =
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true ||
+                                to?.contentKey?.toString()?.contains("ImageViewer") == true
+                        if (crossingViewerBoundary) {
+                            EnterTransition.None togetherWith ExitTransition.None
+                        } else {
+                            slideBackward()
+                        }
+                    },
                 )
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
