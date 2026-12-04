@@ -256,7 +256,6 @@ fun MainMenu(
                     .width(tabWidth)
                     .height(indicatorHeight)
                     .align(Alignment.CenterStart)
-                    .padding(horizontal = 3.dp)
                     .glassEffect(
                         backdrop = backdrop,
                         glass = Glass.Regular.copy(
@@ -279,9 +278,7 @@ fun MainMenu(
             )
 
             Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 5.dp),
+                modifier = Modifier.fillMaxSize(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MainTabs.forEach { tab ->
