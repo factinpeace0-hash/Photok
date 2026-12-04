@@ -65,6 +65,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -358,9 +359,20 @@ fun Modifier.multiSelectionItem(selected: Boolean): Modifier {
         targetValue = if (selected) { 12.dp } else { 0.dp }
     )
 
-    return this
-        .padding(animatedPadding)
-        .clip(RoundedCornerShape(animatedShape))
+    return this.graphicsLayer {
+        val insetPx = animatedPadding.toPx()
+        val widthPx = size.width
+        val scale = if (widthPx > 0f) {
+            ((widthPx - insetPx * 2f) / widthPx).coerceIn(0f, 1f)
+        } else {
+            1f
+        }
+
+        scaleX = scale
+        scaleY = scale
+        shape = RoundedCornerShape(animatedShape)
+        clip = true
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
