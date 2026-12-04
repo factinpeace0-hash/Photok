@@ -88,6 +88,7 @@ private val RoutesWithMenu = listOfNotNull(
 )
 
 private val ExpandedMenuHeight = 76.dp
+private val CompactMenuReservedHeight = 60.dp
 private val MenuBottomSpacing = 12.dp
 
 @Composable
@@ -153,10 +154,6 @@ fun MainTabsScreen(homeTab: MainTab) {
     val statusBarTopInset = WindowInsets.statusBars
         .asPaddingValues()
         .calculateTopPadding()
-    val reservedMenuSpace = PaddingValues(
-        bottom = ExpandedMenuHeight + navigationBarBottomInset + MenuBottomSpacing,
-    )
-
     var isMenuCompact by rememberSaveable { mutableStateOf(false) }
     val accumulatedScroll = remember { floatArrayOf(0f) }
     val menuScrollIdle = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
@@ -206,6 +203,10 @@ fun MainTabsScreen(homeTab: MainTab) {
     val menuBottomSpacing by animateDpAsState(
         targetValue = if (isMenuCompact) 4.dp else MenuBottomSpacing,
         label = "floating-menu-bottom-spacing",
+    )
+    val reservedMenuSpace = PaddingValues(
+        bottom = (if (isMenuCompact) CompactMenuReservedHeight else ExpandedMenuHeight) +
+            navigationBarBottomInset + menuBottomSpacing,
     )
     val scrollToTopRequests = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
 
