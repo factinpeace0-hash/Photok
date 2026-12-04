@@ -120,13 +120,7 @@ fun ImageViewerScreen(
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
         var pagerInitialized by rememberSaveable(photoUuid) { mutableStateOf(false) }
 
-        val itemIndices = remember(uiState.items) {
-            buildMap(uiState.items.size) {
-                uiState.items.forEachIndexed { index, item ->
-                    put(item.photo.uuid, index)
-                }
-            }
-        }
+        val itemIndices = uiState.itemIndicesByUuid
 
         val currentPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.settledPage) {
             derivedStateOf {
@@ -156,8 +150,8 @@ fun ImageViewerScreen(
         }
 
         LaunchedEffect(uiState.items, anchoredPhotoUuid, itemIndices) {
-            val targetIndex = itemIndices[anchoredPhotoUuid]
-                ?: return@LaunchedEffect
+            if (uiState.items.isEmpty()) return@LaunchedEffect
+            val targetIndex = itemIndices[anchoredPhotoUuid] ?: 0
 
             if (!pagerInitialized || pagerState.currentPage != targetIndex) {
                 pagerState.scrollToPage(targetIndex)
