@@ -18,6 +18,8 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.view.WindowManager
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
