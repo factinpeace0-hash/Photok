@@ -19,14 +19,12 @@ package dev.leonlatsch.photok.gallery.ui.compose
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,8 +40,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.components.AlbumPickerDialog
-import dev.leonlatsch.photok.gallery.components.GlassActionPill
-import dev.leonlatsch.photok.gallery.components.ImportMenuBottomSheet
 import dev.leonlatsch.photok.gallery.components.ImportSharedDialog
 import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
 import dev.leonlatsch.photok.gallery.components.rememberMultiSelectionState
@@ -61,7 +57,6 @@ import dev.leonlatsch.photok.sort.domain.SortConfig
 import dev.leonlatsch.photok.sort.ui.SortingMenu
 import dev.leonlatsch.photok.sort.ui.SortingMenuIconButton
 import dev.leonlatsch.photok.ui.ObserveAsEvents
-import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.uicomponents.AppName
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -72,8 +67,6 @@ fun GalleryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val fragmentActivity = LocalActivity.current as? FragmentActivity
-    var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
-
     ObserveAsEvents(viewModel.eventsFlow) { event ->
         fragmentActivity ?: return@ObserveAsEvents
         GalleryNavigator.navigate(event, fragmentActivity, navigator)
@@ -103,37 +96,27 @@ fun GalleryScreen(
                 windowInsets = WindowInsets.statusBars,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    var showSortMenu by remember { mutableStateOf(false) }
-                    val sort = (uiState as? GalleryUiState.Content)?.sort
+                    if (uiState is GalleryUiState.Content) {
+                        val sort = (uiState as GalleryUiState.Content).sort
 
-                    if (sort != null) {
-                        GlassPopupSurface(
-                            modifier = Modifier.size(48.dp),
-                            shape = CircleShape,
-                        ) {
-                            SortingMenuIconButton(
-                                config = SortConfig.Gallery,
-                                sort = sort,
-                                onClick = { showSortMenu = true },
-                                modifier = Modifier.size(46.dp),
-                            )
-                        }
+                        var showSortMenu by remember { mutableStateOf(false) }
+
+                        SortingMenuIconButton(
+                            config = SortConfig.Gallery,
+                            sort = sort,
+                            onClick = { showSortMenu = true },
+                        )
 
                         SortingMenu(
                             config = SortConfig.Gallery,
                             expanded = showSortMenu,
                             onDismissRequest = { showSortMenu = false },
                             sort = sort,
-                            onSortChanged = { viewModel.handleUiEvent(GalleryUiEvent.SortChanged(it)) },
+                            onSortChanged = { sort ->
+                                viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
+                            }
                         )
                     }
-
-                    GlassActionPill(
-                        text = stringResource(R.string.import_menu_fab_label),
-                        icon = R.drawable.ic_add,
-                        onClick = { importMenuBottomSheetVisible = true },
-                        modifier = Modifier.padding(start = 6.dp, end = 8.dp),
-                    )
                 }
             )
         },
@@ -174,13 +157,6 @@ fun GalleryScreen(
                 )
             }
         }
-
-        ImportMenuBottomSheet(
-            open = importMenuBottomSheetVisible,
-            onDismissRequest = { importMenuBottomSheetVisible = false },
-            albumName = null,
-            onImportChoice = { viewModel.handleUiEvent(GalleryUiEvent.OnImportChoice(it)) },
-        )
 
         ImportSharedDialog()
     }
