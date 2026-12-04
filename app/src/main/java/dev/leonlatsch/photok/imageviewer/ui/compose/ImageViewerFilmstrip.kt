@@ -1,0 +1,334 @@
+/*
+ *   Copyright 2020-2026 Leon Latsch
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package dev.leonlatsch.photok.imageviewer.ui.compose
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.snapping.SnapPosition
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlin.math.abs
+
+private val FilmstripSlotWidth = 44.dp
+private val FilmstripSlotHeight = 46.dp
+private val FilmstripSelectedHeight = 40.dp
+private val FilmstripRestingHeight = 32.dp
+private val FilmstripSpacing = 4.dp
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ImageViewerFilmstrip(
+    visible: Boolean,
+    items: List<ImageViewerItem>,
+    currentPageIndex: Int,
+    onSelectPage: (Int) -> Unit,
+    onScrubPage: (Int) -> Unit,
+    videoPosition: Long,
+    videoDuration: Long,
+    onSeekVideo: (Long) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val filmstripState = rememberLazyListState()
+    val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
+    val haptic = LocalHapticFeedback.current
+    var isUserScrubbing by remember { mutableStateOf(false) }
+    val latestSeekVideo by rememberUpdatedState(onSeekVideo)
+
+    LaunchedEffect(isDragged) {
+        if (isDragged) {
+            isUserScrubbing = true
+            var lastScrubbedIndex = currentPageIndex
+
+            snapshotFlow { nearestCenteredItemIndex(filmstripState) }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collect { index ->
+                    if (index != lastScrubbedIndex) {
+                        lastScrubbedIndex = index
+                        onScrubPage(index)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                }
+        } else if (isUserScrubbing) {
+            // Keep following the user's fling until the center-snap has finished.
+            snapshotFlow { filmstripState.isScrollInProgress }
+                .first { scrolling -> !scrolling }
+
+            nearestCenteredItemIndex(filmstripState)?.let(onScrubPage)
+            isUserScrubbing = false
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val edgePadding = ((maxWidth - FilmstripSlotWidth) / 2).coerceAtLeast(0.dp)
+
+        LaunchedEffect(currentPageIndex, isUserScrubbing, visible, items.size, maxWidth) {
+            if (!visible || isUserScrubbing || currentPageIndex !in items.indices) {
+                return@LaunchedEffect
+            }
+
+            // If the target is not currently composed, bring it into the viewport first.
+            if (filmstripState.layoutInfo.visibleItemsInfo.none { it.index == currentPageIndex }) {
+                filmstripState.animateScrollToItem(currentPageIndex)
+            }
+
+            val layoutInfo = filmstripState.layoutInfo
+            val itemInfo = layoutInfo.visibleItemsInfo.firstOrNull { it.index == currentPageIndex }
+                ?: return@LaunchedEffect
+            val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+            val itemCenter = itemInfo.offset + itemInfo.size / 2
+            val correction = itemCenter - viewportCenter
+
+            if (abs(correction) > 1) {
+                filmstripState.animateScrollBy(correction.toFloat())
+            }
+        }
+
+        AnimatedVisibility(
+            visible = visible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            LazyRow(
+                state = filmstripState,
+                contentPadding = PaddingValues(horizontal = edgePadding),
+                horizontalArrangement = Arrangement.spacedBy(FilmstripSpacing),
+                verticalAlignment = Alignment.CenterVertically,
+                flingBehavior = rememberSnapFlingBehavior(
+                    lazyListState = filmstripState,
+                    snapPosition = SnapPosition.Center,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(FilmstripSlotHeight),
+            ) {
+                itemsIndexed(
+                    items = items,
+                    key = { _, item -> item.photo.uuid },
+                    contentType = { _, _ -> "viewer_filmstrip_thumbnail" },
+                ) { index, item ->
+                    val photo = item.photo
+                    val selected = index == currentPageIndex
+                    val thumbnailWidth by animateDpAsState(
+                        targetValue = if (selected) FilmstripSlotWidth else 30.dp,
+                        animationSpec = tween(durationMillis = 135),
+                        label = "filmstrip-thumbnail-width",
+                    )
+                    val thumbnailHeight by animateDpAsState(
+                        targetValue = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight,
+                        animationSpec = tween(durationMillis = 135),
+                        label = "filmstrip-thumbnail-height",
+                    )
+                    val thumbnailRequest = remember(photo.uuid, photo.type) {
+                        EncryptedImageRequestData.Thumbnail(
+                            uuid = photo.uuid,
+                            type = photo.type,
+                        )
+                    }
+                    val sizeResolver = rememberEncryptedImageSizeResolver()
+
+                    Box(
+                        modifier = Modifier
+                            .width(FilmstripSlotWidth)
+                            .height(FilmstripSlotHeight),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .width(thumbnailWidth)
+                                .height(thumbnailHeight)
+                                .clip(RoundedCornerShape(6.dp))
+                                .border(
+                                    width = if (selected) 1.5.dp else 0.75.dp,
+                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.26f),
+                                    shape = RoundedCornerShape(6.dp),
+                                )
+                                .clickable(role = Role.Button) { onSelectPage(index) },
+                        ) {
+                            Image(
+                                painter = rememberEncryptedImagePainter(
+                                    data = thumbnailRequest,
+                                    placeholder = android.R.color.black,
+                                    placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
+                                    sizeResolver = sizeResolver,
+                                ),
+                                contentDescription = photo.fileName,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .then(sizeResolver),
+                            )
+
+                            if (item is ImageViewerItem.Video) {
+                                if (selected) {
+                                    val progress = if (videoDuration > 0L) {
+                                        (videoPosition.toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
+                                    } else {
+                                        0f
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.BottomCenter)
+                                            .fillMaxWidth()
+                                            .height(13.dp)
+                                            .pointerInput(videoDuration) {
+                                                detectTapGestures { offset ->
+                                                    val width = size.width.toFloat()
+                                                    if (videoDuration > 0L && width > 0f) {
+                                                        val fraction = (offset.x / width).coerceIn(0f, 1f)
+                                                        latestSeekVideo((videoDuration * fraction).toLong())
+                                                    }
+                                                }
+                                            }
+                                            .pointerInput(videoDuration) {
+                                                var lastDispatchedPosition = Long.MIN_VALUE
+                                                var latestPosition = 0L
+
+                                                fun seekAt(x: Float) {
+                                                    val width = size.width.toFloat()
+                                                    if (videoDuration <= 0L || width <= 0f) return
+                                                    val fraction = (x / width).coerceIn(0f, 1f)
+                                                    latestPosition = (videoDuration * fraction).toLong()
+                                                    if (
+                                                        lastDispatchedPosition == Long.MIN_VALUE ||
+                                                        abs(latestPosition - lastDispatchedPosition) >= 80L
+                                                    ) {
+                                                        latestSeekVideo(latestPosition)
+                                                        lastDispatchedPosition = latestPosition
+                                                    }
+                                                }
+
+                                                detectDragGestures(
+                                                    onDragStart = { offset -> seekAt(offset.x) },
+                                                    onDrag = { change, _ ->
+                                                        change.consume()
+                                                        seekAt(change.position.x)
+                                                    },
+                                                    onDragEnd = {
+                                                        if (lastDispatchedPosition != latestPosition) {
+                                                            latestSeekVideo(latestPosition)
+                                                        }
+                                                    },
+                                                )
+                                            },
+                                        contentAlignment = Alignment.BottomStart,
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 3.dp)
+                                                .height(2.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.38f)),
+                                        )
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(progress)
+                                                .padding(start = 3.dp, end = 3.dp)
+                                                .height(2.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White),
+                                        )
+                                    }
+                                } else {
+                                    androidx.compose.material3.Icon(
+                                        painter = painterResource(R.drawable.ic_videocam_filled),
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier
+                                            .align(Alignment.BottomStart)
+                                            .padding(2.dp)
+                                            .size(11.dp)
+                                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(3.dp))
+                                            .padding(1.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun nearestCenteredItemIndex(state: LazyListState): Int? {
+    val layoutInfo = state.layoutInfo
+    val visibleItems = layoutInfo.visibleItemsInfo
+    if (visibleItems.isEmpty()) return null
+
+    val viewportCenter = (layoutInfo.viewportStartOffset + layoutInfo.viewportEndOffset) / 2
+    return visibleItems.minByOrNull { item ->
+        abs(item.offset + item.size / 2 - viewportCenter)
+    }?.index
+}

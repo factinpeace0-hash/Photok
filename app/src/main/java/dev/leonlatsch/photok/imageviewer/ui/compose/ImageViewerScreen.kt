@@ -123,7 +123,20 @@ fun ImageViewerScreen(
             }
         }
 
-        val currentPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.settledPage) {
+        // The filmstrip follows the pager's live page while the user swipes.
+        // Keep the media player tied to the settled page so a half-finished swipe
+        // does not repeatedly prepare and replace video sources.
+        val currentPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.currentPage) {
+            derivedStateOf {
+                if (pagerInitialized) {
+                    pagerState.currentPage
+                } else {
+                    itemIndices[anchoredPhotoUuid] ?: pagerState.currentPage
+                }
+            }
+        }
+
+        val settledPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.settledPage) {
             derivedStateOf {
                 if (pagerInitialized) {
                     pagerState.settledPage
@@ -133,8 +146,8 @@ fun ImageViewerScreen(
             }
         }
 
-        val currentItem by remember(uiState.items, currentPageIndex) {
-            derivedStateOf { uiState.items.getOrNull(currentPageIndex) }
+        val currentItem by remember(uiState.items, settledPageIndex) {
+            derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
         }
 
         LaunchedEffect(currentItem?.photo?.uuid) {
@@ -318,6 +331,14 @@ fun ImageViewerScreen(
                     pagerState.animateScrollToPage(index)
                 }
             },
+            onScrubPage = { index ->
+                viewerScope.launch {
+                    pagerState.scrollToPage(index)
+                }
+            },
+            videoPosition = exoPlayerState.position,
+            videoDuration = exoPlayerState.duration,
+            onSeekVideo = player::seekTo,
             handleUiEvent = handleUiEvent,
             uiState = uiState,
             onBack = navigator::goBack,

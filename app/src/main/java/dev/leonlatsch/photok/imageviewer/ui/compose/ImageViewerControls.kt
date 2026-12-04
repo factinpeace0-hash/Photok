@@ -38,9 +38,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.BottomAppBar
@@ -83,7 +80,6 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
-import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import dev.leonlatsch.photok.ui.components.RoundedDropdownMenu
@@ -102,6 +98,10 @@ fun ImageViewerControls(
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onScrubPage: (Int) -> Unit = onSelectPage,
+    videoPosition: Long = 0L,
+    videoDuration: Long = 0L,
+    onSeekVideo: (Long) -> Unit = {},
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
@@ -207,7 +207,6 @@ fun ImageViewerControls(
 
             val configuration = LocalConfiguration.current
 
-            val filmstripState = rememberLazyListState()
             val showFilmstrip by remember(configuration.orientation, showControls, currentItem, items.size) {
                 derivedStateOf {
                     showControls &&
@@ -216,71 +215,19 @@ fun ImageViewerControls(
                 }
             }
 
-            LaunchedEffect(currentPageIndex, showFilmstrip) {
-                if (showFilmstrip && currentPageIndex >= 0) {
-                    filmstripState.scrollToItem((currentPageIndex - 3).coerceAtLeast(0))
-                }
-            }
-
-            AnimatedVisibility(
+            ImageViewerFilmstrip(
                 visible = showFilmstrip,
-                enter = fadeIn(),
-                exit = fadeOut(),
+                items = items,
+                currentPageIndex = currentPageIndex,
+                onSelectPage = onSelectPage,
+                onScrubPage = onScrubPage,
+                videoPosition = videoPosition,
+                videoDuration = videoDuration,
+                onSeekVideo = onSeekVideo,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 88.dp),
-            ) {
-                LazyRow(
-                    state = filmstripState,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    itemsIndexed(
-                        items = items,
-                        key = { _, item -> item.photo.uuid },
-                        contentType = { _, _ -> "viewer_filmstrip_thumbnail" },
-                    ) { index, item ->
-                        val photo = item.photo
-                        val thumbnailRequest = remember(photo.uuid, photo.type) {
-                            EncryptedImageRequestData.Thumbnail(
-                                uuid = photo.uuid,
-                                type = photo.type,
-                            )
-                        }
-                        val sizeResolver = rememberEncryptedImageSizeResolver()
-
-                        Box(
-                            modifier = Modifier
-                                .size(width = 44.dp, height = 54.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .border(
-                                    width = if (index == currentPageIndex) 1.5.dp else 1.dp,
-                                    color = if (index == currentPageIndex) {
-                                        Color.White
-                                    } else {
-                                        Color.White.copy(alpha = 0.22f)
-                                    },
-                                    shape = RoundedCornerShape(7.dp),
-                                )
-                                .clickable(role = Role.Button) { onSelectPage(index) },
-                        ) {
-                            Image(
-                                painter = rememberEncryptedImagePainter(
-                                    data = thumbnailRequest,
-                                    placeholder = android.R.color.black,
-                                    placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
-                                    sizeResolver = sizeResolver,
-                                ),
-                                contentDescription = photo.fileName,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .then(sizeResolver),
-                            )
-                        }
-                    }
-                }
-            }
+            )
 
             val showButtons by remember(configuration.orientation, showControls, currentItem) {
                 derivedStateOf {

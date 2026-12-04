@@ -216,7 +216,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                     selectedTab = selectedTab,
                     onTabClicked = { tab ->
                         isMenuCompact = false
-                        accumulatedScroll = 0f
+                        accumulatedScroll[0] = 0f
                         if (tab == selectedTab && selectedBackStack.size > 1) {
                             popToRoot(selectedBackStack)
                         } else if (tab == selectedTab) {
