@@ -214,7 +214,10 @@ fun PhotoGallery(
         MultiSelectionMenu(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = contentPadding.calculateBottomPadding()),
+                // Match the normal floating navigation pill's baseline when it is hidden.
+                .padding(
+                    bottom = (contentPadding.calculateBottomPadding() - 54.dp).coerceAtLeast(0.dp)
+                ),
             multiSelectionState = multiSelectionState,
         ) {
             DropdownMenuItem(
