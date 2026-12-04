@@ -127,7 +127,6 @@ import dev.leonlatsch.photok.ui.PhotokHaptic
 import dev.leonlatsch.photok.ui.performPhotokHaptic
 import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupDialog
-import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.Dimens
 import dev.leonlatsch.photok.ui.uicomponents.ShimmerProBadge
 
@@ -375,7 +374,7 @@ fun SettingsContent(
         topBar = {
             MediumTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
-                modifier = Modifier,
+                modifier = Modifier.photokTopBarGlass(),
                 colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
