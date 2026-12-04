@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.ui.components
 
+import android.content.Context
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.animation.AnimatedVisibility
@@ -65,6 +66,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
@@ -112,17 +114,14 @@ fun glassPopupBorder(): BorderStroke {
     )
 }
 
-fun glassDialogProperties(shape: Shape = GlassPopupShape) = DialogProperties(
-    blurBehindRadius = 14.dp,
-    backgroundBlurRadius = 24.dp,
-    scrimAlpha = 0.20f,
-    windowShape = shape,
+fun glassDialogProperties() = DialogProperties(
+    usePlatformDefaultWidth = true,
 )
 
 fun glassPopupMenuProperties() = PopupProperties(
     focusable = true,
-    blurBehindRadius = 12.dp,
-    scrimAlpha = 0.08f,
+    dismissOnBackPress = true,
+    dismissOnClickOutside = true,
 )
 
 @Composable
@@ -224,6 +223,7 @@ fun GlassPopupDialog(
             onDismissRequest = onDismissRequest,
             properties = glassDialogProperties(),
         ) {
+            GlassPopupWindowBlurEffect(24.dp)
             AnimatedVisibility(
                 visible = visible,
                 enter = fadeIn(
@@ -310,28 +310,62 @@ fun GlassPopupActionButton(
 @Composable
 fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
     val view = LocalView.current
+    val context = LocalContext.current
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { blurRadius.roundToPx() }
     val dialogWindow = remember(view) {
         (view.parent as? DialogWindowProvider)?.window
     }
+    val popupRootView = remember(view) { view.rootView }
 
-    DisposableEffect(dialogWindow, blurRadiusPx) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dialogWindow != null) {
-            val hadBlurFlag = dialogWindow.attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND != 0
+    DisposableEffect(dialogWindow, popupRootView, blurRadiusPx) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            onDispose { }
+        } else if (dialogWindow != null) {
+            val oldFlags = dialogWindow.attributes.flags
             val oldRadius = dialogWindow.attributes.blurBehindRadius
-
             dialogWindow.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
             dialogWindow.setBlurBehindRadius(blurRadiusPx)
 
             onDispose {
                 dialogWindow.setBlurBehindRadius(oldRadius)
-                if (!hadBlurFlag) {
+                if (oldFlags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND == 0) {
                     dialogWindow.clearFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
                 }
             }
         } else {
-            onDispose { }
+            // DropdownMenu is hosted in a PopupWindow rather than a Dialog.
+            // Update only that popup's window attributes; unsupported devices fall
+            // back to the translucent glass tint and layered elevation.
+            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            val params = popupRootView.layoutParams as? WindowManager.LayoutParams
+            if (params == null) {
+                onDispose { }
+            } else {
+                val oldFlags = params.flags
+                val oldRadius = params.blurBehindRadius
+                val updated = WindowManager.LayoutParams().apply {
+                    copyFrom(params)
+                    flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    blurBehindRadius = blurRadiusPx
+                }
+                val applied = runCatching {
+                    windowManager.updateViewLayout(popupRootView, updated)
+                }.isSuccess
+
+                onDispose {
+                    if (applied) {
+                        val restored = WindowManager.LayoutParams().apply {
+                            copyFrom(updated)
+                            flags = oldFlags
+                            blurBehindRadius = oldRadius
+                        }
+                        runCatching {
+                            windowManager.updateViewLayout(popupRootView, restored)
+                        }
+                    }
+                }
+            }
         }
     }
 }
