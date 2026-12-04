@@ -1,24 +1,27 @@
 /*
- *   Copyright 2020-2026 Leon Latsch
+ * Copyright 2020-2026 Leon Latsch
  *
- *   Licensed under the Apache License, Version 2.0 (the "License");
- *   you may not use this file except in compliance with the License.
- *   You may obtain a copy of the License at
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
  *
- *        http://www.apache.org/licenses/LICENSE-2.0
+ *      http://www.apache.org/licenses/LICENSE-2.0
  *
- *   Unless required by applicable law or agreed to in writing, software
- *   distributed under the License is distributed on an "AS IS" BASIS,
- *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *   See the License for the specific language governing permissions and
- *   limitations under the License.
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
  */
 
 package dev.leonlatsch.photok.ui.components
 
 import android.content.Context
 import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
 import android.view.WindowManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -36,6 +39,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,8 +47,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerBasedShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,62 +62,78 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.border
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.Outline
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.zIndex
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.glassEffect
+import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.abs
-import kotlin.math.cos
-import kotlin.math.pow
-import kotlin.math.sign
-import kotlin.math.sin
 
-private const val DIALOG_EXIT_MS = 140L
-private const val SUPERELLIPSE_STEPS = 16
+private const val DIALOG_EXIT_MS = 170L
+private const val DIALOG_SCRIM_ALPHA = 0.42f
 
-val GlassPopupShape: Shape = SuperellipseShape(26.dp)
-val GlassSheetShape: Shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
+val GlassPopupShape: CornerBasedShape = RoundedCornerShape(28.dp)
+val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
 @Composable
 fun glassPopupContainerColor(): Color {
+    val context = LocalContext.current
+    val blurEnabled = remember(context) {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            runCatching {
+                (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager)
+                    .isCrossWindowBlurEnabled
+            }.getOrDefault(false)
+    }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    return if (dark) Color(0xC91D2026) else Color(0xDDF6F8FC)
+
+    // Keep the material genuinely translucent only when the platform can blur what is behind it.
+    // A legible opaque fallback is used when cross-window blur is disabled by the device.
+    return when {
+        blurEnabled && dark -> Color(0x26191D25)
+        blurEnabled -> Color(0x24FFFFFF)
+        dark -> Color(0xF21C2028)
+        else -> Color(0xF4F6F8FC)
+    }
 }
 
 @Composable
 fun glassPopupBorder(): BorderStroke {
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     return BorderStroke(
-        width = 0.8.dp,
-        brush = Brush.verticalGradient(
+        width = 1.dp,
+        brush = Brush.linearGradient(
             colors = if (dark) {
-                listOf(Color.White.copy(alpha = 0.34f), Color.White.copy(alpha = 0.08f))
+                listOf(
+                    Color.White.copy(alpha = 0.52f),
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.07f),
+                )
             } else {
-                listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.38f))
-            }
-        )
+                listOf(
+                    Color.White.copy(alpha = 0.96f),
+                    Color.White.copy(alpha = 0.42f),
+                    Color(0xFF8B96A8).copy(alpha = 0.16f),
+                )
+            },
+        ),
     )
 }
 
@@ -128,7 +150,7 @@ fun glassPopupMenuProperties() = PopupProperties(
 @Composable
 fun glassSheetContainerColor(): Color = glassPopupContainerColor()
 
-fun glassSheetScrimColor(): Color = Color.Black.copy(alpha = 0.38f)
+fun glassSheetScrimColor(): Color = Color.Black.copy(alpha = 0.54f)
 
 @Composable
 fun GlassSheetDragHandle() {
@@ -139,12 +161,17 @@ fun GlassSheetDragHandle() {
             .size(width = 36.dp, height = 4.dp)
             .clip(CircleShape)
             .background(
-                if (dark) Color.White.copy(alpha = 0.46f)
-                else Color.Black.copy(alpha = 0.22f)
-            )
+                if (dark) Color.White.copy(alpha = 0.58f)
+                else Color.Black.copy(alpha = 0.24f),
+            ),
     )
 }
 
+/**
+ * A single floating Liquid Glass surface. In the main navigation host it samples the live
+ * Photok backdrop using Vitro's refractive material. Dialog windows without a shared backdrop
+ * retain a conservative native-blur fallback.
+ */
 @Composable
 fun GlassPopupSurface(
     modifier: Modifier = Modifier,
@@ -152,52 +179,51 @@ fun GlassPopupSurface(
     containerColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val resolvedContainerColor = containerColor ?: glassPopupContainerColor()
-    val border = glassPopupBorder()
+    val backdrop = LocalPhotokGlassBackdrop.current
+    val glassState = rememberGlassEffectState()
+    val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
+    val fallbackColor = containerColor ?: glassPopupContainerColor()
+
+    val materialModifier = if (backdrop != null) {
+        Modifier.glassEffect(
+            backdrop = backdrop,
+            glass = Glass.Regular.copy(
+                blurRadius = 3.dp,
+                refractionHeight = 15.dp,
+                refractionAmount = 25.dp,
+                dispersion = 0.025f,
+                magnification = 1.012f,
+                saturation = 1.14f,
+                brightness = 0.34f,
+                highlightIntensity = 0.88f,
+                lightAngle = -45f,
+                shadowRadius = 20.dp,
+                shadowOffset = 6.dp,
+                shadowOpacity = 0.22f,
+            ),
+            shape = glassShape,
+            state = glassState,
+        )
+    } else {
+        Modifier
+            .shadow(22.dp, shape, clip = false)
+            .background(fallbackColor, shape)
+    }
 
     Box(
         modifier = modifier
-            .shadow(
-                elevation = 30.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.30f),
-                spotColor = Color.Black.copy(alpha = 0.34f),
-            )
-            .shadow(
-                elevation = 9.dp,
-                shape = shape,
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.18f),
-                spotColor = Color.Black.copy(alpha = 0.20f),
-            )
+            .then(materialModifier)
             .clip(shape)
-            .background(resolvedContainerColor)
-            .border(border, shape),
+            .border(glassPopupBorder(), shape),
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    brush = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.13f),
-                            Color.White.copy(alpha = 0.025f),
-                            Color.Transparent,
-                            Color.Black.copy(alpha = 0.035f),
-                        )
-                    ),
-                    shape = shape,
-                )
+        CompositionLocalProvider(
+            LocalContentColor provides if (backdrop != null) {
+                glassState.contentColor
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+            content = { content() },
         )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(0.75.dp)
-                .background(Color.White.copy(alpha = 0.24f))
-        )
-        content()
     }
 }
 
@@ -208,7 +234,13 @@ fun GlassPopupDialog(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val backdrop = LocalPhotokGlassBackdrop.current
     var dialogMounted by remember { mutableStateOf(visible) }
+    val scrimAlpha by animateFloatAsState(
+        targetValue = if (visible && backdrop != null) DIALOG_SCRIM_ALPHA else 0f,
+        animationSpec = tween(durationMillis = if (visible) 190 else 150),
+        label = "glass-popup-scrim",
+    )
 
     LaunchedEffect(visible) {
         if (visible) {
@@ -219,22 +251,69 @@ fun GlassPopupDialog(
         }
     }
 
-    if (dialogMounted) {
+    BackHandler(enabled = backdrop != null && visible) {
+        onDismissRequest()
+    }
+
+    if (backdrop != null) {
+        if (dialogMounted) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(1000f),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = scrimAlpha))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = onDismissRequest,
+                        ),
+                )
+
+                AnimatedVisibility(
+                    visible = visible,
+                    modifier = Modifier.align(Alignment.Center),
+                    enter = fadeIn(tween(170)) + scaleIn(
+                        initialScale = 0.88f,
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 430f),
+                    ),
+                    exit = fadeOut(tween(130)) + scaleOut(
+                        targetScale = 0.95f,
+                        animationSpec = tween(130),
+                    ),
+                ) {
+                    GlassPopupSurface(
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 400.dp)
+                            .wrapContentHeight()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = {},
+                            ),
+                        content = content,
+                    )
+                }
+            }
+        }
+    } else if (visible) {
         Dialog(
             onDismissRequest = onDismissRequest,
             properties = glassDialogProperties(),
         ) {
-            GlassPopupWindowBlurEffect(24.dp)
+            GlassPopupWindowBlurEffect(28.dp)
             AnimatedVisibility(
                 visible = visible,
-                enter = fadeIn(
-                    animationSpec = spring(dampingRatio = 1f, stiffness = 520f)
-                ) + scaleIn(
+                enter = fadeIn(tween(170)) + scaleIn(
                     initialScale = 0.90f,
-                    animationSpec = spring(dampingRatio = 0.78f, stiffness = 420f),
+                    animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
                 ),
-                exit = fadeOut(animationSpec = tween(120)) +
-                    scaleOut(targetScale = 0.96f, animationSpec = tween(120)),
+                exit = fadeOut(tween(130)) + scaleOut(targetScale = 0.95f, animationSpec = tween(130)),
             ) {
                 GlassPopupSurface(
                     modifier = modifier.fillMaxWidth(),
@@ -264,12 +343,12 @@ fun GlassPopupActionButton(
     val baseColor = if (primary) {
         MaterialTheme.colorScheme.primary
     } else {
-        Color.White.copy(alpha = if (pressed) 0.17f else 0.085f)
+        Color.White.copy(alpha = if (pressed) 0.15f else 0.07f)
     }
     val pressedColor = if (primary) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.86f)
     } else {
-        Color.White.copy(alpha = 0.17f)
+        Color.White.copy(alpha = 0.16f)
     }
     val containerColor by animateColorAsState(
         targetValue = if (!enabled) baseColor.copy(alpha = 0.38f) else if (pressed) pressedColor else baseColor,
@@ -342,9 +421,7 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                 dialogWindow.attributes = restoredAttributes
             }
         } else {
-            // DropdownMenu is hosted in a PopupWindow rather than a Dialog.
-            // Update only that popup's window attributes; unsupported devices fall
-            // back to the translucent glass tint and layered elevation.
+            // Compose DropdownMenu uses its own popup window. Apply blur behind to that window only.
             val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
             val params = popupRootView.layoutParams as? WindowManager.LayoutParams
             if (params == null) {
@@ -378,47 +455,3 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
     }
 }
 
-private class SuperellipseShape(
-    private val cornerRadius: Dp,
-) : Shape {
-    override fun createOutline(
-        size: Size,
-        layoutDirection: LayoutDirection,
-        density: Density,
-    ): Outline {
-        val radius = with(density) {
-            cornerRadius.toPx()
-        }.coerceAtMost(minOf(size.width, size.height) / 2f)
-
-        val path = Path()
-        if (radius <= 0f) {
-            path.addRect(androidx.compose.ui.geometry.Rect(0f, 0f, size.width, size.height))
-            return Outline.Generic(path)
-        }
-
-        fun addCorner(centerX: Float, centerY: Float, start: Float, end: Float) {
-            for (step in 1..SUPERELLIPSE_STEPS) {
-                val angle = start + (end - start) * step / SUPERELLIPSE_STEPS
-                val radians = angle * (PI / 180.0)
-                val x = cos(radians).toFloat()
-                val y = sin(radians).toFloat()
-                path.lineTo(
-                    centerX + sign(x) * abs(x).pow(0.5f) * radius,
-                    centerY + sign(y) * abs(y).pow(0.5f) * radius,
-                )
-            }
-        }
-
-        path.moveTo(radius, 0f)
-        path.lineTo(size.width - radius, 0f)
-        addCorner(size.width - radius, radius, -90f, 0f)
-        path.lineTo(size.width, size.height - radius)
-        addCorner(size.width - radius, size.height - radius, 0f, 90f)
-        path.lineTo(radius, size.height)
-        addCorner(radius, size.height - radius, 90f, 180f)
-        path.lineTo(0f, radius)
-        addCorner(radius, radius, 180f, 270f)
-        path.close()
-        return Outline.Generic(path)
-    }
-}
