@@ -112,13 +112,14 @@ fun MainMenu(
     val dragAnimationScope = rememberCoroutineScope()
 
     val barHeight by animateDpAsState(
-        targetValue = when {
-            isHeld -> 64.dp
-            isCompact -> 42.dp
-            else -> 46.dp
-        },
+        targetValue = if (isCompact) 42.dp else 46.dp,
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
+    )
+    val indicatorScale by animateFloatAsState(
+        targetValue = if (isHeld) 1.11f else 1f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        label = "liquid-indicator-held-scale",
     )
     val indicatorHeight = barHeight - 2.dp
     val glassState = rememberGlassEffectState()
@@ -142,6 +143,8 @@ fun MainMenu(
         val tabWidth = maxWidth / MainTabs.size
         val density = LocalDensity.current
         val tabWidthPx = with(density) { tabWidth.toPx() }
+        val indicatorWidth = tabWidth * 0.86f
+        val indicatorWidthPx = with(density) { indicatorWidth.toPx() }
 
         Box(
             modifier = Modifier
@@ -248,27 +251,32 @@ fun MainMenu(
                 modifier = Modifier
                     .offset {
                     IntOffset(
-                        x = (tabWidthPx * (dragPosition ?: indicatorPosition.value)).roundToInt(),
+                        x = (tabWidthPx * (dragPosition ?: indicatorPosition.value) +
+                            (tabWidthPx - indicatorWidthPx) / 2f).roundToInt(),
                         y = 0,
                     )
                 }
-                    .width(tabWidth)
+                    .width(indicatorWidth)
                     .height(indicatorHeight)
                     .align(Alignment.CenterStart)
+                    .graphicsLayer {
+                        scaleX = indicatorScale
+                        scaleY = indicatorScale
+                    }
                     .glassEffect(
                         backdrop = backdrop,
                         glass = Glass.Regular.copy(
                             blurRadius = 2.dp,
-                            refractionHeight = 2.dp,
-                            refractionAmount = 3.dp,
-                            dispersion = 0.002f,
-                            saturation = 1.06f,
-                            brightness = 0.025f,
+                            refractionHeight = 3.dp,
+                            refractionAmount = 5.dp,
+                            dispersion = 0.0035f,
+                            saturation = 1.08f,
+                            brightness = 0.035f,
                             tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.06f),
-                            highlightIntensity = 0.58f,
-                            shadowRadius = 7.dp,
-                            shadowOffset = 1.dp,
-                            shadowOpacity = 0.14f,
+                            highlightIntensity = 0.78f,
+                            shadowRadius = 9.dp,
+                            shadowOffset = 2.dp,
+                            shadowOpacity = 0.15f,
                             isInteractive = true,
                         ),
                         shape = RoundedCornerShape(28.dp),
@@ -282,17 +290,22 @@ fun MainMenu(
             ) {
                 MainTabs.forEach { tab ->
                     val isSelected = tab == selectedTab
+                    val isIndicatorTarget = tab.ordinal == (dragPosition?.roundToInt() ?: selectedIndex)
                     val iconAlpha = animateFloatAsState(
-                        targetValue = if (isSelected) 1f else 0.72f,
+                        targetValue = if (isIndicatorTarget) 1f else 0.72f,
                         animationSpec = tween(180),
                         label = "tab-icon-alpha-${tab.name}",
                     )
                     val iconScale = animateFloatAsState(
-                        targetValue = if (isSelected) 1.08f else 1f,
+                        targetValue = when {
+                            isHeld && isIndicatorTarget -> 1.12f
+                            isIndicatorTarget -> 1.06f
+                            else -> 1f
+                        },
                         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
                         label = "tab-icon-scale-${tab.name}",
                     )
-                    val iconColor = if (isSelected) {
+                    val iconColor = if (isIndicatorTarget) {
                         MaterialTheme.colorScheme.primary
                     } else {
                         glassState.contentColor
@@ -371,7 +384,7 @@ fun MainMenu(
                         }
 
                         AnimatedVisibility(
-                            visible = !isCompact || isHeld,
+                            visible = !isCompact,
                             enter = fadeIn(animationSpec = tween(150)) +
                                 expandVertically(animationSpec = tween(180)),
                             exit = fadeOut(animationSpec = tween(100)) +
