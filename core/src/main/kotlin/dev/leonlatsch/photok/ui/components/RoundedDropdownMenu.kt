@@ -28,6 +28,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.LaunchedEffect
+import android.view.HapticFeedbackConstants
 
 @Composable
 fun RoundedDropdownMenu(
@@ -42,6 +45,13 @@ fun RoundedDropdownMenu(
     border: BorderStroke? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val popupAnchorView = LocalView.current
+    LaunchedEffect(expanded) {
+        if (expanded) {
+            popupAnchorView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
+        }
+    }
+
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismissRequest,

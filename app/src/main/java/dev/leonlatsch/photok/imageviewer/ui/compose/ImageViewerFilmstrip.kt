@@ -60,10 +60,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -72,6 +71,8 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
+import dev.leonlatsch.photok.ui.PhotokHaptic
+import dev.leonlatsch.photok.ui.performPhotokHaptic
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -98,13 +99,14 @@ internal fun ImageViewerFilmstrip(
 ) {
     val filmstripState = rememberLazyListState()
     val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
-    val haptic = LocalHapticFeedback.current
+    val hapticView = LocalView.current
     var isUserScrubbing by remember { mutableStateOf(false) }
     val latestSeekVideo by rememberUpdatedState(onSeekVideo)
 
     LaunchedEffect(isDragged) {
         if (isDragged) {
             isUserScrubbing = true
+            hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
             var lastScrubbedIndex = currentPageIndex
 
             snapshotFlow { nearestCenteredItemIndex(filmstripState) }
@@ -114,7 +116,12 @@ internal fun ImageViewerFilmstrip(
                     if (index != lastScrubbedIndex) {
                         lastScrubbedIndex = index
                         onScrubPage(index)
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        val effect = if (index == 0 || index == items.lastIndex) {
+                            PhotokHaptic.EDGE_REACHED
+                        } else {
+                            PhotokHaptic.SEGMENT_TICK
+                        }
+                        hapticView.performPhotokHaptic(effect)
                     }
                 }
         } else if (isUserScrubbing) {

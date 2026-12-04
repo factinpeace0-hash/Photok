@@ -22,6 +22,7 @@ import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Window
+import android.content.Context
 import android.view.WindowManager
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -39,17 +40,33 @@ internal fun Context.createGlassPopupBackground(
         FloatArray(8) { radius }
     }
 
-    return GradientDrawable().apply {
+    val blurAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        runCatching {
+            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
+        }.getOrDefault(false)
+
+    return GradientDrawable(
+        GradientDrawable.Orientation.TL_BR,
+        if (blurAvailable) {
+            if (isDark) {
+                intArrayOf(Color.argb(36, 255, 255, 255), Color.argb(18, 255, 255, 255), Color.argb(28, 16, 20, 28))
+            } else {
+                intArrayOf(Color.argb(56, 255, 255, 255), Color.argb(28, 255, 255, 255), Color.argb(30, 220, 228, 240))
+            }
+        } else {
+            if (isDark) {
+                intArrayOf(Color.rgb(28, 32, 40), Color.rgb(28, 32, 40))
+            } else {
+                intArrayOf(Color.rgb(246, 248, 252), Color.rgb(246, 248, 252))
+            }
+        },
+    ).apply {
         shape = GradientDrawable.RECTANGLE
-        setColor(
-            if (isDark) Color.argb(218, 29, 32, 38)
-            else Color.argb(232, 246, 248, 252)
-        )
         cornerRadii = radii
         setStroke(
             max(1, density.roundToInt()),
-            if (isDark) Color.argb(82, 255, 255, 255)
-            else Color.argb(125, 255, 255, 255)
+            if (isDark) Color.argb(112, 255, 255, 255)
+            else Color.argb(150, 255, 255, 255)
         )
     }
 }
@@ -61,10 +78,19 @@ internal fun Window.applyGlassBlurBehind(
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
 
     val attributes = attributes
-    attributes.flags = attributes.flags or
-        WindowManager.LayoutParams.FLAG_DIM_BEHIND or
-        WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-    attributes.dimAmount = dimAmount.coerceIn(0f, 1f)
-    attributes.setBlurBehindRadius(blurRadiusPx.coerceAtLeast(0))
+    val blurEnabled = runCatching {
+        (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
+    }.getOrDefault(false)
+
+    attributes.flags = attributes.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
+    if (blurEnabled) {
+        attributes.flags = attributes.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+        attributes.setBlurBehindRadius(blurRadiusPx.coerceAtLeast(0))
+        attributes.dimAmount = dimAmount.coerceIn(0f, 1f)
+    } else {
+        attributes.flags = attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+        attributes.setBlurBehindRadius(0)
+        attributes.dimAmount = max(dimAmount, 0.38f).coerceIn(0f, 1f)
+    }
     this.attributes = attributes
 }
