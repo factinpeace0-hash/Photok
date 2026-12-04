@@ -59,6 +59,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -78,11 +82,11 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 44.dp
-private val FilmstripSlotHeight = 46.dp
-private val FilmstripSelectedHeight = 40.dp
-private val FilmstripRestingHeight = 32.dp
-private val FilmstripSpacing = 4.dp
+private val FilmstripSlotWidth = 26.dp
+private val FilmstripSlotHeight = 36.dp
+private val FilmstripSelectedHeight = 31.dp
+private val FilmstripRestingHeight = 25.dp
+private val FilmstripSpacing = 2.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -175,7 +179,24 @@ internal fun ImageViewerFilmstrip(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(FilmstripSlotHeight),
+                    .height(FilmstripSlotHeight)
+                    .graphicsLayer {
+                        compositingStrategy = CompositingStrategy.Offscreen
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.Transparent,
+                                    0.065f to Color.Black,
+                                    0.935f to Color.Black,
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
             ) {
                 itemsIndexed(
                     items = items,
@@ -185,7 +206,7 @@ internal fun ImageViewerFilmstrip(
                     val photo = item.photo
                     val selected = index == currentPageIndex
                     val thumbnailWidth by animateDpAsState(
-                        targetValue = if (selected) FilmstripSlotWidth else 30.dp,
+                        targetValue = if (selected) FilmstripSlotWidth else 20.dp,
                         animationSpec = tween(durationMillis = 135),
                         label = "filmstrip-thumbnail-width",
                     )
@@ -214,9 +235,9 @@ internal fun ImageViewerFilmstrip(
                                 .height(thumbnailHeight)
                                 .clip(RoundedCornerShape(6.dp))
                                 .border(
-                                    width = if (selected) 1.5.dp else 0.75.dp,
+                                    width = if (selected) 1.25.dp else 0.65.dp,
                                     color = if (selected) Color.White else Color.White.copy(alpha = 0.26f),
-                                    shape = RoundedCornerShape(6.dp),
+                                    shape = RoundedCornerShape(4.dp),
                                 )
                                 .clickable(role = Role.Button) { onSelectPage(index) },
                         ) {
