@@ -41,12 +41,14 @@ fun ConfirmationDialog(
     text: String,
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
+    nativeStyle: Boolean = false,
 ) {
     val hapticView = LocalView.current
     GlassPopupDialog(
         visible = show,
         onDismissRequest = onDismissRequest,
         modifier = modifier,
+        nativeStyle = nativeStyle,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(22.dp),
