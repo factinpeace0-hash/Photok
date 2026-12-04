@@ -114,7 +114,7 @@ fun MainMenu(
     // The navigation shell stays dimensionally stable during a long press.
     // Only the active glass indicator receives the liquid expansion.
     val barHeight by animateDpAsState(
-        targetValue = if (isCompact) 42.dp else 46.dp,
+        targetValue = if (isCompact) 46.dp else 50.dp,
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
     )
@@ -143,7 +143,7 @@ fun MainMenu(
 
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
+            .fillMaxWidth(0.65f)
             .height(barHeight)
             .glassEffectContainer(spacing = 2.dp),
     ) {
