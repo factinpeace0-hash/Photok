@@ -265,7 +265,7 @@ internal fun ImageViewerFilmstrip(
                                                         seekAt(change.position.x)
                                                     },
                                                     onDragEnd = {
-                                                        if (lastDispatchedPosition != latestPosition) {
+                                                        if (videoDuration > 0L && lastDispatchedPosition != latestPosition) {
                                                             latestSeekVideo(latestPosition)
                                                         }
                                                     },

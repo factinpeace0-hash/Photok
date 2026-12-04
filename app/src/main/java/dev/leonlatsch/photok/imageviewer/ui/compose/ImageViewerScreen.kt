@@ -150,16 +150,34 @@ fun ImageViewerScreen(
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
         }
 
+        // Keep low-resolution thumbnails visible while the user is moving quickly.
+        // Full-resolution decryption/decoding starts only after the selected page settles.
+        var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
+            mutableStateOf<String?>(null)
+        }
+
+        LaunchedEffect(currentItem?.photo?.uuid) {
+            fullResolutionPhotoUuid = null
+            val targetUuid = currentItem?.photo?.uuid ?: return@LaunchedEffect
+            delay(100L)
+            fullResolutionPhotoUuid = targetUuid
+        }
+
         LaunchedEffect(currentItem?.photo?.uuid) {
             val item = currentItem
+            player.pause()
+            exoPlayerState.position = 0L
+            exoPlayerState.duration = 0L
+
             if (item is ImageViewerItem.Video) {
+                // Avoid preparing a new encrypted video source for every thumbnail
+                // crossed during a fast filmstrip scrub.
+                delay(100L)
                 player.apply {
                     setMediaItem(item.mediaItem)
                     prepare()
                     playWhenReady = true
                 }
-            } else {
-                player.pause()
             }
         }
 
@@ -303,7 +321,7 @@ fun ImageViewerScreen(
                 when (item) {
                     is ImageViewerItem.Image -> ImageViewerImagePage(
                         item = item,
-                        isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
+                        isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
                         uiState = uiState,
                         handleUiEvent = handleUiEvent,
                     )
