@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.settings.ui.changepassword
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -102,18 +103,17 @@ private fun SheetContent(
 ) {
     val context = LocalContext.current
 
-    LaunchedEffect(uiState.done) {
-        if (uiState.done) {
-            Toast.makeText(context, R.string.change_password_done, Toast.LENGTH_LONG).show()
-
-            onDismissRequest()
-        }
-    }
-
     GlassPopupSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
     ) {
+        val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
+        LaunchedEffect(uiState.done) {
+            if (uiState.done) {
+                Toast.makeText(context, R.string.change_password_done, Toast.LENGTH_LONG).show()
+                dismissSheet()
+            }
+        }
 
         Column(
             modifier = Modifier
