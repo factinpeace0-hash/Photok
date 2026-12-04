@@ -43,6 +43,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -95,6 +97,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
@@ -116,7 +119,6 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 
 private enum class PickerTab { MEDIA, FILES }
-private enum class PickerMediaFilter { ALL, PHOTOS, VIDEOS }
 
 private data class PickerMedia(
     val id: Long,
@@ -316,6 +318,7 @@ fun MediaImportPickerSheet(
     open: Boolean,
     onDismissRequest: () -> Unit,
     onImport: (List<Uri>) -> Unit,
+    onOpenImportOptions: () -> Unit = {},
 ) {
     if (!open) return
 
@@ -332,7 +335,6 @@ fun MediaImportPickerSheet(
     var hasMediaAccess by remember { mutableStateOf(context.hasPhotokMediaAccess()) }
     var refreshVersion by remember { mutableStateOf(0) }
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
-    var mediaFilter by remember { mutableStateOf(PickerMediaFilter.ALL) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var previewMediaId by remember { mutableStateOf<Long?>(null) }
@@ -441,16 +443,8 @@ fun MediaImportPickerSheet(
             id to name
         }.distinctBy { it.first }.sortedBy { it.second.lowercase(Locale.ROOT) }
     }
-    val visibleMedia = remember(mediaItems, selectedAlbumId, mediaFilter) {
-        mediaItems.filter { item ->
-            val inAlbum = selectedAlbumId == null || item.bucketId == selectedAlbumId
-            val inType = when (mediaFilter) {
-                PickerMediaFilter.ALL -> true
-                PickerMediaFilter.PHOTOS -> !item.isVideo
-                PickerMediaFilter.VIDEOS -> item.isVideo
-            }
-            inAlbum && inType
-        }
+    val visibleMedia = remember(mediaItems, selectedAlbumId) {
+        if (selectedAlbumId == null) mediaItems else mediaItems.filter { it.bucketId == selectedAlbumId }
     }
     val currentFolder = folderStack.lastOrNull()
     var folderItems by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
@@ -503,17 +497,29 @@ fun MediaImportPickerSheet(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = when { showCamera -> "Camera"; previewMediaId != null -> "Preview"; else -> "Import media" },
+                        text = when { showCamera -> "Camera"; previewMediaId != null -> "Preview"; else -> "Gallery" },
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = if (selectedUris.isEmpty()) "Select photos, videos or supported files"
+                        text = if (selectedUris.isEmpty()) "Select photos and videos"
                         else "${selectedUris.size} selected",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    text = "⋮",
+                    fontSize = 26.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(CircleShape).clickable {
+                        coroutineScope.launch {
+                            sheetState.hide()
+                            onDismissRequest()
+                            onOpenImportOptions()
+                        }
+                    }.padding(horizontal = 10.dp, vertical = 2.dp),
+                )
                 Text(
                     text = "×",
                     fontSize = 28.sp,
@@ -527,7 +533,7 @@ fun MediaImportPickerSheet(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    PickerTabButton("Media", selectedTab == PickerTab.MEDIA, Modifier.weight(1f)) {
+                    PickerTabButton("Gallery", selectedTab == PickerTab.MEDIA, Modifier.weight(1f)) {
                         selectedTab = PickerTab.MEDIA
                     }
                     PickerTabButton("Files", selectedTab == PickerTab.FILES, Modifier.weight(1f)) {
@@ -596,20 +602,6 @@ fun MediaImportPickerSheet(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PickerTabButton("All", mediaFilter == PickerMediaFilter.ALL, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.ALL
-                    }
-                    PickerTabButton("Photos", mediaFilter == PickerMediaFilter.PHOTOS, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.PHOTOS
-                    }
-                    PickerTabButton("Videos", mediaFilter == PickerMediaFilter.VIDEOS, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.VIDEOS
-                    }
-                }
                 Spacer(Modifier.height(6.dp))
                 when {
                     !hasMediaAccess -> PickerEmptyState(
@@ -664,6 +656,7 @@ fun MediaImportPickerSheet(
                             MediaGridTile(
                                 item = item,
                                 selected = selectedUris.contains(item.uri),
+                                selectionNumber = selectedUris.indexOf(item.uri).takeIf { it >= 0 }?.plus(1),
                                 onPreview = { previewMediaId = item.id },
                                 onToggleSelection = {
                                     if (selectedUris.contains(item.uri)) selectedUris.remove(item.uri)
@@ -757,7 +750,7 @@ fun MediaImportPickerSheet(
                         },
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp).height(50.dp),
                     ) {
-                        Text("Import ${selectedUris.size} ${if (selectedUris.size == 1) "item" else "items"}")
+                        Text("Hide")
                     }
                 }
             }
@@ -802,20 +795,16 @@ private fun PickerTabButton(
 private fun CameraTile(onClick: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(Color.Black)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            androidx.compose.material3.Icon(
-                painter = painterResource(R.drawable.ic_camera),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(30.dp),
-            )
-            Text("Camera", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        androidx.compose.material3.Icon(
+            painter = painterResource(R.drawable.ic_camera),
+            contentDescription = "Take photo",
+            tint = Color.White,
+            modifier = Modifier.size(38.dp),
+        )
     }
 }
 
@@ -824,11 +813,18 @@ private fun CameraTile(onClick: () -> Unit) {
 private fun MediaGridTile(
     item: PickerMedia,
     selected: Boolean,
+    selectionNumber: Int?,
     onPreview: () -> Unit,
     onToggleSelection: () -> Unit,
 ) {
+    val imageScale by animateFloatAsState(
+        targetValue = if (selected) 0.787f else 1f,
+        animationSpec = tween(durationMillis = 200),
+        label = "telegram-media-selection-scale",
+    )
     Box(
         modifier = Modifier.fillMaxWidth().aspectRatio(1f)
+            .background(Color.Black)
             .clip(RoundedCornerShape(4.dp))
             .combinedClickable(onClick = onPreview, onLongClick = onToggleSelection),
     ) {
@@ -836,25 +832,21 @@ private fun MediaGridTile(
             model = item.uri,
             contentDescription = item.name,
             contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = imageScale
+                scaleY = imageScale
+            },
         )
         if (item.isVideo) {
             Text(
-                text = formatDuration(item.durationMs),
+                text = "▶ " + formatDuration(item.durationMs),
                 color = Color.White,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                modifier = Modifier.align(Alignment.BottomStart).padding(6.dp)
                     .clip(RoundedCornerShape(4.dp))
                     .background(Color.Black.copy(alpha = 0.68f))
                     .padding(horizontal = 5.dp, vertical = 3.dp),
-            )
-        }
-        if (selected) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
             )
         }
         Box(
@@ -868,7 +860,12 @@ private fun MediaGridTile(
             contentAlignment = Alignment.Center,
         ) {
             if (selected) {
-                Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    text = selectionNumber?.toString() ?: "✓",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                )
             }
         }
     }
@@ -909,7 +906,7 @@ private fun MediaPreviewPager(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            TextButton(onClick = onClose) { Text("Done") }
+            TextButton(onClick = onClose) { Text("Close") }
         }
         HorizontalPager(
             state = pagerState,
