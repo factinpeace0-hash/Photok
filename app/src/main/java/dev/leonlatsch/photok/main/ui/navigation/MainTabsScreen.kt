@@ -75,7 +75,6 @@ import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
-import io.github.itshedimisawi.vitro.scrollEdgeEffect
 import kotlinx.coroutines.flow.MutableSharedFlow
 
 private val RoutesWithMenu = listOfNotNull(
@@ -206,11 +205,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                     onBack = tabNavigator::goBack,
                     modifier = Modifier
                         .fillMaxSize()
-                        .glassBackdrop(glassBackdrop)
-                        .scrollEdgeEffect(
-                            top = statusBarTopInset,
-                            bottom = navigationBarBottomInset,
-                        ),
+                        .glassBackdrop(glassBackdrop),
                     // Cross-fade whole pages instead of translating two independent
                     // Scaffold top bars through each other during navigation.
                     transitionSpec = {
