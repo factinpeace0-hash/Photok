@@ -17,6 +17,8 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -28,6 +30,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -73,10 +78,14 @@ import dev.leonlatsch.photok.backup.ui.restore.RestoreBackupScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.DevSettingsScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.PreferencesEditorScreen
 import dev.leonlatsch.photok.gallery.albums.detail.ui.compose.AlbumDetailScreen
+import dev.leonlatsch.photok.gallery.components.MediaImportPickerSheet
+import dev.leonlatsch.photok.gallery.ui.importing.ImportBottomSheetDialogFragment
+import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumsScreen
 import dev.leonlatsch.photok.gallery.ui.compose.GalleryScreen
 import dev.leonlatsch.photok.imageviewer.ui.compose.ImageViewerScreen
 import dev.leonlatsch.photok.navigation.LocalNavigator
+import dev.leonlatsch.photok.other.extensions.show
 import dev.leonlatsch.photok.pro.navigation.proEntries
 import dev.leonlatsch.photok.settings.ui.AboutScreen
 import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
@@ -107,6 +116,8 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     var selectedTab by rememberSaveable { mutableStateOf(homeTab) }
     var isMediaSelectionActive by rememberSaveable { mutableStateOf(false) }
+    var isMediaImportPickerOpen by rememberSaveable { mutableStateOf(false) }
+    val hostActivity = LocalActivity.current as? FragmentActivity
 
     val galleryBackStack = rememberNavBackStack(MainTab.Gallery.rootRoute)
     val albumsBackStack = rememberNavBackStack(MainTab.Albums.rootRoute)
@@ -244,25 +255,63 @@ fun MainTabsScreen(homeTab: MainTab) {
                     exit = fadeOut(tween(140)) + slideOutVertically { it / 2 },
                     modifier = Modifier.align(Alignment.BottomCenter),
                 ) {
-                    MainMenu(
-                        selectedTab = selectedTab,
-                        onTabClicked = { tab ->
-                            isMenuCompact = false
-                            accumulatedScroll[0] = 0f
-                            if (tab == selectedTab && selectedBackStack.size > 1) {
-                                popToRoot(selectedBackStack)
-                            } else if (tab == selectedTab) {
-                                scrollToTopRequests.tryEmit(Unit)
-                            } else {
-                                selectedTab = tab
-                            }
-                        },
-                        backdrop = glassBackdrop,
-                        isCompact = isMenuCompact,
-                        modifier = Modifier
-                            .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp),
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.padding(
+                            bottom = navigationBarBottomInset + MenuBottomSpacing + 16.dp,
+                        ),
+                    ) {
+                        val navigationWidth = maxWidth * 0.65f
+                        val navigationOffset = 16.dp
+                        val importButtonOffset = navigationOffset - navigationWidth / 2 - 8.dp - 28.dp
+
+                        MainMenu(
+                            selectedTab = selectedTab,
+                            onTabClicked = { tab ->
+                                isMenuCompact = false
+                                accumulatedScroll[0] = 0f
+                                if (tab == selectedTab && selectedBackStack.size > 1) {
+                                    popToRoot(selectedBackStack)
+                                } else if (tab == selectedTab) {
+                                    scrollToTopRequests.tryEmit(Unit)
+                                } else {
+                                    selectedTab = tab
+                                }
+                            },
+                            backdrop = glassBackdrop,
+                            isCompact = isMenuCompact,
+                            modifier = Modifier
+                                .width(navigationWidth)
+                                .align(Alignment.Center)
+                                .offset(x = navigationOffset),
+                        )
+
+                        ImportNavigationButton(
+                            backdrop = glassBackdrop,
+                            isCompact = isMenuCompact,
+                            onClick = { isMediaImportPickerOpen = true },
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .offset(x = importButtonOffset),
+                        )
+                    }
                 }
+            }
+
+            if (isMediaImportPickerOpen) {
+                MediaImportPickerSheet(
+                    open = true,
+                    onDismissRequest = { isMediaImportPickerOpen = false },
+                    onImport = { uris ->
+                        isMediaImportPickerOpen = false
+                        hostActivity?.let { activity ->
+                            ImportBottomSheetDialogFragment.newInstance(
+                                uris = uris,
+                                albumUUID = (currentRoute as? AppRoute.AlbumDetail)?.albumUuid,
+                                importSource = ImportSource.InApp,
+                            ).show(activity.supportFragmentManager)
+                        }
+                    },
+                )
             }
         }
     }
