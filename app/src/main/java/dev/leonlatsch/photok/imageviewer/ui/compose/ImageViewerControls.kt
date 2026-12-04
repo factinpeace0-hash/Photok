@@ -36,8 +36,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.Icons
@@ -305,8 +303,8 @@ fun ImageViewerControls(
                                         size = 34.dp,
                                         iconSize = 15.dp,
                                     )
-                                    ViewerCapsuleVectorButton(
-                                        image = Icons.Filled.ExpandMore,
+                                    ViewerCapsuleIconButton(
+                                        icon = R.drawable.ic_expand_more,
                                         contentDescription = stringResource(R.string.common_more),
                                         onClick = {
                                             handleUiEvent(
@@ -316,6 +314,7 @@ fun ImageViewerControls(
                                             )
                                         },
                                         size = 30.dp,
+                                        iconSize = 17.dp,
                                     )
                                 }
                             }
@@ -410,8 +409,8 @@ fun ImageViewerControls(
                                     )
                                 },
                             )
-                            ViewerCapsuleVectorButton(
-                                image = Icons.Filled.Tune,
+                            ViewerCapsuleIconButton(
+                                icon = R.drawable.ic_tune,
                                 contentDescription = stringResource(R.string.common_more),
                                 onClick = {
                                     handleUiEvent(
