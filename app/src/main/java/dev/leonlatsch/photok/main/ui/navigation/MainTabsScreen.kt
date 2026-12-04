@@ -52,7 +52,6 @@ import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDe
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.scene.Scene
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -218,7 +217,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                         val toTab = to?.contentKey?.toString()?.substringBefore(':')
                         val switchingTabs = fromTab != null && toTab != null && fromTab != toTab
                         val crossingViewerBoundary =
-                            from?.key is AppRoute.ImageViewer || to?.key is AppRoute.ImageViewer
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true || to?.contentKey?.toString()?.contains("ImageViewer") == true
                         if (switchingTabs || crossingViewerBoundary) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
@@ -229,7 +228,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                         val from = initialState.entries.lastOrNull()
                         val to = targetState.entries.lastOrNull()
                         val crossingViewerBoundary =
-                            from?.key is AppRoute.ImageViewer || to?.key is AppRoute.ImageViewer
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true || to?.contentKey?.toString()?.contains("ImageViewer") == true
                         if (crossingViewerBoundary) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
@@ -240,7 +239,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                         val from = initialState.entries.lastOrNull()
                         val to = targetState.entries.lastOrNull()
                         val crossingViewerBoundary =
-                            from?.key is AppRoute.ImageViewer || to?.key is AppRoute.ImageViewer
+                            from?.contentKey?.toString()?.contains("ImageViewer") == true || to?.contentKey?.toString()?.contains("ImageViewer") == true
                         if (crossingViewerBoundary) {
                             EnterTransition.None togetherWith ExitTransition.None
                         } else {
