@@ -23,8 +23,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -425,20 +423,15 @@ private fun GalleryPhotoTile(
             )
         }
 
-        AnimatedVisibility(
-            visible = photoTile.type.isVideo && !selected,
-            enter = scaleIn(),
-            exit = scaleOut(),
-            modifier = Modifier
-                .padding(Dimens.spacingXxSmall)
-                .size(VideoIconSize)
-                .align(Alignment.BottomStart)
-        ) {
+        if (photoTile.type.isVideo && !selected) {
             Icon(
                 painter = painterResource(R.drawable.ic_videocam_filled),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
+                    .padding(Dimens.spacingXxSmall)
+                    .size(VideoIconSize)
+                    .align(Alignment.BottomStart)
                     .dropShadow(
                         shape = RoundedCornerShape(12.dp),
                         shadow = Shadow(
@@ -449,20 +442,15 @@ private fun GalleryPhotoTile(
             )
         }
 
-        AnimatedVisibility(
-            visible = photoTile.pinned && !selected,
-            enter = scaleIn(),
-            exit = scaleOut(),
-            modifier = Modifier
-                .padding(Dimens.spacingXxSmall)
-                .size(VideoIconSize)
-                .align(Alignment.TopEnd)
-        ) {
+        if (photoTile.pinned && !selected) {
             Icon(
                 painter = painterResource(R.drawable.ic_pin),
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
+                    .padding(Dimens.spacingXxSmall)
+                    .size(VideoIconSize)
+                    .align(Alignment.TopEnd)
                     .dropShadow(
                         shape = RoundedCornerShape(12.dp),
                         shadow = Shadow(
@@ -473,11 +461,7 @@ private fun GalleryPhotoTile(
             )
         }
 
-        AnimatedVisibility(
-            visible = multiSelectionActive && selected,
-            enter = scaleIn(),
-            exit = scaleOut(),
-            ) {
+        if (multiSelectionActive && selected) {
             Icon(
                 painter = painterResource(R.drawable.ic_check_circle),
                 contentDescription = null,
