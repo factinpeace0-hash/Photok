@@ -53,6 +53,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.Player.COMMAND_SET_SPEED_AND_PITCH
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerSystemBarsVisibility
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
@@ -177,6 +178,7 @@ fun ImageViewerScreen(
             animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
             label = "viewer-content-details-scale",
         )
+        val isCurrentVideo = currentItem is ImageViewerItem.Video
 
         // Keep low-resolution thumbnails visible while the user is moving quickly.
         // Full-resolution decryption/decoding starts only after the selected page settles.
@@ -342,13 +344,19 @@ fun ImageViewerScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = viewerContentScale * viewerEnterScale
-                        scaleY = viewerContentScale * viewerEnterScale
-                        alpha = viewerEnterAlpha
-                        shape = RoundedCornerShape(28.dp)
-                        clip = detailsSheetVisible
-                    },
+                    .then(
+                        if (isCurrentVideo) {
+                            Modifier
+                        } else {
+                            Modifier.graphicsLayer {
+                                scaleX = viewerContentScale * viewerEnterScale
+                                scaleY = viewerContentScale * viewerEnterScale
+                                alpha = viewerEnterAlpha
+                                shape = RoundedCornerShape(28.dp)
+                                clip = detailsSheetVisible
+                            }
+                        }
+                    ),
             ) {
                 HorizontalPager(
                     state = pagerState,
