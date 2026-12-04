@@ -21,7 +21,6 @@ import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -88,7 +87,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
-import androidx.compose.ui.zIndex
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import io.github.itshedimisawi.vitro.Glass
@@ -98,7 +96,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private const val DIALOG_EXIT_MS = 170L
-private const val DIALOG_SCRIM_ALPHA = 0.42f
 
 val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
