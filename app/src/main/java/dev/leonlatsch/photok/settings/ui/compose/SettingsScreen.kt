@@ -46,7 +46,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -79,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -124,6 +124,10 @@ import dev.leonlatsch.photok.settings.ui.hideapp.SecretLaunchCodeDialog
 import dev.leonlatsch.photok.settings.ui.hideapp.ToggleAppVisibilityDialog
 import dev.leonlatsch.photok.telemetry.ui.TelemetryExplanationSheet
 import dev.leonlatsch.photok.ui.theme.AppTheme
+import dev.leonlatsch.photok.ui.PhotokHaptic
+import dev.leonlatsch.photok.ui.performPhotokHaptic
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
 import dev.leonlatsch.photok.ui.theme.Dimens
 import dev.leonlatsch.photok.ui.uicomponents.ShimmerProBadge
 
@@ -592,53 +596,67 @@ fun <T : SettingsEnum> PreferenceEnumView(
         modifier = modifier,
     )
 
-    if (showDialog) {
-        AlertDialog(
-            onDismissRequest = { showDialog = false },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(
-                    onClick = { showDialog = false },
+    val hapticView = LocalView.current
+    val selectValue: (T) -> Unit = { selected ->
+        hapticView.performPhotokHaptic(PhotokHaptic.CONFIRM)
+        showDialog = false
+        onItemSelected(selected)
+    }
+
+    GlassPopupDialog(
+        visible = showDialog,
+        onDismissRequest = { showDialog = false },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = stringResource(preference.title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (v in preference.possibleValues) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(CircleShape)
+                            .clickable { selectValue(v) }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                    ) {
+                        RadioButton(
+                            selected = value == v,
+                            onClick = { selectValue(v) },
+                        )
+
+                        Text(
+                            text = stringResource(v.label),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                GlassPopupActionButton(
+                    onClick = {
+                        hapticView.performPhotokHaptic(PhotokHaptic.REJECT)
+                        showDialog = false
+                    },
                 ) {
                     Text(stringResource(R.string.common_cancel))
                 }
-            },
-            title = {
-                Text(
-                    text = stringResource(preference.title),
-                )
-            },
-            text = {
-                Column {
-                    for (v in preference.possibleValues) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable {
-                                    showDialog = false
-                                    onItemSelected(v)
-                                }
-                        ) {
-                            RadioButton(
-                                selected = value == v,
-                                onClick = {
-                                    showDialog = false
-                                    onItemSelected(v)
-                                },
-                            )
-
-                            Text(
-                                text = stringResource(v.label),
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                }
-            },
-        )
+            }
+        }
     }
 }
 
@@ -650,9 +668,16 @@ fun PreferenceSwitchView(
     modifier: Modifier = Modifier,
 ) {
     val preferencesValues = LocalPreferencesValues.current
+    val hapticView = LocalView.current
 
     val summary = stringResource(preference.summary)
     val value = preferencesValues[preference.key] as? Boolean ?: preference.default
+    val updateSwitch: (Boolean) -> Unit = { newValue ->
+        hapticView.performPhotokHaptic(
+            if (newValue) PhotokHaptic.TOGGLE_ON else PhotokHaptic.TOGGLE_OFF,
+        )
+        onSwitchChange(newValue)
+    }
 
     PreferenceView(
         icon = painterResource(preference.icon),
@@ -664,13 +689,11 @@ fun PreferenceSwitchView(
         trailing = {
             Switch(
                 checked = value,
-                onCheckedChange = {
-                    onSwitchChange(it)
-                },
+                onCheckedChange = updateSwitch,
             )
         },
         onClick = {
-            onSwitchChange(!value)
+            updateSwitch(!value)
         },
         modifier = modifier
     )
