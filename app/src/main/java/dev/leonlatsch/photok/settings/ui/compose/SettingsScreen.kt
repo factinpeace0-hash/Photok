@@ -25,7 +25,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,6 +127,7 @@ import dev.leonlatsch.photok.ui.PhotokHaptic
 import dev.leonlatsch.photok.ui.performPhotokHaptic
 import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupDialog
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.Dimens
 import dev.leonlatsch.photok.ui.uicomponents.ShimmerProBadge
 
@@ -438,14 +438,9 @@ private fun SettingsPreferenceSections(
             key = { it.title },
         ) { section ->
             PreferenceSectionView(section = section) {
-                Surface(
+                GlassPopupSurface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(
-                        1.dp,
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.16f),
-                    ),
                 ) {
                     Column {
                         section.preferences.forEachIndexed { index, preference ->
@@ -504,9 +499,8 @@ private fun SettingsPreferenceSections(
         }
 
         item(key = "settings_footer") {
-            Surface(
+            GlassPopupSurface(
                 shape = RoundedCornerShape(18.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Dimens.spacingMedium),

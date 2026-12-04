@@ -157,6 +157,21 @@ fun ImageViewerScreen(
 
         val detailsSheetVisible =
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
+        var viewerEntered by remember(photoUuid) { mutableStateOf(false) }
+        LaunchedEffect(photoUuid) {
+            delay(16L)
+            viewerEntered = true
+        }
+        val viewerEnterScale by animateFloatAsState(
+            targetValue = if (viewerEntered) 1f else 0.965f,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+            label = "viewer-enter-scale",
+        )
+        val viewerEnterAlpha by animateFloatAsState(
+            targetValue = if (viewerEntered) 1f else 0f,
+            animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
+            label = "viewer-enter-alpha",
+        )
         val viewerContentScale by animateFloatAsState(
             targetValue = if (detailsSheetVisible) 0.94f else 1f,
             animationSpec = spring(dampingRatio = 0.88f, stiffness = 380f),
@@ -328,8 +343,9 @@ fun ImageViewerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = viewerContentScale
-                        scaleY = viewerContentScale
+                        scaleX = viewerContentScale * viewerEnterScale
+                        scaleY = viewerContentScale * viewerEnterScale
+                        alpha = viewerEnterAlpha
                         shape = RoundedCornerShape(28.dp)
                         clip = detailsSheetVisible
                     },

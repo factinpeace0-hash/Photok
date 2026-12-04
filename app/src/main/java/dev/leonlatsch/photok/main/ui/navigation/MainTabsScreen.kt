@@ -17,6 +17,10 @@
 package dev.leonlatsch.photok.main.ui.navigation
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -26,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -68,8 +73,6 @@ import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
 import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
-import dev.leonlatsch.photok.ui.animation.slideBackward
-import dev.leonlatsch.photok.ui.animation.slideForward
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.scrollEdgeEffect
@@ -195,6 +198,7 @@ fun MainTabsScreen(homeTab: MainTab) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
                 .nestedScroll(menuScrollConnection),
         ) {
                 NavDisplay(
@@ -207,9 +211,17 @@ fun MainTabsScreen(homeTab: MainTab) {
                             top = statusBarTopInset,
                             bottom = navigationBarBottomInset,
                         ),
-                    transitionSpec = { slideForward() },
-                    popTransitionSpec = { slideBackward() },
-                    predictivePopTransitionSpec = { slideBackward() },
+                    // Cross-fade whole pages instead of translating two independent
+                    // Scaffold top bars through each other during navigation.
+                    transitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
+                    popTransitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
+                    predictivePopTransitionSpec = {
+                        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+                    },
                 )
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
@@ -231,7 +243,9 @@ fun MainTabsScreen(homeTab: MainTab) {
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(horizontal = 20.dp)
-                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing),
+                        // Lift the floating bar closer to the import FAB while keeping
+                        // the existing reserved content inset unchanged.
+                        .padding(bottom = navigationBarBottomInset + MenuBottomSpacing + 10.dp),
                 )
             }
         }

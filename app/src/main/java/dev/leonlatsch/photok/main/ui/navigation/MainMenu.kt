@@ -111,16 +111,24 @@ fun MainMenu(
     val selectedTabState = rememberUpdatedState(selectedTab)
     val dragAnimationScope = rememberCoroutineScope()
 
+    // The navigation shell stays dimensionally stable during a long press.
+    // Only the active glass indicator receives the liquid expansion.
     val barHeight by animateDpAsState(
-        targetValue = when {
-            isHeld -> 64.dp
-            isCompact -> 42.dp
-            else -> 46.dp
-        },
+        targetValue = if (isCompact) 42.dp else 46.dp,
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
     )
-    val indicatorHeight = barHeight - 2.dp
+    val indicatorScaleX by animateFloatAsState(
+        targetValue = if (isHeld) 1.12f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+        label = "liquid-indicator-scale-x",
+    )
+    val indicatorScaleY by animateFloatAsState(
+        targetValue = if (isHeld) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 420f),
+        label = "liquid-indicator-scale-y",
+    )
+    val indicatorHeight = barHeight - 4.dp
     val glassState = rememberGlassEffectState()
     val badgeCount = rememberIntruderWarningCount()
 
@@ -255,6 +263,10 @@ fun MainMenu(
                     .width(tabWidth)
                     .height(indicatorHeight)
                     .align(Alignment.CenterStart)
+                    .graphicsLayer {
+                        scaleX = indicatorScaleX
+                        scaleY = indicatorScaleY
+                    }
                     .glassEffect(
                         backdrop = backdrop,
                         glass = Glass.Regular.copy(
