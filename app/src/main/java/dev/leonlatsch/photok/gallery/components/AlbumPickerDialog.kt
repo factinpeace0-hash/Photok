@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.gallery.components
 
 import dev.leonlatsch.photok.ui.components.GlassPopupSheet
+import dev.leonlatsch.photok.ui.components.LocalGlassPopupDismissRequest
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -74,11 +75,12 @@ fun AlbumPickerDialog(
             visible = true,
             onDismissRequest = onDismissRequest,
         ) {
+            val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
             AlbumPickerContent(
                 selectedItemIds = selectedItemIds,
                 uiState = uiState,
                 handleUiEvent = viewModel::handleUiEvent,
-                onDismissRequest = onDismissRequest,
+                onDismissRequest = dismissSheet,
                 onAlbumSelected = onAlbumSelected,
             )
         }
