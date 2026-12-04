@@ -50,7 +50,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -127,7 +127,6 @@ import dev.leonlatsch.photok.ui.PhotokHaptic
 import dev.leonlatsch.photok.ui.performPhotokHaptic
 import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupDialog
-import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.Dimens
 import dev.leonlatsch.photok.ui.uicomponents.ShimmerProBadge
 
@@ -286,6 +285,7 @@ fun SettingsCallbacks(
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForBackup,
         subtitle = stringResource(R.string.backup_confirm_password),
+        nativeStyle = true,
         onSuccess = {
             backupLauncher.launchAndIgnoreTimer(
                 createBackupFilename(),
@@ -302,6 +302,7 @@ fun SettingsCallbacks(
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForReset,
         subtitle = stringResource(R.string.settings_advanced_reset_confirmation),
+        nativeStyle = true,
         onSuccess = {
             viewModel.resetApp()
 
@@ -371,10 +372,10 @@ fun SettingsContent(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            MediumTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 modifier = Modifier.photokTopBarGlass(),
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = Color.Transparent,
                 ),
@@ -421,7 +422,7 @@ private fun SettingsPreferenceSections(
 ) {
     LazyColumn(
         state = listState,
-        verticalArrangement = Arrangement.spacedBy(Dimens.spacingLarge),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
         contentPadding = contentPadding,
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) {
@@ -438,17 +439,19 @@ private fun SettingsPreferenceSections(
             key = { it.title },
         ) { section ->
             PreferenceSectionView(section = section) {
-                GlassPopupSurface(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
                 ) {
                     Column {
                         section.preferences.forEachIndexed { index, preference ->
                             if (index > 0) {
                                 HorizontalDivider(
-                                    modifier = Modifier.padding(start = 64.dp, end = 16.dp),
+                                    modifier = Modifier.padding(start = 56.dp, end = 14.dp),
                                     thickness = 0.55.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.24f),
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
                                 )
                             }
 
@@ -499,19 +502,20 @@ private fun SettingsPreferenceSections(
         }
 
         item(key = "settings_footer") {
-            GlassPopupSurface(
-                shape = RoundedCornerShape(18.dp),
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 0.dp,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = Dimens.spacingMedium),
             ) {
                 Text(
-                    text = "Haseeb 🖤",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.padding(
-                        horizontal = Dimens.spacingMedium,
-                        vertical = 16.dp,
-                    ),
+                    text = "Photok",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
             }
         }
@@ -529,30 +533,30 @@ fun PreferenceSectionView(
     ) {
         Text(
             text = stringResource(section.title),
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.2.sp,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
             ),
-            color = MaterialTheme.colorScheme.secondary,
-            modifier = Modifier.padding(horizontal = Dimens.spacingXxLarge),
+            color = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
 
         if (section.summary != null) {
             Text(
                 text = stringResource(section.summary!!),
-                fontSize = 16.sp,
+                fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.secondary,
                 modifier = Modifier
                     .padding(
-                        horizontal = Dimens.spacingXxLarge
+                        horizontal = 20.dp
                     )
             )
         }
 
-        Spacer(modifier = Modifier.height(Dimens.spacingSmall))
+        Spacer(modifier = Modifier.height(7.dp))
 
         Column(
-            modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
+            modifier = Modifier.padding(horizontal = 12.dp)
         ) {
             content()
         }
@@ -600,19 +604,20 @@ fun <T : SettingsEnum> PreferenceEnumView(
     GlassPopupDialog(
         visible = showDialog,
         onDismissRequest = { showDialog = false },
+        nativeStyle = true,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(preference.title),
                 style = MaterialTheme.typography.titleLarge,
             )
 
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 for (v in preference.possibleValues) {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -621,7 +626,7 @@ fun <T : SettingsEnum> PreferenceEnumView(
                             .fillMaxWidth()
                             .clip(CircleShape)
                             .clickable { selectValue(v) }
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
                     ) {
                         RadioButton(
                             selected = value == v,
@@ -710,7 +715,7 @@ fun PreferenceView(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         modifier = modifier
             .clickable(enabled = onClick != null) {
                 if (paywallSource != null && !proFeaturesActive) {
@@ -722,13 +727,19 @@ fun PreferenceView(
             .fillMaxWidth()
             .padding(
                 horizontal = Dimens.spacingMedium,
-                vertical = 14.dp,
+                vertical = 9.dp,
             )
     ) {
+        val iconAccents = listOf(
+            Color(0xFF3978D6), Color(0xFF269B83), Color(0xFF8B65D6),
+            Color(0xFFD47B36), Color(0xFFCF5C76), Color(0xFF548BBD),
+            Color(0xFF7B8C43), Color(0xFF6877C8),
+        )
+        val iconAccent = iconAccents[(title.hashCode() and Int.MAX_VALUE) % iconAccents.size]
         Surface(
-            modifier = Modifier.size(38.dp),
-            shape = RoundedCornerShape(11.dp),
-            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            modifier = Modifier.size(32.dp),
+            shape = RoundedCornerShape(9.dp),
+            color = iconAccent,
         ) {
             Box(
                 contentAlignment = Alignment.Center,
@@ -736,8 +747,8 @@ fun PreferenceView(
                 Icon(
                     painter = icon,
                     contentDescription = null,
-                    modifier = Modifier.padding(8.dp),
-                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(7.dp),
+                    tint = Color.White,
                 )
             }
         }

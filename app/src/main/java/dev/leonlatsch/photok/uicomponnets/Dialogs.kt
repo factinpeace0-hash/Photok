@@ -41,6 +41,7 @@ object Dialogs {
         title: String,
         onNegativeButtonClicked: DialogInterface.OnClickListener? = null,
         onPositiveButtonClicked: DialogInterface.OnClickListener,
+        nativeStyle: Boolean = false,
     ) {
         onMain {
             val dialog = AlertDialog.Builder(context)
@@ -51,11 +52,28 @@ object Dialogs {
 
             dialog.setOnShowListener {
                 dialog.window?.apply {
-                    setBackgroundDrawable(context.createGlassPopupBackground())
-                    applyGlassBlurBehind(
-                        blurRadiusPx = (24f * context.resources.displayMetrics.density).roundToInt(),
-                        dimAmount = 0.24f,
-                    )
+                    if (nativeStyle) {
+                        val dark = context.resources.configuration.uiMode and
+                            android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+                            android.content.res.Configuration.UI_MODE_NIGHT_YES
+                        setBackgroundDrawable(
+                            android.graphics.drawable.GradientDrawable().apply {
+                                cornerRadius = 18f * context.resources.displayMetrics.density
+                                setColor(if (dark) android.graphics.Color.rgb(42, 45, 52) else android.graphics.Color.rgb(242, 243, 246))
+                                setStroke(
+                                    context.resources.displayMetrics.density.roundToInt().coerceAtLeast(1),
+                                    if (dark) android.graphics.Color.argb(36, 255, 255, 255)
+                                    else android.graphics.Color.argb(30, 0, 0, 0),
+                                )
+                            },
+                        )
+                    } else {
+                        setBackgroundDrawable(context.createGlassPopupBackground())
+                        applyGlassBlurBehind(
+                            blurRadiusPx = (24f * context.resources.displayMetrics.density).roundToInt(),
+                            dimAmount = 0.24f,
+                        )
+                    }
                 }
             }
             dialog.show()

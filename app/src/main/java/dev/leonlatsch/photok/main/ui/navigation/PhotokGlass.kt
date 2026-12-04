@@ -1,56 +1,23 @@
 /*
- *   Copyright 2020-2026 Leon Latsch
+ * Copyright 2020-2026 Leon Latsch
  *
- *   Licensed under the Apache License, Version 2.0 (the "License");
- *   you may not use this file except in compliance with the License.
- *   You may obtain a copy of the License at
- *
- *        http://www.apache.org/licenses/LICENSE-2.0
- *
- *   Unless required by applicable law or agreed to in writing, software
- *   distributed under the License is distributed on an "AS IS" BASIS,
- *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *   See the License for the specific language governing permissions and
- *   limitations under the License.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
  */
 
 package dev.leonlatsch.photok.main.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
-import io.github.itshedimisawi.vitro.Glass
-import io.github.itshedimisawi.vitro.glassEffect
-import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 
-/**
- * Gives top app bars a restrained, transparent glass material while keeping page content solid.
- * The bottom corners are rounded to create a soft transition into the scrolling content.
- */
+/** Lightweight opaque app-bar surface. Avoids live backdrop sampling during scrolling. */
 @Composable
-fun Modifier.photokTopBarGlass(): Modifier {
-    val backdrop = LocalPhotokGlassBackdrop.current ?: return this
-    return then(
-        Modifier.glassEffect(
-            backdrop = backdrop,
-            glass = Glass.Regular.copy(
-                blurRadius = 7.dp,
-                refractionHeight = 4.dp,
-                refractionAmount = 6.dp,
-                saturation = 1.06f,
-                brightness = 0.06f,
-                highlightIntensity = 0.52f,
-                shadowRadius = 10.dp,
-                shadowOffset = 2.dp,
-                shadowOpacity = 0.08f,
-            ),
-            shape = RoundedCornerShape(
-                topStart = 0.dp,
-                topEnd = 0.dp,
-                bottomEnd = 20.dp,
-                bottomStart = 20.dp,
-            ),
-        )
-    )
-}
+fun Modifier.photokTopBarGlass(): Modifier =
+    this
+        .clip(RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp))
+        .background(MaterialTheme.colorScheme.surface)

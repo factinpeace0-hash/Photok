@@ -93,6 +93,7 @@ fun RecoveryPhraseSheet(
         onDismissRequest = { showNewTwelveWordPhraseDialog = false },
         text = stringResource(R.string.recovery_phrase_create_new_confirm),
         onConfirm = { viewModel.handleUiEvent(RecoveryPhraseUiEvent.CreateNewPhrase(Bip39WordCount.Twelve)) },
+        nativeStyle = true,
     )
 
     ConfirmationDialog(
@@ -100,6 +101,7 @@ fun RecoveryPhraseSheet(
         onDismissRequest = { showNewTwentyFourWordPhraseDialog = false },
         text = stringResource(R.string.recovery_phrase_create_new_confirm),
         onConfirm = { viewModel.handleUiEvent(RecoveryPhraseUiEvent.CreateNewPhrase(Bip39WordCount.TwentyFour)) },
+        nativeStyle = true,
     )
 
     val saveImageFileLauncher =
@@ -126,6 +128,7 @@ fun RecoveryPhraseSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
         canDismiss = { canDismiss },
+        nativeStyle = true,
         onDismissBlocked = {
             Toast.makeText(context, R.string.recovery_phrase_save_warning, Toast.LENGTH_SHORT).show()
         },

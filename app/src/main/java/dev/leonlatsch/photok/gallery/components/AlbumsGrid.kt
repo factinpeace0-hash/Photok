@@ -71,7 +71,11 @@ fun AlbumsGrid(
         state = gridState,
         contentPadding = contentPadding,
     ) {
-        items(albums, key = { it.id }) { album ->
+        items(
+            items = albums,
+            key = { it.id },
+            contentType = { "album_tile" },
+        ) { album ->
             AlbumTile(
                 album = album,
                 onAlbumClicked = onAlbumClicked,

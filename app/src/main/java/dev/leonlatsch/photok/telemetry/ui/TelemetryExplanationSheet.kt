@@ -81,6 +81,7 @@ private fun SheetContent(
     GlassPopupSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
+        nativeStyle = true,
     ) {
 
         Column(

@@ -92,13 +92,14 @@ fun SecretLaunchCodeDialog(
     GlassPopupDialog(
         visible = show,
         onDismissRequest = onDismissRequest,
+        nativeStyle = true,
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
+                .padding(18.dp),
         ) {
             Text(
                 text = stringResource(R.string.settings_security_launch_code_title),

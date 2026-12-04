@@ -106,6 +106,7 @@ private fun SheetContent(
     GlassPopupSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
+        nativeStyle = true,
     ) {
         val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
         LaunchedEffect(uiState.done) {
@@ -121,7 +122,7 @@ private fun SheetContent(
                 .padding(horizontal = Dimens.spacingLarge)
                 .navigationBarsPadding()
                 .padding(bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Text(
                 text = stringResource(R.string.change_password_title),
@@ -157,7 +158,8 @@ private fun SheetContent(
         show = uiState.showConfirmChangeDialog,
         onDismissRequest = { handleUiEvent(ChangePasswordUiEvent.UpdateShowConfirmationDialog(false)) },
         text = stringResource(R.string.common_are_you_sure),
-        onConfirm = { handleUiEvent(ChangePasswordUiEvent.ConfirmChangePassword) }
+        onConfirm = { handleUiEvent(ChangePasswordUiEvent.ConfirmChangePassword) },
+        nativeStyle = true
     )
 }
 
