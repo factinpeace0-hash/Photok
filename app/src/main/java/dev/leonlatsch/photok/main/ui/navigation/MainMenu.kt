@@ -230,7 +230,7 @@ fun MainMenu(
                                     dragStretch = 1f
                                 }
 
-                                val targetIndex = selectedTabState.value.ordinal
+                                val targetIndex = lastTargetIndex
                                 dragPosition = null
                                 dragAnimationScope.launch {
                                     indicatorPosition.animateTo(
