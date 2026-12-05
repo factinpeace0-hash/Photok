@@ -580,6 +580,7 @@ private fun PreviewMediaContent(
         data = thumbnailRequest,
         placeholder = android.R.color.black,
         placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
+        priority = Priority.IMMEDIATE,
     )
 
     Box(
@@ -625,7 +626,7 @@ private fun PreviewMediaContent(
                     ),
                     placeholder = android.R.color.black,
                     sizeResolver = fullResolutionSizeResolver,
-                    priority = Priority.HIGH,
+                    priority = Priority.IMMEDIATE,
                 ),
                 contentDescription = photo.fileName,
                 modifier = Modifier.fillMaxSize(),
