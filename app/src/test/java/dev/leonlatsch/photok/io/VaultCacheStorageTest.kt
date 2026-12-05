@@ -66,7 +66,9 @@ class VaultCacheStorageTest {
         cryptoEngine.createEncryptStream(legacyFile.outputStream(), session)!!.use { it.write(content) }
         assertArrayEquals(content, storage.openEncryptedInput("dir/legacy")!!.use { it.readBytes() })
         assertFalse(legacyFile.exists())
-        assertTrue(File(app.noBackupFilesDir, "photok-thumbnail-cache/dir/legacy").isFile)
+        val migratedFile = File(app.noBackupFilesDir, "photok-thumbnail-cache/dir/legacy")
+        assertTrue(migratedFile.isFile)
+        assertFalse(File(migratedFile.parentFile, "${migratedFile.name}.migrating").exists())
     }
 
     @Test
