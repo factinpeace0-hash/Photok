@@ -540,7 +540,7 @@ private fun GalleryPhotoTile(
                 painter = rememberEncryptedImagePainter(
                     data = requestData,
                     sizeResolver = sizeResolver,
-                    priority = Priority.HIGH,
+                    priority = Priority.NORMAL,
                 ),
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
