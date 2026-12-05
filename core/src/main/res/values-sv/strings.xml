@@ -486,4 +486,7 @@
     <string name="recovery_phrase_copied_description">Klistra in den på ett säkert ställe utanför den här telefonen</string> <!-- TODO: machine translated | EN: Paste it somewhere safe outside this phone -->
     <string name="recovery_phrase_screenshot_title">Skärmdump tagen</string> <!-- TODO: machine translated | EN: Screenshot taken -->
     <string name="recovery_phrase_screenshot_description">Leta efter den i albumet Skärmdumpar</string> <!-- TODO: machine translated | EN: Look for it in your Screenshots album -->
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">Lägg till i favoriter</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">Visa</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
