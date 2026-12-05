@@ -86,7 +86,7 @@ import coil.request.Priority
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.snapshotFlow
+import androidx.compose.runtime.snapshotFlow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.R
@@ -355,12 +355,11 @@ private fun PhotoGrid(
         val prefetcher = thumbnailPrefetchViewModel ?: return@LaunchedEffect
         snapshotFlow {
             gridState.layoutInfo.visibleItemsInfo
-                .mapNotNull { item -> item.key as? String }
+                .mapNotNull { item -> (item.key as? String)?.let(photoIndexByUuid::get) }
                 .lastOrNull()
         }
             .distinctUntilChanged()
-            .collectLatest { lastVisibleKey ->
-                val lastVisibleIndex = lastVisibleKey?.let(photoIndexByUuid::get)
+            .collectLatest { lastVisibleIndex ->
                 if (lastVisibleIndex == null) {
                     prefetcher.cancelPrefetch()
                 } else {
