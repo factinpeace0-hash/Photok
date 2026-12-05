@@ -604,6 +604,7 @@ fun MediaImportPickerSheet(
 
             AnimatedContent(
                 targetState = showCamera,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 transitionSpec = {
                     if (targetState) {
                         (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
@@ -618,8 +619,8 @@ fun MediaImportPickerSheet(
                 label = "picker-camera-transition",
             ) { cameraVisible ->
                 if (cameraVisible) {
-                CameraCapturePanel(
-                    modifier = Modifier.weight(1f),
+                    CameraCapturePanel(
+                    modifier = Modifier.fillMaxSize(),
                     onClose = { showCamera = false },
                     onCaptured = { uri ->
                         if (!selectedUris.contains(uri)) selectedUris.add(uri)
@@ -627,8 +628,9 @@ fun MediaImportPickerSheet(
                         refreshVersion++
                     },
                 )
-            } else {
-                when {
+                } else {
+                    Column(Modifier.fillMaxSize()) {
+                        when {
                     !hasMediaAccess -> PickerEmptyState(
                         title = "Allow photo access",
                         message = "Photok needs access to your photos and videos to show your device gallery here.",
@@ -814,6 +816,7 @@ fun MediaImportPickerSheet(
                         }
                     }
                 }
+                    }
                 }
             }
         }
