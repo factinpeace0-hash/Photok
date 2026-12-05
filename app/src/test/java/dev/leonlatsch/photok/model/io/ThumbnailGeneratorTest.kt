@@ -19,7 +19,6 @@ package dev.leonlatsch.photok.model.io
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.BitmapDrawable
 import coil.ImageLoader
 import coil.decode.DataSource
 import coil.request.ErrorResult
