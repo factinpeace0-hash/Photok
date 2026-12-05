@@ -172,15 +172,15 @@ fun ImageViewerControls(
         Box(modifier = modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = fadeIn(animationSpec = tween(220)) +
+                enter = fadeIn(animationSpec = tween(180)) +
                     slideInVertically(
-                        initialOffsetY = { -it / 4 },
-                        animationSpec = tween(220),
+                        initialOffsetY = { -it / 8 },
+                        animationSpec = tween(180),
                     ),
-                exit = fadeOut(animationSpec = tween(60)) +
+                exit = fadeOut(animationSpec = tween(100)) +
                     slideOutVertically(
-                        targetOffsetY = { -it / 5 },
-                        animationSpec = tween(60),
+                        targetOffsetY = { -it / 10 },
+                        animationSpec = tween(100),
                     ),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -355,15 +355,15 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showFilmstrip,
-                enter = fadeIn(animationSpec = tween(220)) +
+                enter = fadeIn(animationSpec = tween(180)) +
                     slideInVertically(
-                        initialOffsetY = { it / 4 },
-                        animationSpec = tween(220),
+                        initialOffsetY = { it / 8 },
+                        animationSpec = tween(180),
                     ),
-                exit = fadeOut(animationSpec = tween(60)) +
+                exit = fadeOut(animationSpec = tween(100)) +
                     slideOutVertically(
-                        targetOffsetY = { it / 6 },
-                        animationSpec = tween(60),
+                        targetOffsetY = { it / 10 },
+                        animationSpec = tween(100),
                     ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -385,15 +385,15 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showButtons,
-                enter = fadeIn(animationSpec = tween(220)) +
+                enter = fadeIn(animationSpec = tween(180)) +
                     slideInVertically(
-                        initialOffsetY = { it / 3 },
-                        animationSpec = tween(220),
+                        initialOffsetY = { it / 8 },
+                        animationSpec = tween(180),
                     ),
-                exit = fadeOut(animationSpec = tween(60)) +
+                exit = fadeOut(animationSpec = tween(100)) +
                     slideOutVertically(
-                        targetOffsetY = { it / 6 },
-                        animationSpec = tween(60),
+                        targetOffsetY = { it / 10 },
+                        animationSpec = tween(100),
                     ),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
