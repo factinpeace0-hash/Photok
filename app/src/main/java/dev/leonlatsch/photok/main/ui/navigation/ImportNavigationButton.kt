@@ -16,12 +16,6 @@
 
 package dev.leonlatsch.photok.main.ui.navigation
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,8 +25,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
 import io.github.itshedimisawi.vitro.Glass
@@ -98,18 +89,5 @@ fun ImportNavigationButton(
             )
         }
 
-        AnimatedVisibility(
-            visible = !isCompact,
-            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-            exit = fadeOut(tween(100)) + shrinkVertically(tween(130)),
-        ) {
-            Text(
-                text = "Import",
-                color = MaterialTheme.colorScheme.onSurface,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
-            )
-        }
     }
 }
