@@ -936,11 +936,11 @@ private fun TelegramDateFastScrollRail(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.KeyboardArrowUp,
-                    contentDescription = "Scroll to newer media",
-                    tint = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(20.dp),
+                Text(
+                    text = "⌃",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = currentDate,
@@ -957,11 +957,11 @@ private fun TelegramDateFastScrollRail(
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.42f)),
                 )
-                Icon(
-                    imageVector = androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
-                    contentDescription = "Scroll to older media",
-                    tint = Color.White.copy(alpha = 0.92f),
-                    modifier = Modifier.size(20.dp),
+                Text(
+                    text = "⌄",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Medium,
                 )
             }
             Box(
