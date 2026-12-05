@@ -100,7 +100,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -373,7 +372,8 @@ fun MediaImportPickerSheet(
     val gridState = rememberLazyStaggeredGridState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val selectedUris = remember { mutableStateListOf<Uri>() }
-    val tileBounds = remember { mutableStateMapOf<Long, Rect>() }
+    // Keep layout coordinates outside snapshot state: scrolling must not recompose the picker on every frame.
+    val tileBounds = remember { mutableMapOf<Long, Rect>() }
 
     var mediaItems by remember { mutableStateOf<List<PickerMedia>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
@@ -825,7 +825,7 @@ fun MediaImportPickerSheet(
             initialMediaId = previewMediaId!!,
             sourceBounds = previewSourceBounds,
             selectedUris = selectedUris.toList(),
-            tileBounds = tileBounds.toMap(),
+            tileBounds = tileBounds,
             onToggleSelection = { item -> toggleSelection(item) },
             onImport = { onImport(it) },
             onDismiss = {
@@ -1310,7 +1310,10 @@ private fun MediaPreviewOverlay(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         key = { page -> media[page].id },
                     ) { page ->
-                        PreviewMediaPage(media[page])
+                        PreviewMediaPage(
+                            item = media[page],
+                            isActive = page == pagerState.currentPage,
+                        )
                     }
 
                     Row(
@@ -1350,15 +1353,18 @@ private fun MediaPreviewOverlay(
 }
 
 @Composable
-private fun PreviewMediaPage(item: PickerMedia) {
+private fun PreviewMediaPage(item: PickerMedia, isActive: Boolean) {
     val context = LocalContext.current
     if (item.isVideo) {
         val player = remember(item.uri) {
             ExoPlayer.Builder(context).build().apply {
                 setMediaItem(MediaItem.fromUri(item.uri))
                 prepare()
-                playWhenReady = true
+                playWhenReady = false
             }
+        }
+        LaunchedEffect(player, isActive) {
+            player.playWhenReady = isActive
         }
         DisposableEffect(player) {
             onDispose { player.release() }
