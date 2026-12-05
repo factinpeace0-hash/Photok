@@ -34,6 +34,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -54,16 +59,26 @@ import dev.leonlatsch.photok.gallery.albums.ui.navigation.AlbumsNavigator
 import dev.leonlatsch.photok.gallery.components.ImportSharedDialog
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.ui.ObserveAsEvents
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
+    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState is AlbumsUiState.Content) {
+        if (uiState is AlbumsUiState.Content && !hasPlayedInitialEntrance) {
+            delay(900L)
+            hasPlayedInitialEntrance = true
+        }
+    }
     val navigator = LocalNavigator.current
 
     ObserveAsEvents(viewModel.navEvent) { event ->
@@ -83,7 +98,8 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            FirstLaunchStaggeredItem(index = 0, enabled = !hasPlayedInitialEntrance) {
+                LargeTopAppBar(
                 title = { Text(stringResource(R.string.gallery_albums_label)) },
                 modifier = Modifier.photokTopBarGlass(),
                 colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -107,7 +123,8 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                         )
                     }
                 },
-            )
+                )
+            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) { contentPadding ->
@@ -127,6 +144,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                 contentPadding = mainMenuPadding,
                 gridState = gridState,
                 listState = listState,
+                animateInitialItems = !hasPlayedInitialEntrance,
             )
         }
 
