@@ -345,29 +345,6 @@ fun MainMenu(
                         ),
                         style = Stroke(width = stroke),
                     )
-                    // Stronger saturated optical band, confined to the inner 6 px at the edge.
-                    val innerRim = listOf(
-                        Color(0xFFFFA7B1).copy(alpha = 0.76f),
-                        Color(0xFFFFDDA8).copy(alpha = 0.64f),
-                        Color(0xFFC9F0D2).copy(alpha = 0.62f),
-                        Color(0xFFA6E5FF).copy(alpha = 0.82f),
-                        Color(0xFFC2B0FF).copy(alpha = 0.78f),
-                        Color(0xFFFFB6E8).copy(alpha = 0.74f),
-                        Color(0xFFFFA7B1).copy(alpha = 0.76f),
-                    )
-                    val innerRimWidth = 6f / heldDropScale.coerceAtLeast(1f)
-                    val innerInset = innerRimWidth / 2f + 1f
-                    drawRoundRect(
-                        brush = Brush.sweepGradient(innerRim, center = center),
-                        topLeft = Offset(innerInset, innerInset),
-                        size = Size(size.width - innerInset * 2f, size.height - innerInset * 2f),
-                        cornerRadius = CornerRadius(
-                            (with(density) { 28.dp.toPx() } - innerInset)
-                                .coerceAtLeast(0f)
-                                .coerceAtMost(size.minDimension / 2f),
-                        ),
-                        style = Stroke(width = innerRimWidth),
-                    )
                 }
             }
 
