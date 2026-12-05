@@ -869,11 +869,11 @@ private fun TelegramDateFastScrollRail(
     onDraggingChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Telegram only exposes this fast-scroll control for expanded galleries with >30 entries.
+    // Telegram exposes fast-scroll only for an expanded gallery with more than 30 entries.
     if (!isExpanded || media.size + 1 <= 30) return
 
     val scope = rememberCoroutineScope()
-    var showRail by remember { mutableStateOf(false) }
+    var showDateBubble by remember { mutableStateOf(false) }
     var draggedDate by remember { mutableStateOf<String?>(null) }
     val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
     val currentDate = draggedDate ?: media[firstMediaIndex].displayDate()
@@ -883,99 +883,112 @@ private fun TelegramDateFastScrollRail(
 
     LaunchedEffect(gridState.isScrollInProgress, isDragging) {
         if (gridState.isScrollInProgress || isDragging) {
-            showRail = true
+            showDateBubble = true
         } else {
-            delay(850L)
-            showRail = false
+            delay(2_000L)
+            showDateBubble = false
             draggedDate = null
         }
     }
 
     fun scrollToFraction(fraction: Float) {
-        val mediaIndex = (fraction.coerceIn(0f, 1f) * (media.lastIndex).toFloat())
+        val mediaIndex = (fraction.coerceIn(0f, 1f) * media.lastIndex.toFloat())
             .roundToInt()
             .coerceIn(0, media.lastIndex)
         draggedDate = media[mediaIndex].displayDate()
         scope.launch {
+            // The camera tile is the first item in the grid.
             gridState.scrollToItem(mediaIndex + 1)
         }
     }
 
-    AnimatedVisibility(
-        visible = showRail || isDragging,
-        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150)),
-        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)),
-        modifier = modifier.padding(end = 5.dp),
+    BoxWithConstraints(
+        modifier = modifier
+            .width(60.dp)
+            .fillMaxHeight()
+            .pointerInput(media) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        onDraggingChanged(true)
+                        scrollToFraction(offset.y / size.height.toFloat())
+                    },
+                    onDrag = { change, _ ->
+                        change.consume()
+                        scrollToFraction(change.position.y / size.height.toFloat())
+                    },
+                    onDragEnd = { onDraggingChanged(false) },
+                    onDragCancel = { onDraggingChanged(false) },
+                )
+            },
     ) {
+        val thumbOffset = (maxHeight - 56.dp).coerceAtLeast(0.dp) * scrollProgress
+
         Box(
             modifier = Modifier
-                .width(42.dp)
-                .height(150.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .background(Color(0xD9282B33))
-                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
-                .pointerInput(media) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            onDraggingChanged(true)
-                            scrollToFraction(offset.y / size.height.toFloat())
-                        },
-                        onDrag = { change, _ ->
-                            change.consume()
-                            scrollToFraction(change.position.y / size.height.toFloat())
-                        },
-                        onDragEnd = {
-                            onDraggingChanged(false)
-                        },
-                        onDragCancel = {
-                            onDraggingChanged(false)
-                        },
-                    )
-                },
+                .align(Alignment.CenterEnd)
+                .padding(end = 3.dp)
+                .width(4.dp)
+                .fillMaxHeight()
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f)),
+        )
+
+        AnimatedVisibility(
+            visible = showDateBubble || isDragging,
+            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.94f, animationSpec = tween(150)),
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(150)),
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .offset(x = (-94).dp, y = thumbOffset + 4.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(88.dp)
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(Color(0xD92A2D35))
+                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = currentDate,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    maxLines = 2,
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(end = 0.dp)
+                .offset(y = thumbOffset)
+                .size(56.dp)
+                .clip(CircleShape)
+                .background(Color(0xD92A2D35))
+                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+                verticalArrangement = Arrangement.spacedBy((-7).dp),
             ) {
                 Text(
                     text = "⌃",
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = Color.White.copy(alpha = 0.94f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
-                    text = currentDate,
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 2,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
-                Box(
-                    modifier = Modifier
-                        .width(22.dp)
-                        .height(3.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.42f)),
-                )
-                Text(
                     text = "⌄",
-                    color = Color.White.copy(alpha = 0.92f),
+                    color = Color.White.copy(alpha = 0.94f),
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Medium,
                 )
             }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 7.dp)
-                    .width(18.dp)
-                    .height(2.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.28f))
-                    .graphicsLayer { translationY = -scrollProgress * 1.5f },
-            )
         }
     }
 }
