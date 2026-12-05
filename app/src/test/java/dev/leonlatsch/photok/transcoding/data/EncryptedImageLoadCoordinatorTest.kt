@@ -65,7 +65,7 @@ class EncryptedImageLoadCoordinatorTest {
 
         (0 until requestCount).map {
             async {
-                coordinator.execute(EncryptedImageLoadEncryptedImageLoadPriority.LOW) {
+                coordinator.execute(EncryptedImageLoadPriority.LOW) {
                     delay(10)
                 }
             }
@@ -90,7 +90,7 @@ class EncryptedImageLoadCoordinatorTest {
         lowStarted.await()
 
         val foreground = async {
-            coordinator.execute(EncryptedImageLoadEncryptedImageLoadPriority.HIGH) { "foreground-loaded" }
+            coordinator.execute(EncryptedImageLoadPriority.HIGH) { "foreground-loaded" }
         }
 
         assertEquals("foreground-loaded", withTimeout(1_000) { foreground.await() })
