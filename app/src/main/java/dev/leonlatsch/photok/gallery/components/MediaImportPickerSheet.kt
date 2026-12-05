@@ -165,6 +165,8 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 
@@ -186,14 +188,23 @@ private object DeviceMediaThumbnailCache {
             (value.byteCount / 1024).coerceAtLeast(1)
     }
 
+    @Volatile
+    var latestSetWarmed = false
+        private set
+
     fun get(uri: Uri): Bitmap? = thumbnails.get(uri.toString())
 
     fun put(uri: Uri, bitmap: Bitmap) {
         if (!bitmap.isRecycled) thumbnails.put(uri.toString(), bitmap)
     }
 
+    fun markLatestSetWarmed() {
+        latestSetWarmed = true
+    }
+
     fun clear() {
         thumbnails.evictAll()
+        latestSetWarmed = false
     }
 }
 
@@ -452,30 +463,45 @@ private suspend fun loadDeviceMediaThumbnail(context: Context, item: PickerMedia
         thumbnail
     }
 
+private val mediaPickerPrefetchMutex = Mutex()
+
 suspend fun prefetchLatestMediaPickerThumbnails(context: Context) {
     if (!context.hasPhotokMediaAccess()) return
 
-    val latestItems = try {
-        DeviceMediaRepository.loadLatest(context, limit = 8)
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (failure: Exception) {
-        Timber.w(failure, "Unable to query the latest device media for thumbnail warm-up")
-        return
-    }
+    mediaPickerPrefetchMutex.withLock {
+        if (DeviceMediaThumbnailCache.latestSetWarmed) return@withLock
 
-    for (item in latestItems) {
-        currentCoroutineContext().ensureActive()
-        if (DeviceMediaThumbnailCache.get(item.uri) != null) continue
-
-        try {
-            loadDeviceMediaThumbnail(context, item)?.let { thumbnail ->
-                DeviceMediaThumbnailCache.put(item.uri, thumbnail)
-            }
+        val latestItems = try {
+            DeviceMediaRepository.loadLatest(context, limit = 8)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            Timber.w(failure, "Unable to warm device media thumbnail for ${item.uri}")
+            Timber.w(failure, "Unable to query the latest device media for thumbnail warm-up")
+            return@withLock
+        }
+
+        var allThumbnailsHandled = true
+        for (item in latestItems) {
+            currentCoroutineContext().ensureActive()
+            if (DeviceMediaThumbnailCache.get(item.uri) != null) continue
+
+            try {
+                val thumbnail = loadDeviceMediaThumbnail(context, item)
+                if (thumbnail != null) {
+                    DeviceMediaThumbnailCache.put(item.uri, thumbnail)
+                } else {
+                    allThumbnailsHandled = false
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                allThumbnailsHandled = false
+                Timber.w(failure, "Unable to warm device media thumbnail for ${item.uri}")
+            }
+        }
+
+        if (allThumbnailsHandled) {
+            DeviceMediaThumbnailCache.markLatestSetWarmed()
         }
     }
 }
@@ -537,6 +563,12 @@ fun MediaImportPickerSheet(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    LaunchedEffect(hasMediaAccess) {
+        if (hasMediaAccess) {
+            prefetchLatestMediaPickerThumbnails(context)
+        }
+    }
+
     val cameraPreviewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
