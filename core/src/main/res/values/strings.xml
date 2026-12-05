@@ -486,4 +486,7 @@
     <string name="recovery_phrase_copied_description">Paste it somewhere safe outside this phone</string>
     <string name="recovery_phrase_screenshot_title">Screenshot taken</string>
     <string name="recovery_phrase_screenshot_description">Look for it in your Screenshots album</string>
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">Add to Favorite</string>
+    <string name="quick_preview_unhide">Unhide</string>
 </resources>
