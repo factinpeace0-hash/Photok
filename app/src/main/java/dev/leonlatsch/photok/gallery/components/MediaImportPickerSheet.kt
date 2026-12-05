@@ -25,13 +25,18 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
+import android.os.CancellationSignal
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.util.Log
+import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,13 +47,11 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -59,6 +62,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,7 +94,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -98,8 +101,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -111,6 +114,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
@@ -145,6 +149,8 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -181,19 +187,38 @@ private object DeviceMediaRepository {
     }
 
     suspend fun load(context: Context): List<PickerMedia> =
-        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val volumeNames = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()
-                if (volumeNames?.size == 1) {
-                    return@withContext loadSingleVolume(context, volumeNames.first())
+        kotlinx.coroutines.withContext(Dispatchers.IO) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val volumeNames = runCatching { MediaStore.getExternalVolumeNames(context) }.getOrNull()
+                    if (volumeNames?.size == 1) {
+                        return@withContext loadSingleVolume(context, volumeNames.first())
+                    }
                 }
-            }
 
-            // Before generation tracking, and on multi-volume devices, fall back to a complete scan.
-            queryMedia(context).also {
-                cachedItems = it
-                databaseState = null
-                generation = 0L
+                // Multi-volume and older Android devices use a complete MediaStore scan.
+                queryMedia(context).also {
+                    cachedItems = it
+                    databaseState = null
+                    generation = 0L
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                // A generation/delta query can fail on vendor MediaStore providers even when read access is valid.
+                // Drop the incremental snapshot and immediately retry with a clean full scan.
+                invalidate()
+                try {
+                    queryMedia(context).also {
+                        cachedItems = it
+                        databaseState = null
+                        generation = 0L
+                    }
+                } catch (fallbackFailure: Exception) {
+                    if (fallbackFailure is CancellationException) throw fallbackFailure
+                    fallbackFailure.addSuppressed(failure)
+                    throw fallbackFailure
+                }
             }
         }
 
@@ -384,13 +409,14 @@ fun MediaImportPickerSheet(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    var cameraTileBounds by remember { mutableStateOf<Rect?>(null) }
+    var cameraSourceBounds by remember { mutableStateOf<Rect?>(null) }
     var previewMediaId by remember { mutableStateOf<Long?>(null) }
     var previewSourceBounds by remember { mutableStateOf<Rect?>(null) }
+    var previewBackRequest by remember { mutableStateOf(0) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dragSelectTarget by remember { mutableStateOf(true) }
     var lastDraggedMediaId by remember { mutableStateOf<Long?>(null) }
-    var isGridScrolling by remember { mutableStateOf(false) }
-    var showDateBubble by remember { mutableStateOf(false) }
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -404,7 +430,10 @@ fun MediaImportPickerSheet(
         ActivityResultContracts.RequestPermission(),
     ) {
         hasCameraAccess = context.hasPhotokCameraAccess()
-        showCamera = hasCameraAccess
+        if (hasCameraAccess) {
+            cameraSourceBounds = cameraTileBounds
+            showCamera = true
+        }
     }
 
     DisposableEffect(lifecycleOwner) {
@@ -425,13 +454,33 @@ fun MediaImportPickerSheet(
         if (!open || !hasMediaAccess) return@LaunchedEffect
         isLoading = true
         mediaError = false
+
+        var loaded = false
+        var lastFailure: Exception? = null
         try {
-            mediaItems = DeviceMediaRepository.load(context)
-        } catch (_: SecurityException) {
-            hasMediaAccess = context.hasPhotokMediaAccess()
-            mediaError = true
-        } catch (_: Exception) {
-            mediaError = true
+            for (attempt in 0..2) {
+                try {
+                    mediaItems = DeviceMediaRepository.load(context)
+                    loaded = true
+                    break
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: SecurityException) {
+                    lastFailure = failure
+                    hasMediaAccess = context.hasPhotokMediaAccess()
+                    if (!hasMediaAccess) break
+                } catch (failure: Exception) {
+                    lastFailure = failure
+                }
+
+                if (!loaded && attempt < 2) {
+                    delay(120L * (attempt + 1))
+                }
+            }
+            mediaError = !loaded
+            if (!loaded) {
+                Log.e("PhotokMediaPicker", "MediaStore failed after automatic retries", lastFailure)
+            }
         } finally {
             isLoading = false
         }
@@ -458,8 +507,6 @@ fun MediaImportPickerSheet(
         }
     }
 
-    BackHandler(enabled = open && showCamera) { showCamera = false }
-
     val albums = remember(mediaItems) {
         mediaItems.mapNotNull { item ->
             val id = item.bucketId ?: return@mapNotNull null
@@ -471,26 +518,6 @@ fun MediaImportPickerSheet(
         if (selectedAlbumId == null) mediaItems
         else mediaItems.filter { it.bucketId == selectedAlbumId }
     }
-
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.isScrollInProgress }.collect { scrolling ->
-            isGridScrolling = scrolling
-        }
-    }
-
-    LaunchedEffect(isGridScrolling) {
-        if (isGridScrolling) {
-            showDateBubble = true
-        } else {
-            delay(650L)
-            showDateBubble = false
-        }
-    }
-
-    val firstVisibleMediaIndex = (gridState.firstVisibleItemIndex - 1)
-        .coerceIn(0, (visibleMedia.size - 1).coerceAtLeast(0))
-    val showDateRail = visibleMedia.size >= 60 &&
-        (sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue == SheetValue.Expanded)
 
     fun toggleSelection(item: PickerMedia) {
         if (selectedUris.contains(item.uri)) selectedUris.remove(item.uri)
@@ -602,34 +629,8 @@ fun MediaImportPickerSheet(
                 )
             }
 
-            AnimatedContent(
-                targetState = showCamera,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                transitionSpec = {
-                    if (targetState) {
-                        (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.96f, animationSpec = tween(350, easing = FastOutSlowInEasing))) togetherWith
-                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.98f, animationSpec = tween(180)))
-                    } else {
-                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
-                            scaleIn(initialScale = 0.98f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
-                            (fadeOut(tween(220)) + scaleOut(targetScale = 0.96f, animationSpec = tween(220)))
-                    }
-                },
-                label = "picker-camera-transition",
-            ) { cameraVisible ->
-                if (cameraVisible) {
-                    CameraCapturePanel(
-                    modifier = Modifier.fillMaxSize(),
-                    onClose = { showCamera = false },
-                    onCaptured = { uri ->
-                        if (!selectedUris.contains(uri)) selectedUris.add(uri)
-                        showCamera = false
-                        refreshVersion++
-                    },
-                )
-                } else {
-                    Column(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize()) {
                         when {
                     !hasMediaAccess -> PickerEmptyState(
                         title = "Allow photo access",
@@ -704,7 +705,7 @@ fun MediaImportPickerSheet(
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
                                     start = 2.dp,
-                                    end = if (showDateRail) 24.dp else 2.dp,
+                                    end = 2.dp,
                                     top = 2.dp,
                                     bottom = 10.dp,
                                 ),
@@ -714,7 +715,10 @@ fun MediaImportPickerSheet(
                                 item(key = "photok-camera-tile") {
                                     CameraPreviewTile(
                                         hasCameraPermission = hasCameraAccess,
+                                        previewActive = !showCamera,
+                                        onBoundsChanged = { cameraTileBounds = it },
                                         onClick = {
+                                            cameraSourceBounds = cameraTileBounds
                                             if (hasCameraAccess) {
                                                 showCamera = true
                                             } else {
@@ -751,22 +755,6 @@ fun MediaImportPickerSheet(
                                 }
                             }
 
-                            DateFastScrollRail(
-                                visible = showDateRail,
-                                showDateBubble = showDateBubble,
-                                media = visibleMedia,
-                                currentIndex = firstVisibleMediaIndex,
-                                onScrub = { progress ->
-                                    val target = (progress * (visibleMedia.lastIndex.coerceAtLeast(0))).roundToInt()
-                                    scope.launch {
-                                        val lastIndex = (gridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
-                                        gridState.scrollToItem((target + 1).coerceAtMost(lastIndex))
-                                    }
-                                },
-                                modifier = Modifier
-                                    .align(Alignment.CenterEnd)
-                                    .padding(end = 1.dp),
-                            )
                         }
                     }
                 }
@@ -817,9 +805,26 @@ fun MediaImportPickerSheet(
                     }
                 }
                     }
-                }
             }
         }
+    }
+
+    BackHandler(enabled = previewMediaId != null) {
+        previewBackRequest++
+    }
+
+    if (showCamera) {
+        CameraCaptureOverlay(
+            sourceBounds = cameraSourceBounds,
+            onDismiss = {
+                showCamera = false
+                cameraSourceBounds = null
+            },
+            onCaptured = { uri ->
+                if (!selectedUris.contains(uri)) selectedUris.add(uri)
+                refreshVersion++
+            },
+        )
     }
 
     if (previewMediaId != null && !showCamera && visibleMedia.isNotEmpty()) {
@@ -829,6 +834,7 @@ fun MediaImportPickerSheet(
             sourceBounds = previewSourceBounds,
             selectedUris = selectedUris.toList(),
             tileBounds = tileBounds,
+            backRequest = previewBackRequest,
             onToggleSelection = { item -> toggleSelection(item) },
             onImport = { onImport(it) },
             onDismiss = {
@@ -870,6 +876,8 @@ private fun PickerEmptyState(
 @Composable
 private fun CameraPreviewTile(
     hasCameraPermission: Boolean,
+    previewActive: Boolean,
+    onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -883,8 +891,8 @@ private fun CameraPreviewTile(
     }
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
 
-    if (hasCameraPermission && !androidx.compose.ui.platform.LocalInspectionMode.current) {
-        DisposableEffect(lifecycleOwner, previewView) {
+    if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
+        DisposableEffect(lifecycleOwner, previewView, previewActive) {
             var active = true
             var provider: ProcessCameraProvider? = null
             var previewUseCase: Preview? = null
@@ -918,11 +926,12 @@ private fun CameraPreviewTile(
 
     Box(
         modifier = modifier
+            .onGloballyPositioned { onBoundsChanged(it.boundsInWindow()) }
             .clip(RoundedCornerShape(4.dp))
             .background(Color(0xFF272930))
             .clickable(onClick = onClick),
     ) {
-        if (hasCameraPermission && !androidx.compose.ui.platform.LocalInspectionMode.current) {
+        if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
             AndroidView(
                 factory = { previewView },
                 modifier = Modifier.fillMaxSize(),
@@ -999,12 +1008,16 @@ private fun MediaGridTile(
                 onPreview(tileBounds)
             },
     ) {
-        AsyncImage(
-            model = item.uri,
-            contentDescription = item.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
+        if (item.isVideo) {
+            VideoThumbnailImage(item = item, modifier = Modifier.fillMaxSize())
+        } else {
+            AsyncImage(
+                model = item.uri,
+                contentDescription = item.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         Box(Modifier.fillMaxSize().background(overlay))
         if (item.isVideo) {
             Row(
@@ -1053,94 +1066,13 @@ private fun MediaGridTile(
 }
 
 @Composable
-private fun DateFastScrollRail(
-    visible: Boolean,
-    showDateBubble: Boolean,
-    media: List<PickerMedia>,
-    currentIndex: Int,
-    onScrub: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (!visible || media.isEmpty()) return
-    var progress by remember { mutableFloatStateOf(0f) }
-    var isDragging by remember { mutableStateOf(false) }
-    val currentDate = media.getOrNull(currentIndex.coerceIn(media.indices))?.displayDate().orEmpty()
-    LaunchedEffect(currentIndex, isDragging, media.size) {
-        if (!isDragging) progress = currentIndex.toFloat() / media.lastIndex.coerceAtLeast(1)
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .fillMaxHeight(0.72f)
-            .width(32.dp),
-    ) {
-        val availableHeight = (maxHeight - 20.dp).coerceAtLeast(1.dp)
-        Box(
-            modifier = Modifier
-                .align(Alignment.Center)
-                .width(3.dp)
-                .fillMaxHeight(0.92f)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f)),
-        )
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .offset(y = availableHeight * progress)
-                .size(18.dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.96f))
-                .border(1.dp, Color.Black.copy(alpha = 0.12f), CircleShape),
-        )
-        AnimatedVisibility(
-            visible = showDateBubble || isDragging,
-            enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.92f),
-            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.92f),
-            modifier = Modifier.align(Alignment.CenterEnd).offset(x = (-28).dp),
-        ) {
-            Text(
-                currentDate,
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color(0xFF282A30))
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(media.size) {
-                    fun updateAt(y: Float) {
-                        progress = (y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                        onScrub(progress)
-                    }
-                    detectVerticalDragGestures(
-                        onDragStart = { position ->
-                            isDragging = true
-                            updateAt(position.y)
-                        },
-                        onDragEnd = { isDragging = false },
-                        onDragCancel = { isDragging = false },
-                        onVerticalDrag = { change, _ ->
-                            change.consume()
-                            updateAt(change.position.y)
-                        },
-                    )
-                },
-        )
-    }
-}
-
-@Composable
 private fun MediaPreviewOverlay(
     media: List<PickerMedia>,
     initialMediaId: Long,
     sourceBounds: Rect?,
     selectedUris: List<Uri>,
     tileBounds: Map<Long, Rect>,
+    backRequest: Int,
     onToggleSelection: (PickerMedia) -> Unit,
     onImport: (List<Uri>) -> Unit,
     onDismiss: () -> Unit,
@@ -1183,13 +1115,15 @@ private fun MediaPreviewOverlay(
         }
     }
 
-    BackHandler(enabled = true) { closeAnimated() }
+    LaunchedEffect(backRequest) {
+        if (backRequest > 0) closeAnimated()
+    }
 
     Dialog(
         onDismissRequest = { closeAnimated() },
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
-            dismissOnBackPress = false,
+            dismissOnBackPress = true,
             dismissOnClickOutside = false,
             decorFitsSystemWindows = false,
         ),
@@ -1356,6 +1290,79 @@ private fun MediaPreviewOverlay(
 }
 
 @Composable
+private fun VideoThumbnailImage(
+    item: PickerMedia,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(initialValue = null, item.uri) {
+        value = withContext(Dispatchers.IO) {
+            var thumbnail: Bitmap? = null
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                try {
+                    thumbnail = context.contentResolver.loadThumbnail(
+                        item.uri,
+                        Size(640, 640),
+                        CancellationSignal(),
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Fall through to a decoded frame if the media provider has no cached thumbnail.
+                }
+            } else {
+                try {
+                    thumbnail = MediaStore.Video.Thumbnails.getThumbnail(
+                        context.contentResolver,
+                        item.id,
+                        MediaStore.Video.Thumbnails.MINI_KIND,
+                        null,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Use MediaMetadataRetriever below on providers without thumbnail rows.
+                }
+            }
+
+            if (thumbnail == null) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, item.uri)
+                    thumbnail = retriever.getFrameAtTime(
+                        1_000_000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    thumbnail = null
+                } finally {
+                    runCatching { retriever.release() }
+                }
+            }
+            thumbnail
+        }
+    }
+
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(Color(0xFF25272D)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("▶", color = Color.White.copy(alpha = 0.9f), fontSize = 20.sp)
+        }
+    }
+}
+
+@Composable
 private fun PreviewMediaPage(item: PickerMedia, isActive: Boolean) {
     val context = LocalContext.current
     if (item.isVideo) {
@@ -1392,6 +1399,94 @@ private fun PreviewMediaPage(item: PickerMedia, isActive: Boolean) {
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().background(Color.Black),
         )
+    }
+}
+
+@Composable
+private fun CameraCaptureOverlay(
+    sourceBounds: Rect?,
+    onDismiss: () -> Unit,
+    onCaptured: (Uri) -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val progress = remember { Animatable(0f) }
+    val density = LocalDensity.current
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var closing by remember { mutableStateOf(false) }
+
+    fun closeAnimated(afterClose: (() -> Unit)? = null) {
+        if (closing) return
+        closing = true
+        scope.launch {
+            progress.animateTo(
+                0f,
+                animationSpec = tween(240, easing = FastOutSlowInEasing),
+            )
+            afterClose?.invoke()
+            onDismiss()
+        }
+    }
+
+    LaunchedEffect(rootBounds) {
+        if (!rootBounds.isEmpty && progress.value == 0f && !closing) {
+            progress.animateTo(
+                1f,
+                animationSpec = tween(350, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    BackHandler(enabled = true) { closeAnimated() }
+
+    Dialog(
+        onDismissRequest = { closeAnimated() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val p = progress.value
+        val source = sourceBounds ?: Rect(
+            left = rootBounds.center.x - 1f,
+            top = rootBounds.center.y - 1f,
+            right = rootBounds.center.x + 1f,
+            bottom = rootBounds.center.y + 1f,
+        )
+        val startLeft = (source.left - rootBounds.left).coerceIn(0f, rootBounds.width)
+        val startTop = (source.top - rootBounds.top).coerceIn(0f, rootBounds.height)
+        val startWidth = source.width.coerceAtLeast(1f).coerceAtMost(rootBounds.width.coerceAtLeast(1f))
+        val startHeight = source.height.coerceAtLeast(1f).coerceAtMost(rootBounds.height.coerceAtLeast(1f))
+        val widthPx = startWidth + (rootBounds.width - startWidth) * p
+        val heightPx = startHeight + (rootBounds.height - startHeight) * p
+        val leftPx = startLeft * (1f - p)
+        val topPx = startTop * (1f - p)
+        val corner = (10f * (1f - p)).dp
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = p))
+                .onGloballyPositioned { rootBounds = it.boundsInWindow() },
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
+                    .width(with(density) { widthPx.toDp() })
+                    .height(with(density) { heightPx.toDp() })
+                    .clip(RoundedCornerShape(corner))
+                    .background(Color.Black),
+            ) {
+                CameraCapturePanel(
+                    modifier = Modifier.fillMaxSize(),
+                    onClose = { closeAnimated() },
+                    onCaptured = { uri ->
+                        closeAnimated { onCaptured(uri) }
+                    },
+                )
+            }
+        }
     }
 }
 
