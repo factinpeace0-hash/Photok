@@ -99,6 +99,31 @@ class EncryptedImageLoadCoordinatorTest {
     }
 
     @Test
+    fun `nested thumbnail loads do not deadlock concurrent cache misses`() = runTest {
+        val coordinator = EncryptedImageLoadCoordinator(app)
+        val requestCount = coordinator.snapshot().maxConcurrent
+        val enteredOuterLoads = java.util.concurrent.atomic.AtomicInteger(0)
+        val allOuterLoadsEntered = CompletableDeferred<Unit>()
+
+        val requests = (0 until requestCount).map {
+            async {
+                coordinator.execute {
+                    if (enteredOuterLoads.incrementAndGet() == requestCount) {
+                        allOuterLoadsEntered.complete(Unit)
+                    }
+                    allOuterLoadsEntered.await()
+                    coordinator.execute { "thumbnail-ready" }
+                }
+            }
+        }
+
+        assertEquals(
+            List(requestCount) { "thumbnail-ready" },
+            withTimeout(1_000) { requests.awaitAll() },
+        )
+    }
+
+    @Test
     fun `cancelled encrypted requests release their permit and are counted`() = runTest {
         val coordinator = EncryptedImageLoadCoordinator(app)
         val request = launch {
