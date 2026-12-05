@@ -92,7 +92,7 @@ class ThumbnailFetcher(
 
     private suspend fun readDecodableBytes(inputStream: InputStream): ByteArray? {
         val bytes = try {
-            inputStream.use { it.readBytesSuspending() }
+            inputStream.use { it.readBytes() }
         } catch (e: IOException) {
             Timber.w(e, "Could not read thumbnail of ${requestData.uuid}")
             return null

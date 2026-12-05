@@ -32,6 +32,7 @@ import io.mockk.mockk
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -40,6 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import javax.crypto.Cipher
 import javax.crypto.spec.IvParameterSpec
 
@@ -208,6 +210,44 @@ class AesCbcRandomAccessDataSourceTest {
                 positionedContent,
             )
         }
+    }
+
+    @Test
+    fun `a locked vault is reported as an IO failure instead of an unchecked crash`() {
+        val file = writeEncryptedV2(byteArrayOf(1, 2, 3), "locked.enc")
+        val lockedRepository = mockk<SessionRepository> {
+            every { get() } returns null
+        }
+        val dataSource = AesCbcRandomAccessDataSource(lockedRepository)
+
+        var failure: Exception? = null
+        try {
+            dataSource.open(DataSpec(Uri.fromFile(file)))
+        } catch (error: Exception) {
+            failure = error
+        } finally {
+            dataSource.close()
+        }
+
+        assertTrue("Expected IOException, got $failure", failure is IOException)
+    }
+
+    @Test
+    fun `a truncated encrypted header is reported as an IO failure`() {
+        val file = tempFolder.newFile("truncated.enc")
+        file.writeBytes(byteArrayOf(EncryptionVersionByte.Two.value))
+        val dataSource = AesCbcRandomAccessDataSource(sessionRepository)
+
+        var failure: Exception? = null
+        try {
+            dataSource.open(DataSpec(Uri.fromFile(file)))
+        } catch (error: Exception) {
+            failure = error
+        } finally {
+            dataSource.close()
+        }
+
+        assertTrue("Expected IOException, got $failure", failure is IOException)
     }
 
     private fun dataSpecAt(file: File, position: Long) = DataSpec.Builder()

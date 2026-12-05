@@ -41,6 +41,7 @@ import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.source
 import java.io.InputStream
+import java.nio.ByteBuffer
 
 /**
  * Coil image fetcher decrypting the image on the fly while rendering.
@@ -84,11 +85,11 @@ class EncryptedImageFetcher(
 
     private suspend fun decodeAnimatedImage(inputStream: InputStream) =
         if (Build.VERSION.SDK_INT >= VERSION_CODES.S) {
-            inputStream.use { stream ->
-                val source = ImageDecoder.createSource(stream)
-                ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
-                    decoder.setTargetSampleSize(sampleSizeFor(info.size))
-                }
+            val source = inputStream.use { stream ->
+                ImageDecoder.createSource(ByteBuffer.wrap(stream.readBytes()))
+            }
+            ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                decoder.setTargetSampleSize(sampleSizeFor(info.size))
             }
         } else {
             @Suppress("DEPRECATION")

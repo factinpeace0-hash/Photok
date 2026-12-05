@@ -95,97 +95,109 @@ class AesCbcRandomAccessDataSource(
     private lateinit var uri: Uri
 
     override fun open(dataSpec: DataSpec): Long {
+        close()
         uri = dataSpec.uri
-        uri.path ?: return 0
 
-        val file = File(uri.path!!).canonicalFile
-        val fis = FileInputStream(file)
-        fileInputStream = fis
-        val channel = fis.channel
+        try {
+            val path = uri.path ?: throw IOException("Encrypted media URI has no file path")
+            val file = File(path).canonicalFile
+            if (!file.isFile) throw IOException("Encrypted media file does not exist")
+            
+            val fis = FileInputStream(file)
+            fileInputStream = fis
+            val channel = fis.channel
 
-        // --- Read header ---
-        val versionBuf = ByteBuffer.allocate(1)
-        channel.position(0)
-        channel.read(versionBuf)
-        versionBuf.flip()
+            // Read the complete header. FileChannel.read is not guaranteed to fill a buffer.
+            val versionBuffer = ByteBuffer.allocate(1)
+            channel.position(0)
+            readFully(channel, versionBuffer)
+            versionBuffer.flip()
 
-        val version = EncryptionVersionByte.fromValue(versionBuf.get())
-
-        channel.position(0)
-        val headerBuf = ByteBuffer.allocate(version.headerSize)
-        channel.read(headerBuf)
-        headerBuf.flip()
-
-        // Read/skip version byte since we have the whole header
-        headerBuf.get()
-
-        val fileIv = ByteArray(IV_SIZE)
-
-        when (version) {
-            EncryptionVersionByte.One -> {
-                val salt = ByteArray(SALT_SIZE)
-                headerBuf.get(salt)
-
-                headerBuf.get(fileIv)
+            val version = try {
+                EncryptionVersionByte.fromValue(versionBuffer.get())
+            } catch (error: Exception) {
+                throw IOException("Unsupported encrypted media version", error)
             }
-            EncryptionVersionByte.Two -> {
-                headerBuf.get(fileIv)
+
+            if (file.length() < version.headerSize + BLOCK_SIZE) {
+                throw IOException("Encrypted media file is shorter than its header and ciphertext")
             }
+
+            val headerBuffer = ByteBuffer.allocate(version.headerSize)
+            channel.position(0)
+            readFully(channel, headerBuffer)
+            headerBuffer.flip()
+            headerBuffer.get() // Version byte.
+
+            val fileIv = ByteArray(IV_SIZE)
+            when (version) {
+                EncryptionVersionByte.One -> {
+                    val salt = ByteArray(SALT_SIZE)
+                    headerBuffer.get(salt)
+                    headerBuffer.get(fileIv)
+                }
+                EncryptionVersionByte.Two -> headerBuffer.get(fileIv)
+            }
+
+            val key = sessionRepository.get()?.vmk
+                ?: throw IOException("Cannot read encrypted media while the vault is locked")
+
+            val plainLength = resolvePlainLength(
+                channel = channel,
+                version = version,
+                fileIv = fileIv,
+                fileLength = file.length(),
+                key = key,
+            )
+            val plainOffset = dataSpec.position
+            if (plainOffset < 0L) throw IOException("Negative encrypted media offset")
+            if (plainOffset >= plainLength) {
+                bytesRemaining = 0L
+                return 0L
+            }
+
+            val blockIndex = plainOffset / BLOCK_SIZE
+            val discard = (plainOffset % BLOCK_SIZE).toInt()
+            val ivForTarget = if (blockIndex == 0L) {
+                fileIv
+            } else {
+                val previousCipherOffset = version.headerSize + (blockIndex - 1L) * BLOCK_SIZE
+                val previousCipher = ByteBuffer.allocate(BLOCK_SIZE)
+                channel.position(previousCipherOffset)
+                readFully(channel, previousCipher)
+                previousCipher.array()
+            }
+
+            val targetCipherOffset = version.headerSize + blockIndex * BLOCK_SIZE
+            channel.position(targetCipherOffset)
+
+            val cipher = Cipher.getInstance(Algorithm.AesCbcPkcs7Padding.value)
+            cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(ivForTarget))
+            val decryptedStream = CipherInputStream(Channels.newInputStream(channel), cipher)
+            inputStream = decryptedStream
+
+            if (discard > 0) {
+                var remainingDiscard = discard
+                val discardBuffer = ByteArray(discard)
+                while (remainingDiscard > 0) {
+                    val count = decryptedStream.read(discardBuffer, 0, remainingDiscard)
+                    if (count < 0) throw IOException("Unexpected end of encrypted media while seeking")
+                    remainingDiscard -= count
+                }
+            }
+
+            val availablePlaintext = (plainLength - plainOffset).coerceAtLeast(0L)
+            bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
+                minOf(dataSpec.length, availablePlaintext)
+            } else {
+                availablePlaintext
+            }
+            return bytesRemaining
+        } catch (error: Exception) {
+            runCatching { close() }
+            if (error is IOException) throw error
+            throw IOException("Could not open encrypted media", error)
         }
-
-        // --- Resolve key  ---
-        val session = sessionRepository.get() ?: error("Vault is locked")
-        val key = session.vmk
-
-        // --- Determine plaintext length ---
-        // See resolvePlainLength for why open() must not return C.LENGTH_UNSET.
-        val plainLength = resolvePlainLength(
-            channel = channel,
-            version = version,
-            fileIv = fileIv,
-            fileLength = file.length(),
-            key = key,
-        )
-
-        // --- Compute target block ---
-        val plainOffset = dataSpec.position
-        val blockIndex = (plainOffset / BLOCK_SIZE).toInt()
-        val discard = (plainOffset % BLOCK_SIZE).toInt()
-
-        // --- Resolve IV for target block ---
-        val ivForTarget = if (blockIndex == 0) {
-            fileIv
-        } else {
-            val prevCipherOffset = version.headerSize + (blockIndex - 1L) * BLOCK_SIZE
-            channel.position(prevCipherOffset)
-            val prevCipher = ByteArray(BLOCK_SIZE)
-            channel.read(ByteBuffer.wrap(prevCipher))
-            prevCipher
-        }
-
-        // --- Position channel at the target ciphertext block ---
-        val targetCipherOffset = version.headerSize + blockIndex.toLong() * BLOCK_SIZE
-        channel.position(targetCipherOffset)
-
-        // --- Create cipher stream from this point ---
-        val cipher = Cipher.getInstance(Algorithm.AesCbcPkcs7Padding.value)
-        cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(ivForTarget))
-
-        inputStream = CipherInputStream(Channels.newInputStream(channel), cipher)
-
-        // --- Discard bytes inside the first decrypted block ---
-        if (discard > 0) {
-            val skip = ByteArray(discard)
-            inputStream?.read(skip, 0, discard)
-        }
-
-        bytesRemaining = if (dataSpec.length != C.LENGTH_UNSET.toLong()) {
-            dataSpec.length
-        } else {
-            (plainLength - plainOffset).coerceAtLeast(0)
-        }
-
-        return bytesRemaining
     }
 
     /**
@@ -224,13 +236,13 @@ class AesCbcRandomAccessDataSource(
         } else {
             val prev = ByteArray(BLOCK_SIZE)
             channel.position(lastBlockOffset - BLOCK_SIZE)
-            channel.read(ByteBuffer.wrap(prev))
+            readFully(channel, ByteBuffer.wrap(prev))
             prev
         }
 
         val lastBlock = ByteArray(BLOCK_SIZE)
         channel.position(lastBlockOffset)
-        channel.read(ByteBuffer.wrap(lastBlock))
+        readFully(channel, ByteBuffer.wrap(lastBlock))
 
         val cipher = Cipher.getInstance(AES_CBC_NO_PADDING)
         cipher.init(Cipher.DECRYPT_MODE, key, IvParameterSpec(ivForLastBlock))
@@ -242,6 +254,15 @@ class AesCbcRandomAccessDataSource(
         }
 
         return cipherLength - padding
+    }
+
+
+    private fun readFully(channel: FileChannel, buffer: ByteBuffer) {
+        while (buffer.hasRemaining()) {
+            val count = channel.read(buffer)
+            if (count < 0) throw IOException("Unexpected end of encrypted media file")
+            if (count == 0) throw IOException("Could not make progress reading encrypted media")
+        }
     }
 
     @Throws(IOException::class)
@@ -267,7 +288,14 @@ class AesCbcRandomAccessDataSource(
 
     override fun close() {
         bytesRemaining = 0
-        inputStream?.close()
-        fileInputStream?.close()
+        val stream = inputStream
+        val file = fileInputStream
+        inputStream = null
+        fileInputStream = null
+        try {
+            stream?.close()
+        } finally {
+            file?.close()
+        }
     }
 }
