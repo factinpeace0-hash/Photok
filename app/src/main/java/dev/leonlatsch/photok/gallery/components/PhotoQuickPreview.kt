@@ -87,6 +87,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import coil.request.Priority
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
@@ -624,6 +625,7 @@ private fun PreviewMediaContent(
                     ),
                     placeholder = android.R.color.black,
                     sizeResolver = fullResolutionSizeResolver,
+                    priority = Priority.HIGH,
                 ),
                 contentDescription = photo.fileName,
                 modifier = Modifier.fillMaxSize(),
