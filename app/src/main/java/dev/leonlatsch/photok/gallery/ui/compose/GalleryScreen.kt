@@ -77,7 +77,7 @@ fun GalleryScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState is GalleryUiState.Content) {
-        if (uiState is GalleryUiState.Content && !hasPlayedInitialEntrance) {
+        if (!hasPlayedInitialEntrance) {
             delay(900L)
             hasPlayedInitialEntrance = true
         }
