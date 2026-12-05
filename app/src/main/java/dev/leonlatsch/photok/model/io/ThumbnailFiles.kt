@@ -20,7 +20,7 @@ import dev.leonlatsch.photok.model.io.ThumbnailFiles.VERSION
 import java.io.File
 
 /**
- * Layout of the thumbnails in the cache dir.
+ * Layout of encrypted thumbnails in the persistent private cache.
  *
  * Bump [VERSION] when the thumbnail format changes. Outdated versions are deleted and recreated by [ThumbnailMaintainer].
  */

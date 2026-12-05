@@ -72,8 +72,10 @@ The table below provides a high-level comparison of the architectural and crypto
 
 **Extensions:** `.crypt`, `.crypt.tn`, `.crypt.vp`
 
-**Thumbnails:** Thumbnails are not vault files. They live in `cacheDir/thumbnails/v<N>/<uuid>.jpg`,
-encrypted with the VMK like every other file, and are not part of backups. A missing thumbnail is
+**Thumbnails:** Thumbnails are not vault files. They live in the app-private
+`noBackupFilesDir/photok-thumbnail-cache/thumbnails/v<N>/<uuid>.jpg` directory, encrypted with the
+VMK like every other file and excluded from backups. Existing encrypted thumbnails from the former
+`cacheDir/thumbnails` location are migrated lazily without decrypting them. A missing thumbnail is
 created again from the original (or the `.crypt.vp` of a video).
 
 Version 3.x.x decouples file encryption keys from user passwords using a **Vault Master Key (VMK)** pattern.
