@@ -383,12 +383,6 @@ private fun PickerMedia.displayDate(): String {
         .format(instant)
 }
 
-private fun PickerMedia.displayMonthYear(): String {
-    val instant = Instant.ofEpochSecond(dateAdded.coerceAtLeast(0L))
-    return DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
-        .withZone(ZoneId.systemDefault())
-        .format(instant)
-}
 
 private fun formatDuration(durationMs: Long): String {
     val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
@@ -431,7 +425,6 @@ fun MediaImportPickerSheet(
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dragSelectTarget by remember { mutableStateOf(true) }
     var lastDraggedMediaId by remember { mutableStateOf<Long?>(null) }
-    var isFastScrollDragging by remember { mutableStateOf(false) }
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -770,14 +763,6 @@ fun MediaImportPickerSheet(
                                 }
                             }
 
-                            TelegramDateFastScrollRail(
-                                media = visibleMedia,
-                                gridState = gridState,
-                                isExpanded = sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
-                                isDragging = isFastScrollDragging,
-                                onDraggingChanged = { isFastScrollDragging = it },
-                                modifier = Modifier.align(Alignment.CenterEnd),
-                            )
                         }
                     }
                 }
@@ -886,153 +871,7 @@ private fun TelegramDateFastScrollRail(
     val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
     val currentDate = draggedDate ?: media[firstMediaIndex].displayMonthYear()
     val scrollProgress = if (media.size <= 1) 0f else {
-        firstMediaIndex.toFloat() / (media.size - 1).toFloat()
-    }
-
-    LaunchedEffect(gridState.isScrollInProgress, isDragging) {
-        if (gridState.isScrollInProgress || isDragging) {
-            showDateBubble = true
-        } else {
-            delay(2_000L)
-            showDateBubble = false
-            draggedDate = null
-        }
-    }
-
-    fun scrollToFraction(fraction: Float) {
-        val mediaIndex = (fraction.coerceIn(0f, 1f) * media.lastIndex.toFloat())
-            .roundToInt()
-            .coerceIn(0, media.lastIndex)
-        draggedDate = media[mediaIndex].displayMonthYear()
-        scope.launch {
-            // The camera tile is the first item in the grid.
-            gridState.scrollToItem(mediaIndex + 1)
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = modifier
-            .width(60.dp)
-            .fillMaxHeight(),
-    ) {
-        val thumbOffset = (maxHeight - 56.dp).coerceAtLeast(0.dp) * scrollProgress
-        val currentThumbOffset = rememberUpdatedState(thumbOffset)
-        val density = LocalDensity.current
-        val trackHeightPx = with(density) { maxHeight.toPx() }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 3.dp)
-                .width(4.dp)
-                .fillMaxHeight()
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.16f)),
-        )
-
-        AnimatedVisibility(
-            visible = showDateBubble || isDragging,
-            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.94f, animationSpec = tween(150)),
-            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(150)),
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .offset(x = (-94).dp, y = thumbOffset + 4.dp),
-        ) {
-            Box(
-                modifier = Modifier
-                    .width(88.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(Color(0xD92A2D35))
-                    .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(15.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = currentDate,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    maxLines = 2,
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(end = 0.dp)
-                .offset(y = thumbOffset)
-                .size(56.dp)
-                .clip(CircleShape)
-                .background(Color(0xD92A2D35))
-                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
-                .pointerInput(media) {
-                    var dragPosition = 0f
-                    detectDragGestures(
-                        onDragStart = {
-                            dragPosition = with(density) {
-                                currentThumbOffset.value.toPx() + 28.dp.toPx()
-                            }
-                            onDraggingChanged(true)
-                            scrollToFraction(dragPosition / trackHeightPx.coerceAtLeast(1f))
-                        },
-                        onDrag = { change, dragAmount ->
-                            change.consume()
-                            dragPosition = (dragPosition + dragAmount.y).coerceIn(0f, trackHeightPx)
-                            scrollToFraction(dragPosition / trackHeightPx.coerceAtLeast(1f))
-                        },
-                        onDragEnd = { onDraggingChanged(false) },
-                        onDragCancel = { onDraggingChanged(false) },
-                    )
-                },
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy((-7).dp),
-            ) {
-                Text(
-                    text = "⌃",
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-                Text(
-                    text = "⌄",
-                    color = Color.White.copy(alpha = 0.94f),
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PickerEmptyState(
-    title: String,
-    message: String,
-    modifier: Modifier = Modifier,
-    action: String? = null,
-    onAction: (() -> Unit)? = null,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.62f),
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        if (action != null && onAction != null) {
-            Spacer(Modifier.height(14.dp))
-            Button(onClick = onAction) { Text(action) }
+        firstMediaIndex.toFloat() /            Button(onClick = onAction) { Text(action) }
         }
     }
 }
