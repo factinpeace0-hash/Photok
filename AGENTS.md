@@ -269,7 +269,7 @@ Flavor-specific code belongs in the owning module's `src/play/` or `src/foss/` s
 
 ### Git
 
-- **Do not commit on your own.** Stage and propose changes, but never run `git commit` or `git push`.
+- **Agent instruction:** The agent should work as instructed by the vibe coder.
 - If you are on a feature branch, run `git diff main` (or `git diff $(git merge-base HEAD main)`) early to understand what has already changed in this feature.
 - Treat `pro/` as a separate repository according to the [Pro Git Submodule](#pro-git-submodule) rules above.
 
