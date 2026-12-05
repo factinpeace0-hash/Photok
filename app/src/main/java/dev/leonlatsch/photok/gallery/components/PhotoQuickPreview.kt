@@ -267,7 +267,7 @@ fun PhotoQuickPreview(
         ),
     ) {
         if (openProgress.value > 0.001f && finishAlpha < 0.99f) {
-            GlassPopupWindowBlurEffect(32.dp)
+            runCatching { GlassPopupWindowBlurEffect(32.dp) }
         }
 
         BoxWithConstraints(

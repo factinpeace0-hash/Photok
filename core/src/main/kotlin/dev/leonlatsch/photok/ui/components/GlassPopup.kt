@@ -541,34 +541,37 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
     val popupRootView = remember(view) { view.rootView }
 
     DisposableEffect(dialogWindow, popupRootView, blurRadiusPx) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            onDispose { }
-        } else if (dialogWindow != null) {
-            val originalAttributes = dialogWindow.attributes
-            val oldFlags = originalAttributes.flags
-            val oldRadius = originalAttributes.blurBehindRadius
-            val updatedAttributes = WindowManager.LayoutParams().apply {
-                copyFrom(originalAttributes)
-                flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                setBlurBehindRadius(blurRadiusPx)
-            }
-            dialogWindow.attributes = updatedAttributes
-
-            onDispose {
-                val restoredAttributes = WindowManager.LayoutParams().apply {
-                    copyFrom(dialogWindow.attributes)
-                    flags = oldFlags
-                    setBlurBehindRadius(oldRadius)
+        // Window blur is an optional visual enhancement. Some OEM window managers reject
+        // FLAG_BLUR_BEHIND updates while a Compose Dialog is being attached/detached.
+        // Never let that platform-specific failure take down the whole app.
+        val restoreWindow: (() -> Unit)? = runCatching {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                null
+            } else if (dialogWindow != null) {
+                val originalAttributes = dialogWindow.attributes
+                val oldFlags = originalAttributes.flags
+                val oldRadius = originalAttributes.blurBehindRadius
+                val updatedAttributes = WindowManager.LayoutParams().apply {
+                    copyFrom(originalAttributes)
+                    flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
+                    setBlurBehindRadius(blurRadiusPx)
                 }
-                dialogWindow.attributes = restoredAttributes
-            }
-        } else {
-            // Compose DropdownMenu uses its own popup window. Apply blur behind to that window only.
-            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-            val params = popupRootView.layoutParams as? WindowManager.LayoutParams
-            if (params == null) {
-                onDispose { }
+                dialogWindow.attributes = updatedAttributes
+                {
+                    runCatching {
+                        val restoredAttributes = WindowManager.LayoutParams().apply {
+                            copyFrom(dialogWindow.attributes)
+                            flags = oldFlags
+                            setBlurBehindRadius(oldRadius)
+                        }
+                        dialogWindow.attributes = restoredAttributes
+                    }
+                }
             } else {
+                val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                    ?: return@runCatching null
+                val params = popupRootView.layoutParams as? WindowManager.LayoutParams
+                    ?: return@runCatching null
                 val oldFlags = params.flags
                 val oldRadius = params.blurBehindRadius
                 val updated = WindowManager.LayoutParams().apply {
@@ -576,24 +579,22 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                     flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
                     blurBehindRadius = blurRadiusPx
                 }
-                val applied = runCatching {
-                    windowManager.updateViewLayout(popupRootView, updated)
-                }.isSuccess
-
-                onDispose {
-                    if (applied) {
+                windowManager.updateViewLayout(popupRootView, updated)
+                {
+                    runCatching {
                         val restored = WindowManager.LayoutParams().apply {
                             copyFrom(updated)
                             flags = oldFlags
                             blurBehindRadius = oldRadius
                         }
-                        runCatching {
-                            windowManager.updateViewLayout(popupRootView, restored)
-                        }
+                        windowManager.updateViewLayout(popupRootView, restored)
                     }
                 }
             }
+        }.getOrNull()
+
+        onDispose {
+            runCatching { restoreWindow?.invoke() }
         }
     }
 }
-
