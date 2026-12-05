@@ -9,10 +9,18 @@ package dev.leonlatsch.photok.gallery.components
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.app.Application
+import android.net.Uri
+import androidx.media3.common.MediaItem
+import androidx.media3.datasource.DataSource
+import androidx.media3.exoplayer.source.MediaSource
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
+import dev.leonlatsch.photok.encryption.domain.SessionRepository
+import dev.leonlatsch.photok.transcoding.data.AesCbcRandomAccessDataSource
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,7 +40,42 @@ data class QuickPreviewUnhideProgress(
 class PhotoQuickPreviewViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
     private val photoRepository: PhotoRepository,
+    private val app: Application,
+    private val sessionRepository: SessionRepository,
 ) : ViewModel() {
+
+    private val mutableCurrentPhoto = MutableStateFlow<Photo?>(null)
+    val currentPhoto = mutableCurrentPhoto.asStateFlow()
+    private var requestedPhotoUuid: String? = null
+    private var photoLoadJob: kotlinx.coroutines.Job? = null
+
+    fun ensurePhotoAvailable(photoUuid: String) {
+        if (mutableCurrentPhoto.value?.uuid == photoUuid || requestedPhotoUuid == photoUuid) return
+        requestedPhotoUuid = photoUuid
+        photoLoadJob?.cancel()
+        mutableCurrentPhoto.value = null
+        photoLoadJob = viewModelScope.launch {
+            val loaded = runCatching { photoRepository.get(photoUuid) }.getOrNull()
+            if (requestedPhotoUuid == photoUuid) {
+                mutableCurrentPhoto.value = loaded
+            }
+        }
+    }
+
+    fun createMediaItem(photo: Photo): MediaItem {
+        val uri = Uri.fromFile(app.getFileStreamPath(photo.internalFileName))
+        return MediaItem.Builder()
+            .setMimeType(photo.type.mimeType)
+            .setUri(uri)
+            .build()
+    }
+
+    val mediaSourceFactory: MediaSource.Factory by lazy {
+        val factory = DataSource.Factory {
+            AesCbcRandomAccessDataSource(sessionRepository = sessionRepository)
+        }
+        ProgressiveMediaSource.Factory(factory)
+    }
 
     val favoritePhotoIds = albumRepository.observeFavoritePhotoUUIDs()
         .map { it.toSet() }
