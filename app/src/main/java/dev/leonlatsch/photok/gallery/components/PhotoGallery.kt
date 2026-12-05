@@ -45,7 +45,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -92,6 +92,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.pro.paywall.ui.components.ProGalleryBanner
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
@@ -127,6 +128,7 @@ fun PhotoGallery(
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
     showImportButton: Boolean = true,
+    animateInitialItems: Boolean = false,
 ) {
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
@@ -156,6 +158,7 @@ fun PhotoGallery(
             contentPadding = contentPadding,
             gridState = gridState,
             allFiles = albumName == null,
+            animateInitialItems = animateInitialItems,
         )
 
         if (showImportButton) {
@@ -311,6 +314,7 @@ private fun PhotoGrid(
     contentPadding: PaddingValues,
     gridState: LazyGridState,
     allFiles: Boolean,
+    animateInitialItems: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isPreview = LocalInspectionMode.current
@@ -390,33 +394,43 @@ private fun PhotoGrid(
                     GridItemSpan(maxLineSpan)
                 }
             ) {
-                ProGalleryBanner(
-                    onDismiss = {
-                        proBannerViewModel?.handleUiEvent(ProGalleryBannerUiEvent.OnDismiss)
-                    },
-                    modifier = Modifier
-                        .padding(10.dp)
-                        .animateItem()
-                )
+                FirstLaunchStaggeredItem(index = 0, enabled = animateInitialItems) {
+                    ProGalleryBanner(
+                        onDismiss = {
+                            proBannerViewModel?.handleUiEvent(ProGalleryBannerUiEvent.OnDismiss)
+                        },
+                        modifier = Modifier
+                            .padding(10.dp)
+                            .animateItem()
+                    )
+                }
             }
         }
 
+        var firstAnimationIndex = if (isPreview || showProBanner) 1 else 0
         if (allFiles) {
             photoSections.forEach { (date, dayPhotos) ->
+                val dateHeaderIndex = firstAnimationIndex
                 item(
                     key = "date-header-" + date.toEpochDay().toString(),
                     span = { GridItemSpan(maxLineSpan) },
                     contentType = { "date_header" },
                 ) {
-                    GalleryDateHeader(date)
+                    FirstLaunchStaggeredItem(index = dateHeaderIndex, enabled = animateInitialItems) {
+                        GalleryDateHeader(date)
+                    }
                 }
+                firstAnimationIndex++
                 addGalleryPhotoItems(
                     photos = dayPhotos,
                     multiSelectionState = multiSelectionState,
                     openPhoto = openPhoto,
                     onPreviewPhoto = onPreviewPhoto,
                     haptic = haptic,
+                    firstAnimationIndex = firstAnimationIndex,
+                    animateInitialItems = animateInitialItems,
                 )
+                firstAnimationIndex += dayPhotos.size
             }
         } else {
             addGalleryPhotoItems(
@@ -425,6 +439,8 @@ private fun PhotoGrid(
                 openPhoto = openPhoto,
                 onPreviewPhoto = onPreviewPhoto,
                 haptic = haptic,
+                firstAnimationIndex = firstAnimationIndex,
+                animateInitialItems = animateInitialItems,
             )
         }
     }
@@ -437,34 +453,41 @@ private fun LazyGridScope.addGalleryPhotoItems(
     openPhoto: (PhotoTile) -> Unit,
     onPreviewPhoto: (PhotoTile, Rect?) -> Unit,
     haptic: HapticFeedback,
+    firstAnimationIndex: Int,
+    animateInitialItems: Boolean,
 ) {
-    items(
+    itemsIndexed(
         items = photos,
-        key = { it.uuid },
-        contentType = { "photo_tile" },
-    ) { photoTile ->
-        GalleryPhotoTile(
-            photoTile = photoTile,
-            multiSelectionActive = multiSelectionState.isActive.value,
-            onClicked = {
-                if (multiSelectionState.selectedItems.contains(photoTile.uuid)) {
-                    multiSelectionState.deselectItem(photoTile.uuid)
-                } else {
-                    multiSelectionState.selectItem(photoTile.uuid)
-                }
+        key = { _, photo -> photo.uuid },
+        contentType = { _, _ -> "photo_tile" },
+    ) { index, photoTile ->
+        FirstLaunchStaggeredItem(
+            index = firstAnimationIndex + index,
+            enabled = animateInitialItems,
+        ) {
+            GalleryPhotoTile(
+                photoTile = photoTile,
+                multiSelectionActive = multiSelectionState.isActive.value,
+                onClicked = {
+                    if (multiSelectionState.selectedItems.contains(photoTile.uuid)) {
+                        multiSelectionState.deselectItem(photoTile.uuid)
+                    } else {
+                        multiSelectionState.selectItem(photoTile.uuid)
+                    }
 
-                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-            },
-            selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
-            onOpenPhoto = { tile, bounds ->
-                bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
-                openPhoto(tile)
-            },
-            onLongPress = { bounds ->
-                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                onPreviewPhoto(photoTile, bounds)
-            },
-        )
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                },
+                selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
+                onOpenPhoto = { tile, bounds ->
+                    bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
+                    openPhoto(tile)
+                },
+                onLongPress = { bounds ->
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    onPreviewPhoto(photoTile, bounds)
+                },
+            )
+        }
     }
 }
 

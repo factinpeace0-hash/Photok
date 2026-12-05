@@ -20,19 +20,19 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -57,6 +57,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
@@ -80,6 +81,7 @@ import dev.leonlatsch.photok.devsettings.ui.compose.DevSettingsScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.PreferencesEditorScreen
 import dev.leonlatsch.photok.gallery.albums.detail.ui.compose.AlbumDetailScreen
 import dev.leonlatsch.photok.gallery.components.MediaImportPickerSheet
+import dev.leonlatsch.photok.gallery.components.prefetchLatestMediaPickerThumbnails
 import dev.leonlatsch.photok.gallery.ui.importing.ImportBottomSheetDialogFragment
 import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumsScreen
@@ -120,6 +122,11 @@ fun MainTabsScreen(homeTab: MainTab) {
     var isMediaSelectionActive by rememberSaveable { mutableStateOf(false) }
     var isMediaImportPickerOpen by rememberSaveable { mutableStateOf(false) }
     val hostActivity = LocalActivity.current as? FragmentActivity
+    val appContext = LocalContext.current.applicationContext
+
+    LaunchedEffect(appContext) {
+        prefetchLatestMediaPickerThumbnails(appContext)
+    }
 
     val galleryBackStack = rememberNavBackStack(MainTab.Gallery.rootRoute)
     val albumsBackStack = rememberNavBackStack(MainTab.Albums.rootRoute)
@@ -363,9 +370,15 @@ private fun tabIdentity(scene: Scene<NavKey>): String? =
 
 private fun tabTransition(from: Scene<NavKey>, to: Scene<NavKey>) =
     if (tabIdentity(from) != null && tabIdentity(to) != null && tabIdentity(from) != tabIdentity(to)) {
-        EnterTransition.None togetherWith ExitTransition.None
+        (fadeIn(tween(190)) + scaleIn(
+            initialScale = 0.985f,
+            animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
+        )) togetherWith (fadeOut(tween(150)) + scaleOut(
+            targetScale = 0.995f,
+            animationSpec = tween(150),
+        ))
     } else {
-        fadeIn(tween(120)).togetherWith(fadeOut(tween(100)))
+        fadeIn(tween(150)).togetherWith(fadeOut(tween(125)))
     }
 
 private val tabEntryProvider = entryProvider<NavKey> {

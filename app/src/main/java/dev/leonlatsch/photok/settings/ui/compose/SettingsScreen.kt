@@ -41,7 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -57,7 +57,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
@@ -97,6 +96,7 @@ import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
@@ -349,6 +349,7 @@ fun SettingsScreen() {
             intruderWarningCount = intruderWarningCount,
             handleUiEvent = viewModel::handleUiEvent,
             onOpenDevSettings = { navigator.navigate(AppRoute.DevSettings) },
+            animateInitialItems = true,
         )
         SettingsCallbacks(viewModel, biometricUnlockViewModel)
     }
@@ -362,6 +363,7 @@ fun SettingsContent(
     intruderWarningCount: Int,
     handleUiEvent: (SettingsUiEvent) -> Unit,
     onOpenDevSettings: () -> Unit,
+    animateInitialItems: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
@@ -372,7 +374,8 @@ fun SettingsContent(
 
     Scaffold(
         topBar = {
-            MediumTopAppBar(
+            FirstLaunchStaggeredItem(index = 0, enabled = animateInitialItems) {
+                MediumTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 modifier = Modifier.photokTopBarGlass(),
                 colors = TopAppBarDefaults.mediumTopAppBarColors(
@@ -391,7 +394,8 @@ fun SettingsContent(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-            )
+                )
+            }
         },
     ) { contentPadding ->
         SettingsPreferenceSections(
@@ -405,6 +409,7 @@ fun SettingsContent(
                 top = contentPadding.calculateTopPadding(),
                 bottom = LocalMainMenuPadding.current.calculateBottomPadding(),
             ),
+            animateInitialItems = animateInitialItems,
         )
     }
 }
@@ -419,7 +424,18 @@ private fun SettingsPreferenceSections(
     scrollBehavior: TopAppBarScrollBehavior,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    animateInitialItems: Boolean,
 ) {
+    val sectionStartIndexes = remember(sections, proFeaturesActive) {
+        var nextIndex = if (proFeaturesActive) 1 else 2
+        sections.map { section ->
+            nextIndex.also { nextIndex += section.preferences.size + 1 }
+        }
+    }
+    val footerAnimationIndex = sectionStartIndexes.lastOrNull()?.let { lastIndex ->
+        lastIndex + sections.last().preferences.size + 1
+    } ?: if (proFeaturesActive) 1 else 2
+
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -428,71 +444,84 @@ private fun SettingsPreferenceSections(
     ) {
         if (!proFeaturesActive) {
             item(key = "pro_settings_banner") {
-                ProSettingsBanner(
-                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
-                )
+                FirstLaunchStaggeredItem(index = 1, enabled = animateInitialItems) {
+                    ProSettingsBanner(
+                        modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
+                    )
+                }
             }
         }
 
-        items(
+        itemsIndexed(
             items = sections,
-            key = { it.title },
-        ) { section ->
-            PreferenceSectionView(section = section) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column {
-                        section.preferences.forEachIndexed { index, preference ->
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 56.dp, end = 14.dp),
-                                    thickness = 0.55.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
-                                )
-                            }
-
-                            when (preference) {
-                                is Preference.Simple -> {
-                                    PreferenceView(
-                                        icon = painterResource(preference.icon),
-                                        title = stringResource(preference.title),
-                                        summary = stringResource(preference.summary),
-                                        paywallSource = preference.paywallSource,
-                                        showProBadge = preference.showProBadge,
-                                        badgeCount = if (preference.key == SettingsActionKeys.KEY_ACTION_INTRUDER_WARNINGS) {
-                                            intruderWarningCount
-                                        } else {
-                                            0
-                                        },
-                                        onClick = {
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, null))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
+            key = { _, section -> section.title },
+        ) { sectionIndex, section ->
+            val sectionAnimationIndex = sectionStartIndexes[sectionIndex]
+            FirstLaunchStaggeredItem(
+                index = sectionAnimationIndex,
+                enabled = animateInitialItems,
+            ) {
+                PreferenceSectionView(section = section) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Column {
+                            section.preferences.forEachIndexed { index, preference ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 56.dp, end = 14.dp),
+                                        thickness = 0.55.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
                                     )
                                 }
 
-                                is Preference.Switch -> {
-                                    PreferenceSwitchView(
-                                        preference = preference,
-                                        onSwitchChange = { value ->
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
-                                    )
-                                }
+                                FirstLaunchStaggeredItem(
+                                    index = index + 1,
+                                    enabled = animateInitialItems,
+                                ) {
+                                    when (preference) {
+                                        is Preference.Simple -> {
+                                            PreferenceView(
+                                                icon = painterResource(preference.icon),
+                                                title = stringResource(preference.title),
+                                                summary = stringResource(preference.summary),
+                                                paywallSource = preference.paywallSource,
+                                                showProBadge = preference.showProBadge,
+                                                badgeCount = if (preference.key == SettingsActionKeys.KEY_ACTION_INTRUDER_WARNINGS) {
+                                                    intruderWarningCount
+                                                } else {
+                                                    0
+                                                },
+                                                onClick = {
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, null))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
 
-                                is Preference.Enum<*> -> {
-                                    PreferenceEnumView(
-                                        preference = preference,
-                                        onItemSelected = { value ->
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
-                                    )
+                                        is Preference.Switch -> {
+                                            PreferenceSwitchView(
+                                                preference = preference,
+                                                onSwitchChange = { value ->
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
+
+                                        is Preference.Enum<*> -> {
+                                            PreferenceEnumView(
+                                                preference = preference,
+                                                onItemSelected = { value ->
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -502,21 +531,26 @@ private fun SettingsPreferenceSections(
         }
 
         item(key = "settings_footer") {
-            Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Dimens.spacingMedium),
+            FirstLaunchStaggeredItem(
+                index = footerAnimationIndex,
+                enabled = animateInitialItems,
             ) {
-                Text(
-                    text = "Photok",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.spacingMedium),
+                ) {
+                    Text(
+                        text = "Haseeb Gondal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
         }
     }

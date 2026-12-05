@@ -35,7 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.fragment.app.FragmentActivity
@@ -56,6 +55,7 @@ import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayVisible
 import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.sort.domain.SortConfig
@@ -71,6 +71,7 @@ fun GalleryScreen(
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     val navigator = LocalNavigator.current
     val fragmentActivity = LocalActivity.current as? FragmentActivity
     ObserveAsEvents(viewModel.eventsFlow) { event ->
@@ -104,44 +105,46 @@ fun GalleryScreen(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
-                title = { AppName() },
-                modifier = Modifier.photokTopBarGlass(),
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-                windowInsets = WindowInsets.statusBars,
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    if (!isImageViewerOverlayVisible && uiState is GalleryUiState.Content) {
-                        val sort = (uiState as GalleryUiState.Content).sort
+            FirstLaunchStaggeredItem(index = 0, enabled = true) {
+                LargeTopAppBar(
+                    title = { AppName() },
+                    modifier = Modifier.photokTopBarGlass(),
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                    windowInsets = WindowInsets.statusBars,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        if (!isImageViewerOverlayVisible && uiState is GalleryUiState.Content) {
+                            val sort = (uiState as GalleryUiState.Content).sort
 
-                        var showSortMenu by remember { mutableStateOf(false) }
+                            var showSortMenu by remember { mutableStateOf(false) }
 
-                        SelectionModePill(multiSelectionState)
-                        GlassCircleButton(
-                            onClick = { showSortMenu = true },
-                            highlighted = sort != SortConfig.Gallery.default,
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_sort),
-                                contentDescription = stringResource(R.string.sorting_sort),
+                            SelectionModePill(multiSelectionState)
+                            GlassCircleButton(
+                                onClick = { showSortMenu = true },
+                                highlighted = sort != SortConfig.Gallery.default,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sort),
+                                    contentDescription = stringResource(R.string.sorting_sort),
+                                )
+                            }
+
+                            SortingMenu(
+                                config = SortConfig.Gallery,
+                                expanded = showSortMenu,
+                                onDismissRequest = { showSortMenu = false },
+                                sort = sort,
+                                onSortChanged = { sort ->
+                                    viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
+                                }
                             )
                         }
-
-                        SortingMenu(
-                            config = SortConfig.Gallery,
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false },
-                            sort = sort,
-                            onSortChanged = { sort ->
-                                viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
-                            }
-                        )
                     }
-                }
-            )
+                )
+            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { contentPadding ->
@@ -149,10 +152,16 @@ fun GalleryScreen(
         val mainMenuPadding = LocalMainMenuPadding.current
 
         when (uiState) {
-            is GalleryUiState.Empty -> GalleryPlaceholder(
-                handleUiEvent = { viewModel.handleUiEvent(it) },
+            is GalleryUiState.Empty -> FirstLaunchStaggeredItem(
+                index = 1,
+                enabled = true,
                 modifier = modifier.padding(mainMenuPadding),
-            )
+            ) {
+                GalleryPlaceholder(
+                    handleUiEvent = { viewModel.handleUiEvent(it) },
+                    modifier = Modifier,
+                )
+            }
 
             is GalleryUiState.Content -> {
                 val contentUiState = uiState as GalleryUiState.Content
@@ -166,6 +175,7 @@ fun GalleryScreen(
                     modifier = modifier,
                     contentPadding = mainMenuPadding,
                     gridState = gridState,
+                    animateInitialItems = true,
                 )
 
                 AlbumPickerDialog(

@@ -49,6 +49,7 @@ fun GalleryContent(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
+    animateInitialItems: Boolean = false,
 ) {
     PhotoGallery(
         contentPadding = contentPadding,
@@ -57,6 +58,7 @@ fun GalleryContent(
         photos = uiState.photos,
         albumName = null,
         showImportButton = false,
+        animateInitialItems = animateInitialItems,
         multiSelectionState = multiSelectionState,
         onOpenPhoto = { handleUiEvent(GalleryUiEvent.OpenPhoto(it)) },
         onExport = { targetUri ->
