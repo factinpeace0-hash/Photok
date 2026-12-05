@@ -187,7 +187,7 @@ fun ImageViewerScreen(
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
-        val transitionProgress = remember(photoUuid) { Animatable(0f) }
+        val transitionProgress = remember(photoUuid) { Animatable(1f) } // morph removed: always fully visible
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
@@ -209,14 +209,17 @@ fun ImageViewerScreen(
         val onBackFromViewer: () -> Unit = {
             if (!dismissingViewer) {
                 dismissingViewer = true
-                viewerScope.launch {
-                    transitionProgress.animateTo(
-                        targetValue = 0f,
-                        animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
-                    )
-                    PhotoViewerTransitionBounds.clear(photoUuid)
-                    navigator.goBack()
-                }
+                PhotoViewerTransitionBounds.clear(photoUuid)
+                navigator.goBack()
+            }
+        }
+
+        // Safety net: if the screen is still here shortly after a close request,
+        // reset the flag so the viewer can never stay stuck in a "dismissing" state.
+        LaunchedEffect(dismissingViewer) {
+            if (dismissingViewer) {
+                delay(800L)
+                dismissingViewer = false
             }
         }
 
@@ -224,19 +227,8 @@ fun ImageViewerScreen(
             onBackFromViewer()
         }
 
-        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid) {
-            if (
-                viewerBounds != null &&
-                currentItem?.photo?.uuid == photoUuid &&
-                !dismissingViewer &&
-                transitionProgress.value < 1f
-            ) {
-                transitionProgress.animateTo(
-                    targetValue = 1f,
-                    animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
-                )
-                entryTransitionCompleted = true
-            }
+        LaunchedEffect(currentItem?.photo?.uuid) {
+            if (currentItem != null) entryTransitionCompleted = true
         }
 
         // Keep the filmstrip and action controls out of the entry frame budget.
@@ -496,7 +488,7 @@ fun ImageViewerScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        alpha = transitionProgress.value * 0.96f
+                        alpha = 0.96f
                     }
                     .background(Color.Black),
             )
@@ -514,34 +506,6 @@ fun ImageViewerScreen(
             // thumbnail animates from the gallery tile; the pager is revealed underneath it.
             // TextureView video surfaces must not remain inside transformed Compose layers.
             Box(modifier = Modifier.fillMaxSize()) {
-                if (!isCurrentVideo && (!entryTransitionCompleted || dismissingViewer)) {
-                    currentItem?.let { item ->
-                        Image(
-                            painter = rememberEncryptedImagePainter(
-                                data = EncryptedImageRequestData.Thumbnail(
-                                    uuid = item.photo.uuid,
-                                    type = item.photo.type,
-                                ),
-                                placeholder = android.R.color.black,
-                            ),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().graphicsLayer {
-                                val morph = transitionProgress.value
-                                val scaleXFromTile = sourceWidthScale + (1f - sourceWidthScale) * morph
-                                val scaleYFromTile = sourceHeightScale + (1f - sourceHeightScale) * morph
-                                scaleX = scaleXFromTile
-                                scaleY = scaleYFromTile
-                                translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - morph)
-                                translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - morph)
-                                shape = RoundedCornerShape((10f * (1f - morph)).dp)
-                                clip = true
-                                alpha = 1f - morph
-                            },
-                            contentScale = ContentScale.Crop,
-                        )
-                    }
-                }
-
                 val detailsScaleModifier = if (detailsSheetVisible && !isCurrentVideo) {
                     Modifier.graphicsLayer {
                         scaleX = viewerContentScale
@@ -554,16 +518,6 @@ fun ImageViewerScreen(
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
-                        .then(
-                            if (!isCurrentVideo && (!entryTransitionCompleted || dismissingViewer)) {
-                                // Keep the alpha layer only while the image morph is active.
-                                // A persistent graphics layer around live Coil pages can detach
-                                // or invalidate their rendered content after the transition.
-                                Modifier.graphicsLayer { alpha = transitionProgress.value }
-                            } else {
-                                Modifier
-                            }
-                        )
                         .then(detailsScaleModifier),
                     key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
                     beyondViewportPageCount = 1,
@@ -595,13 +549,6 @@ fun ImageViewerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(
-                                if (!isCurrentVideo) {
-                                    Modifier.graphicsLayer { alpha = transitionProgress.value }
-                                } else {
-                                    Modifier
-                                }
-                            )
                             .then(detailsScaleModifier),
                     ) {
                         ImageViewerControls(
