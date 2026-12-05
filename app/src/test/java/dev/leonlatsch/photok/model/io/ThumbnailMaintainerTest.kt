@@ -71,11 +71,11 @@ class ThumbnailMaintainerTest {
     private val photoRepository = mockk<PhotoRepository>()
 
     private val thumbnailGenerator = mockk<ThumbnailGenerator> {
-        coEvery { createFromVault(created.uuid, any()) } answers {
+        coEvery { createFromVault(created.uuid, any(), lowPriority = true) } answers {
             writeCacheFile(ThumbnailFiles.path(created.uuid))
             Result.success(CreatedThumbnail.Existing)
         }
-        coEvery { createFromVault(failing.uuid, any()) } returns Result.failure(Exception("broken"))
+        coEvery { createFromVault(failing.uuid, any(), lowPriority = true) } returns Result.failure(Exception("broken"))
     }
 
     private val maintenance = ThumbnailMaintainer(
