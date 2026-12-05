@@ -112,6 +112,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -916,6 +917,7 @@ private fun TelegramDateFastScrollRail(
             .fillMaxHeight(),
     ) {
         val thumbOffset = (maxHeight - 56.dp).coerceAtLeast(0.dp) * scrollProgress
+        val currentThumbOffset = rememberUpdatedState(thumbOffset)
         val density = LocalDensity.current
 
         Box(
@@ -925,7 +927,7 @@ private fun TelegramDateFastScrollRail(
                     var draggingThumb = false
                     detectDragGestures(
                         onDragStart = { offset ->
-                            val thumbCenter = with(density) { thumbOffset.toPx() + 28.dp.toPx() }
+                            val thumbCenter = with(density) { currentThumbOffset.value.toPx() + 28.dp.toPx() }
                             draggingThumb = abs(offset.y - thumbCenter) <= with(density) { 36.dp.toPx() }
                             if (draggingThumb) {
                                 onDraggingChanged(true)
