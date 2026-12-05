@@ -87,6 +87,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
@@ -142,6 +143,7 @@ fun PhotoQuickPreview(
             null
         }
     }
+    val playerReleased = remember(player) { AtomicBoolean(false) }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -156,14 +158,16 @@ fun PhotoQuickPreview(
         }
         player?.addListener(listener)
         onDispose {
-            player?.removeListener(listener)
-            player?.release()
+            if (playerReleased.compareAndSet(false, true)) {
+                runCatching { player?.removeListener(listener) }
+                runCatching { player?.release() }
+            }
         }
     }
 
     LaunchedEffect(player, videoItem?.internalFileName, fullResolutionPreviewReady) {
         val selectedVideo = videoItem
-        if (fullResolutionPreviewReady && player != null && selectedVideo != null) {
+        if (!playerReleased.get() && fullResolutionPreviewReady && player != null && selectedVideo != null) {
             player.setMediaItem(previewViewModel.createMediaItem(selectedVideo))
             player.prepare()
             player.playWhenReady = true
