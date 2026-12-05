@@ -97,7 +97,6 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
-import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import kotlinx.coroutines.delay
@@ -133,8 +132,10 @@ fun PhotoQuickPreview(
 
     var videoAspectRatio by remember(photoTile.uuid) { mutableFloatStateOf(9f / 16f) }
     var fullResolutionPreviewReady by remember(photoTile.uuid) { mutableStateOf(false) }
-    val player = remember(photoTile.uuid, photoTile.type.isVideo) {
-        if (photoTile.type.isVideo) {
+    // Do not allocate a decoder/player while the preview window is still opening.
+    // The thumbnail remains visible until the opening morph has completed.
+    val player = remember(photoTile.uuid, photoTile.type.isVideo, fullResolutionPreviewReady) {
+        if (photoTile.type.isVideo && fullResolutionPreviewReady) {
             ExoPlayer.Builder(context)
                 .setMediaSourceFactory(previewViewModel.mediaSourceFactory)
                 .build()
@@ -271,10 +272,6 @@ fun PhotoQuickPreview(
             decorFitsSystemWindows = false,
         ),
     ) {
-        if (openProgress.value > 0.001f && finishAlpha < 0.99f) {
-            GlassPopupWindowBlurEffect(32.dp)
-        }
-
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()

@@ -455,6 +455,10 @@ private fun GalleryDateHeader(date: LocalDate) {
     )
 }
 
+private class TileBoundsHolder {
+    var bounds: Rect? = null
+}
+
 private val VideoIconSize = 20.dp
 
 @Composable
@@ -471,17 +475,19 @@ private fun GalleryPhotoTile(
     onOpenPhoto: (PhotoTile, Rect?) -> Unit,
     onLongPress: (Rect?) -> Unit,
 ) {
-    var tileBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
+    // Bounds are only needed when the user long-presses this tile. Keep them in a
+    // non-snapshot holder so scroll/layout passes do not recompose every visible tile.
+    val tileBounds = remember(photoTile.uuid) { TileBoundsHolder() }
     Box(
         modifier = modifier
             .padding(.5.dp)
-            .onGloballyPositioned { tileBounds = it.boundsInWindow() }
+            .onGloballyPositioned { tileBounds.bounds = it.boundsInWindow() }
             .combinedClickable(
                 role = Role.Image,
                 onClick = {
-                    if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds)
+                    if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds.bounds)
                 },
-                onLongClick = { onLongPress(tileBounds) },
+                onLongClick = { onLongPress(tileBounds.bounds) },
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             )
