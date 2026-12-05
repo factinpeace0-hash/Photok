@@ -110,6 +110,9 @@ private val ExpandedMenuHeight = 70.dp
 private val MenuBottomSpacing = 8.dp
 private const val IMAGE_VIEWER_OVERLAY_METADATA = "dev.leonlatsch.photok.imageViewerOverlay"
 
+// Kill switch for glass controls inside the image viewer (see tabEntry).
+private const val VIEWER_GLASS_ENABLED = true
+
 val LocalSelectionModeChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
 val LocalImageViewerOverlayVisible = compositionLocalOf { false }
 val LocalImageViewerOverlayPhotoUuid = compositionLocalOf<String?> { null }
@@ -349,7 +352,11 @@ private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEnt
                 // node containing those very controls (and the viewer media). Doing so can make the
                 // whole viewer content stop drawing while the glass controls stay visible.
                 // So the viewer is not a glass source and its controls use the plain fallback.
-                CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+                // Viewer gets its OWN backdrop. ImageViewerScreen marks only the media layer as the
+                // glass source, so the controls (the glass consumers) are never inside the source.
+                // Set VIEWER_GLASS_ENABLED = false to instantly go back to the plain fallback look.
+                val viewerBackdrop = if (VIEWER_GLASS_ENABLED) rememberGlassBackdrop() else null
+                CompositionLocalProvider(LocalPhotokGlassBackdrop provides viewerBackdrop) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
                     ) {

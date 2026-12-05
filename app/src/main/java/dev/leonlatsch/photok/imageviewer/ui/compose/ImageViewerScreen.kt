@@ -58,6 +58,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -119,6 +121,15 @@ fun ImageViewerScreen(
         val handleUiEvent = viewModel::handleUiEvent
 
         val context = LocalContext.current
+
+        // Only the media layer (black backdrop + pager) is the glass source. The controls are
+        // siblings drawn on top, so glass never samples a layer that contains itself.
+        val viewerGlassBackdrop = LocalPhotokGlassBackdrop.current
+        val viewerGlassSource = if (viewerGlassBackdrop != null) {
+            Modifier.glassBackdrop(viewerGlassBackdrop)
+        } else {
+            Modifier
+        }
 
         val player = remember {
             ExoPlayer.Builder(context)
@@ -484,17 +495,6 @@ fun ImageViewerScreen(
                     }
                 ),
         ) {
-            // Keep the black viewer backdrop on a graphics layer so morph frames
-            // update layer properties instead of recomposing the complete viewer.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = 0.96f
-                    }
-                    .background(Color.Black),
-            )
-
             val root = viewerBounds
             val source = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
             val rootWidthPx = root?.width?.coerceAtLeast(1f) ?: 1f
@@ -517,32 +517,45 @@ fun ImageViewerScreen(
                     Modifier
                 }
 
-                HorizontalPager(
-                    state = pagerState,
+                // GLASS SOURCE: black backdrop + media pager only (controls are NOT inside).
+                Box(
                     modifier = Modifier
-                        .then(detailsScaleModifier),
-                    key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
-                    beyondViewportPageCount = 1,
-                ) { pageIndex ->
-                    val item = uiState.items.getOrNull(pageIndex) ?: return@HorizontalPager
+                        .fillMaxSize()
+                        .then(viewerGlassSource),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = 0.96f)),
+                    )
 
-                    Box {
-                        when (item) {
-                            is ImageViewerItem.Image -> ImageViewerImagePage(
-                                item = item,
-                                isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
-                                uiState = viewerUiState,
-                                handleUiEvent = handleUiEvent,
-                            )
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier
+                            .then(detailsScaleModifier),
+                        key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
+                        beyondViewportPageCount = 1,
+                    ) { pageIndex ->
+                        val item = uiState.items.getOrNull(pageIndex) ?: return@HorizontalPager
 
-                            is ImageViewerItem.Video -> ImageViewerVideoPage(
-                                item = item,
-                                isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
-                                exoPlayerState = exoPlayerState,
-                                player = player,
-                                uiState = viewerUiState,
-                                handleUiEvent = handleUiEvent,
-                            )
+                        Box {
+                            when (item) {
+                                is ImageViewerItem.Image -> ImageViewerImagePage(
+                                    item = item,
+                                    isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
+                                    uiState = viewerUiState,
+                                    handleUiEvent = handleUiEvent,
+                                )
+
+                                is ImageViewerItem.Video -> ImageViewerVideoPage(
+                                    item = item,
+                                    isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
+                                    exoPlayerState = exoPlayerState,
+                                    player = player,
+                                    uiState = viewerUiState,
+                                    handleUiEvent = handleUiEvent,
+                                )
+                            }
                         }
                     }
                 }
