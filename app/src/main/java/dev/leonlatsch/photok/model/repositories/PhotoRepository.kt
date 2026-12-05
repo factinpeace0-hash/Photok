@@ -17,7 +17,12 @@
 package dev.leonlatsch.photok.model.repositories
 
 import android.app.Application
+import android.content.ContentValues
+import android.media.MediaScannerConnection
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import coil.memory.MemoryCache
 import dev.leonlatsch.photok.io.IO
 import dev.leonlatsch.photok.io.VaultCacheStorage
@@ -325,6 +330,108 @@ class PhotoRepository @Inject constructor(
             wrote != -1L && deleted
         } catch (e: IOException) {
             Timber.d("Error exporting file: ${photo.fileName} $e")
+            false
+        }
+    }
+
+    /**
+     * Copies a decrypted vault item into the public media gallery and removes the vault copy
+     * only after the destination has been published successfully.
+     */
+    suspend fun unhidePhotoToGallery(
+        photo: Photo,
+        onProgress: (Float) -> Unit,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val resolver = app.contentResolver
+        var outputUri: Uri? = null
+        var legacyFile: File? = null
+
+        try {
+            val destination = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val collection = if (photo.type.isVideo) {
+                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                } else {
+                    MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                }
+                val relativeDirectory = if (photo.type.isVideo) {
+                    Environment.DIRECTORY_MOVIES
+                } else {
+                    Environment.DIRECTORY_PICTURES
+                }
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
+                    put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
+                    put(MediaStore.MediaColumns.IS_PENDING, 1)
+                }
+                val inserted = resolver.insert(collection, values)
+                    ?: throw IOException("Could not create a media gallery entry.")
+                outputUri = inserted
+                resolver.openOutputStream(inserted, "w")
+                    ?: throw IOException("Could not open the destination file.")
+            } else {
+                @Suppress("DEPRECATION")
+                val publicDirectory = Environment.getExternalStoragePublicDirectory(
+                    if (photo.type.isVideo) Environment.DIRECTORY_MOVIES
+                    else Environment.DIRECTORY_PICTURES,
+                )
+                val directory = File(publicDirectory, "Photok")
+                if (!directory.exists() && !directory.mkdirs()) {
+                    throw IOException("Could not create the Photok gallery folder.")
+                }
+                val requestedFile = File(directory, photo.fileName)
+                val destinationFile = if (requestedFile.exists()) {
+                    File(directory, "${System.currentTimeMillis()}_${photo.fileName}")
+                } else {
+                    requestedFile
+                }
+                legacyFile = destinationFile
+                destinationFile.outputStream()
+            }
+
+            val input = vaultFileStorage.openEncryptedInput(photo.internalFileName)
+                ?: throw IOException("Could not read the encrypted vault file.")
+            input.use { source ->
+                destination.use { target ->
+                    val buffer = ByteArray(64 * 1024)
+                    var copied = 0L
+                    val total = photo.size.coerceAtLeast(1L)
+                    while (true) {
+                        val count = source.read(buffer)
+                        if (count < 0) break
+                        target.write(buffer, 0, count)
+                        copied += count
+                        onProgress((copied.toFloat() / total.toFloat()).coerceIn(0f, 0.98f))
+                    }
+                    target.flush()
+                }
+            }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val publishedValues = ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }
+                outputUri?.let { resolver.update(it, publishedValues, null, null) }
+            } else {
+                legacyFile?.let { file ->
+                    MediaScannerConnection.scanFile(
+                        app,
+                        arrayOf(file.absolutePath),
+                        arrayOf(photo.type.mimeType),
+                        null,
+                    )
+                }
+            }
+
+            if (!safeDeletePhoto(photo)) {
+                throw IOException("The media was copied, but its vault entry could not be removed.")
+            }
+            onProgress(1f)
+            true
+        } catch (error: Exception) {
+            outputUri?.let { resolver.delete(it, null, null) }
+            legacyFile?.delete()
+            Timber.e(error, "Could not unhide vault item ${photo.uuid}")
             false
         }
     }
