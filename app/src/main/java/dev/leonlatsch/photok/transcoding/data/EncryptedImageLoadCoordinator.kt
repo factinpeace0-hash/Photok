@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.transcoding.data
 import android.app.ActivityManager
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
+import coil.request.Priority
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -52,18 +53,33 @@ class EncryptedImageLoadCoordinator @Inject constructor(
         if (activityManager.isLowRamDevice || activityManager.memoryClass <= 192) 2 else 4
     }
     private val permits = Semaphore(maxConcurrent)
+    // Keep one global slot available for foreground work when low-priority prefetch is busy.
+    private val lowPriorityPermits = Semaphore((maxConcurrent - 1).coerceAtLeast(1))
     private val active = AtomicInteger(0)
     private val peakActive = AtomicInteger(0)
     private val completed = AtomicLong(0)
     private val failed = AtomicLong(0)
     private val cancelled = AtomicLong(0)
 
-    suspend fun <T> execute(block: suspend () -> T): T = permits.withPermit {
+    suspend fun <T> execute(
+        priority: Priority = Priority.NORMAL,
+        block: suspend () -> T,
+    ): T {
+        return if (priority == Priority.LOW) {
+            lowPriorityPermits.withPermit {
+                permits.withPermit { executeBlock(block) }
+            }
+        } else {
+            permits.withPermit { executeBlock(block) }
+        }
+    }
+
+    private suspend fun <T> executeBlock(block: suspend () -> T): T {
         val currentActive = active.incrementAndGet()
         peakActive.updateAndGet { previous -> maxOf(previous, currentActive) }
 
         try {
-            block().also { completed.incrementAndGet() }
+            return block().also { completed.incrementAndGet() }
         } catch (error: CancellationException) {
             cancelled.incrementAndGet()
             throw error
