@@ -11,7 +11,6 @@ package dev.leonlatsch.photok.gallery.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateDpAsState
@@ -23,11 +22,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -43,7 +45,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -70,6 +71,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -78,6 +81,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
@@ -91,8 +96,10 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerViewModel
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
-import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
+import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -102,7 +109,6 @@ import kotlin.math.sin
 fun PhotoQuickPreview(
     photoTile: PhotoTile,
     sourceBounds: Rect?,
-    rootBounds: Rect?,
     onDismiss: () -> Unit,
     onOpenFullScreen: (PhotoTile, Rect?) -> Unit,
 ) {
@@ -120,12 +126,17 @@ fun PhotoQuickPreview(
     val photo = currentItem?.photo
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val isFavorite = photoTile.uuid in favoriteIds
     val progressState = unhideProgress?.takeIf { it.photoUuid == photoTile.uuid }
     val isCompact = progressState != null
-    val isUnhiding = isCompact && progressState?.completed == false && progressState?.failed == false
+    val isUnhiding = progressState != null &&
+        progressState.completed.not() &&
+        progressState.failed.not()
+
+    LaunchedEffect(photoTile.uuid) {
+        viewerViewModel.ensurePhotoAvailable(photoTile.uuid)
+    }
 
     var videoAspectRatio by remember(photoTile.uuid) { mutableFloatStateOf(9f / 16f) }
     val player = remember(videoItem?.photo?.uuid) {
@@ -144,7 +155,7 @@ fun PhotoQuickPreview(
                     videoAspectRatio = (
                         videoSize.width.toFloat() * videoSize.pixelWidthHeightRatio /
                             videoSize.height.toFloat()
-                    ).coerceIn(0.35f, 3f)
+                        ).coerceIn(0.35f, 3f)
                 }
             }
         }
@@ -162,321 +173,537 @@ fun PhotoQuickPreview(
             player.playWhenReady = true
         }
     }
-    LaunchedEffect(player, isCompact) {
-        if (isCompact) player?.pause() else player?.play()
+
+    // Keep the same video player alive and playing while the preview becomes the unhide popup.
+    LaunchedEffect(player) {
+        player?.playWhenReady = true
     }
 
-    val openProgress = remember { Animatable(0f) }
+    val openProgress = remember(photoTile.uuid) { Animatable(0f) }
+    var dialogBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     var isClosing by remember(photoTile.uuid) { mutableStateOf(false) }
     var showHeartBurst by remember(photoTile.uuid) { mutableStateOf(false) }
+    var isFinishingUnhide by remember(photoTile.uuid) { mutableStateOf(false) }
 
-    LaunchedEffect(photoTile.uuid) {
-        openProgress.snapTo(0f)
-        openProgress.animateTo(1f, spring(dampingRatio = 0.78f, stiffness = 390f))
+    LaunchedEffect(dialogBounds, photoTile.uuid) {
+        val bounds = dialogBounds ?: return@LaunchedEffect
+        if (bounds.width > 0f && bounds.height > 0f && openProgress.value == 0f) {
+            openProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 390f),
+            )
+        }
     }
 
+    LaunchedEffect(progressState?.completed) {
+        if (progressState?.completed == true && !isClosing) {
+            delay(520L)
+            isFinishingUnhide = true
+            delay(380L)
+            previewViewModel.clearUnhideProgress(photoTile.uuid)
+            onDismiss()
+        }
+    }
+
+    val finishAlpha by animateFloatAsState(
+        targetValue = if (isFinishingUnhide) 1f else 0f,
+        animationSpec = tween(durationMillis = 360),
+        label = "unhide-popup-finish-fade",
+    )
+
     fun closePreview(openFullScreen: Boolean) {
-        if (isClosing || isUnhiding) return
+        if (isClosing || isUnhiding || isFinishingUnhide || showHeartBurst) return
         isClosing = true
-        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+        haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
+        )
         scope.launch {
-            openProgress.animateTo(0f, spring(dampingRatio = 0.88f, stiffness = 460f))
+            openProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 210),
+            )
             previewViewModel.clearUnhideProgress(photoTile.uuid)
             if (openFullScreen) onOpenFullScreen(photoTile, sourceBounds) else onDismiss()
         }
     }
 
     fun addFavoriteAndClose() {
-        if (isClosing || isCompact) return
+        if (isClosing || isCompact || isFinishingUnhide) return
         isClosing = true
-        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
+        haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+        )
         if (!isFavorite) previewViewModel.addToFavorites(photoTile.uuid)
         showHeartBurst = true
         scope.launch {
-            openProgress.animateTo(0f, tween(durationMillis = 330))
-            delay(660L)
+            openProgress.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 330),
+            )
+            delay(1_350L)
+            previewViewModel.clearUnhideProgress(photoTile.uuid)
             onDismiss()
         }
     }
 
-    BackHandler(enabled = !isUnhiding) {
-        closePreview(openFullScreen = false)
+    fun startUnhide() {
+        val target = photo ?: return
+        if (isCompact || isClosing || isFinishingUnhide) return
+        haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+        )
+        previewViewModel.unhide(target)
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val aspectRatio = if (photoTile.type.isVideo) videoAspectRatio else 1f
-        val availableWidth = this.maxWidth * 0.88f
-        val availableHeight = this.maxHeight * 0.64f
-        val expandedWidth = if (availableWidth / availableHeight > aspectRatio) {
-            availableHeight * aspectRatio
-        } else {
-            availableWidth
+    BackHandler(enabled = true) {
+        if (!isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst) {
+            closePreview(openFullScreen = false)
         }
-        val cardWidthTarget = if (isCompact) 132.dp else expandedWidth
-        val cardHeightTarget = cardWidthTarget / aspectRatio
-        val cardWidth by animateDpAsState(
-            cardWidthTarget,
-            spring(dampingRatio = 0.82f, stiffness = 360f),
-            label = "quick-preview-width",
-        )
-        val cardHeight by animateDpAsState(
-            cardHeightTarget,
-            spring(dampingRatio = 0.82f, stiffness = 360f),
-            label = "quick-preview-height",
-        )
-        val progress = openProgress.value
-        val rootLeft = rootBounds?.left ?: 0f
-        val rootTop = rootBounds?.top ?: 0f
-        val rootWidth = rootBounds?.width ?: with(density) { maxWidth.toPx() }
-        val rootHeight = rootBounds?.height ?: with(density) { maxHeight.toPx() }
-        val sourceWidth = sourceBounds?.width ?: 0f
-        val sourceHeight = sourceBounds?.height ?: 0f
-        val destinationWidth = with(density) { cardWidth.toPx() }.coerceAtLeast(1f)
-        val destinationHeight = with(density) { cardHeight.toPx() }.coerceAtLeast(1f)
-        val sourceCenterX = sourceBounds?.center?.x?.minus(rootLeft) ?: rootWidth / 2f
-        val sourceCenterY = sourceBounds?.center?.y?.minus(rootTop) ?: rootHeight / 2f
-        val startScaleX = if (sourceWidth > 0f) {
-            (sourceWidth / destinationWidth).coerceIn(0.05f, 1.5f)
-        } else 1f
-        val startScaleY = if (sourceHeight > 0f) {
-            (sourceHeight / destinationHeight).coerceIn(0.05f, 1.5f)
-        } else 1f
+    }
 
-        Box(
+    Dialog(
+        onDismissRequest = {
+            if (!isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst) {
+                closePreview(openFullScreen = false)
+            }
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        GlassPopupWindowBlurEffect(32.dp)
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.70f * progress))
-                .clickable(
-                    enabled = !isUnhiding && !isClosing,
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { closePreview(openFullScreen = false) },
-                ),
-        )
+                .onGloballyPositioned { dialogBounds = it.boundsInWindow() },
+        ) {
+            val root = dialogBounds
+            val rootLeft = root?.left ?: 0f
+            val rootTop = root?.top ?: 0f
+            val rootWidth = root?.width?.coerceAtLeast(1f)
+                ?: with(LocalDensity.current) { maxWidth.toPx() }
+            val rootHeight = root?.height?.coerceAtLeast(1f)
+                ?: with(LocalDensity.current) { maxHeight.toPx() }
+            val progress = openProgress.value
+            val overlayAlpha = progress * 0.78f * (1f - finishAlpha).coerceIn(0f, 1f)
+            val sourceWidth = sourceBounds?.width ?: 0f
+            val sourceHeight = sourceBounds?.height ?: 0f
 
-        Box(Modifier.fillMaxSize()) {
+            StatusBarBackground(Color.Black.copy(alpha = overlayAlpha))
+            NavigationBarBackground(Color.Black.copy(alpha = overlayAlpha))
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = overlayAlpha))
+                    .clickable(
+                        enabled = !isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst,
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { closePreview(openFullScreen = false) },
+                    ),
+            )
+
+            // 56% of the available width mirrors the reference frame; the 9:16 ratio stays fixed
+            // regardless of the aspect ratio of the selected photo or video.
+            val portraitFrameWidth = minOf(
+                maxWidth * 0.56f,
+                maxHeight * 0.62f * (9f / 16f),
+            )
+            val portraitFrameHeight = portraitFrameWidth * (16f / 9f)
+            val compactPanelWidth = minOf(188.dp, (maxWidth - 32.dp).coerceAtLeast(150.dp))
+            val compactMediaWidth = minOf(76.dp, compactPanelWidth - 44.dp)
+            val compactMediaHeight = compactMediaWidth * (16f / 9f)
+            val compactPanelHeight = if (progressState?.failed == true) 258.dp else 226.dp
+            val normalActionPopupHeight = 116.dp
+
+            val panelWidth by animateDpAsState(
+                targetValue = if (isCompact) compactPanelWidth else portraitFrameWidth,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                label = "preview-panel-width",
+            )
+            val panelHeight by animateDpAsState(
+                targetValue = if (isCompact) compactPanelHeight
+                else portraitFrameHeight + 12.dp + normalActionPopupHeight,
+                animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f),
+                label = "preview-panel-height",
+            )
+            val mediaWidth by animateDpAsState(
+                targetValue = if (isCompact) compactMediaWidth else portraitFrameWidth,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                label = "preview-media-width",
+            )
+            val mediaHeight by animateDpAsState(
+                targetValue = if (isCompact) compactMediaHeight else portraitFrameHeight,
+                animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                label = "preview-media-height",
+            )
+
+            val sourceCenterX = sourceBounds?.center?.x?.minus(rootLeft) ?: rootWidth / 2f
+            val sourceCenterY = sourceBounds?.center?.y?.minus(rootTop) ?: rootHeight / 2f
+            val destinationWidth = with(LocalDensity.current) { portraitFrameWidth.toPx() }.coerceAtLeast(1f)
+            val destinationHeight = with(LocalDensity.current) { portraitFrameHeight.toPx() }.coerceAtLeast(1f)
+            val startScaleX = if (sourceWidth > 0f) {
+                (sourceWidth / destinationWidth).coerceIn(0.05f, 1.5f)
+            } else 1f
+            val startScaleY = if (sourceHeight > 0f) {
+                (sourceHeight / destinationHeight).coerceIn(0.05f, 1.5f)
+            } else 1f
+
             Box(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .width(cardWidth)
-                    .height(cardHeight)
-                    .graphicsLayer {
-                        scaleX = startScaleX + (1f - startScaleX) * progress
-                        scaleY = startScaleY + (1f - startScaleY) * progress
-                        translationX = (sourceCenterX - rootWidth / 2f) * (1f - progress)
-                        translationY = (sourceCenterY - rootHeight / 2f) * (1f - progress)
-                    }
-                    .clip(RoundedCornerShape(25.dp))
-                    .background(Color.Black)
-                    .clickable(
-                        enabled = !isCompact && !isClosing,
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = { closePreview(openFullScreen = true) },
+                    .width(panelWidth)
+                    .height(panelHeight)
+                    .graphicsLayer { alpha = 1f - finishAlpha },
+            ) {
+                AnimatedVisibility(
+                    visible = isCompact,
+                    modifier = Modifier.fillMaxSize(),
+                    enter = fadeIn(tween(220)) + scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 380f),
                     ),
-            ) {
-                val thumbnailRequest = remember(photoTile.uuid, photoTile.type) {
-                    EncryptedImageRequestData.Thumbnail(photoTile.uuid, photoTile.type)
-                }
-                val thumbnailPainter = rememberEncryptedImagePainter(
-                    data = thumbnailRequest,
-                    placeholder = android.R.color.black,
-                    placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
-                )
-                if (photoTile.type.isVideo && player != null) {
-                    ContentFrame(
-                        player = player,
-                        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                        shutter = {
-                            Image(
-                                painter = thumbnailPainter,
-                                contentDescription = photoTile.fileName,
-                                modifier = Modifier.fillMaxSize(),
-                                contentScale = ContentScale.Fit,
-                            )
-                        },
+                    exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.97f, animationSpec = tween(150)),
+                ) {
+                    GlassPopupSurface(
                         modifier = Modifier.fillMaxSize(),
-                    )
-                } else if (!photoTile.type.isVideo && photo != null) {
-                    Image(
-                        painter = rememberEncryptedImagePainter(
-                            data = EncryptedImageRequestData.VaultFile(
-                                internalFileName = photo.internalFileName,
-                                mimeType = photo.type.mimeType,
-                                playAnimation = true,
+                        shape = RoundedCornerShape(25.dp),
+                        blurRadius = 30.dp,
+                    ) {}
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = if (isCompact) 12.dp else 0.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(mediaWidth)
+                            .height(mediaHeight)
+                            .graphicsLayer {
+                                if (!isCompact) {
+                                    val scaleX = startScaleX + (1f - startScaleX) * progress
+                                    val scaleY = startScaleY + (1f - startScaleY) * progress
+                                    scaleX = scaleX
+                                    scaleY = scaleY
+                                    translationX = (sourceCenterX - rootWidth / 2f) * (1f - progress)
+                                    translationY = (sourceCenterY - rootHeight / 2f) * (1f - progress)
+                                }
+                            }
+                            .clip(RoundedCornerShape(27.dp))
+                            .background(Color.Black)
+                            .border(
+                                width = 0.7.dp,
+                                color = Color.White.copy(alpha = 0.52f),
+                                shape = RoundedCornerShape(27.dp),
+                            )
+                            .clickable(
+                                enabled = !isCompact && !isClosing && progress > 0.9f,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { closePreview(openFullScreen = true) },
                             ),
-                            placeholder = android.R.color.black,
-                        ),
-                        contentDescription = photo.fileName,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                } else {
-                    Image(
-                        painter = thumbnailPainter,
-                        contentDescription = photoTile.fileName,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit,
-                    )
-                }
-            }
-
-            AnimatedVisibility(
-                visible = !isCompact && progress > 0.72f,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = cardHeight / 2f + 16.dp),
-                enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 3 }),
-                exit = fadeOut(tween(110)) + slideOutVertically(targetOffsetY = { it / 4 }),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .padding(top = 16.dp)
-                        .width(expandedWidth),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    GlassPopupActionButton(
-                        onClick = ::addFavoriteAndClose,
-                        modifier = Modifier.weight(1f),
-                        primary = true,
                     ) {
-                        Text(
-                            text = if (isFavorite) "♥" else "♡",
-                            fontSize = 21.sp,
-                            color = if (isFavorite) Color(0xFFFF426E) else MaterialTheme.colorScheme.onPrimary,
-                            lineHeight = 21.sp,
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(CoreR.string.quick_preview_add_to_favorite),
-                            maxLines = 1,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
+                        PreviewMediaContent(
+                            photoTile = photoTile,
+                            photo = photo,
+                            player = player,
+                            videoAspectRatio = videoAspectRatio,
                         )
                     }
-                    GlassPopupActionButton(
-                        onClick = {
-                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
-                            photo?.let(previewViewModel::unhide)
-                        },
-                        modifier = Modifier.weight(1f),
-                        enabled = photo != null,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_export),
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            stringResource(CoreR.string.quick_preview_unhide),
-                            maxLines = 1,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
 
-            AnimatedVisibility(
-                visible = isCompact,
-                modifier = Modifier
-                    .align(Alignment.Center)
-                    .offset(y = cardHeight / 2f + 14.dp),
-                enter = fadeIn(tween(160)) + slideInVertically(initialOffsetY = { it / 5 }),
-                exit = fadeOut(tween(120)) + slideOutVertically(targetOffsetY = { it / 5 }),
-            ) {
-                GlassPopupSurface(
-                    modifier = Modifier
-                        .padding(top = 14.dp)
-                        .widthIn(min = 178.dp, max = 244.dp)
-                        .animateContentSize(),
-                    shape = RoundedCornerShape(22.dp),
-                    blurRadius = 14.dp,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    if (isCompact) {
+                        Spacer(Modifier.height(9.dp))
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            progressState?.completed == true -> Color(0xFF55D99A)
-                                            progressState?.failed == true -> MaterialTheme.colorScheme.error
-                                            else -> Color(0xFFFFB35C)
-                                        }
-                                    ),
-                            )
-                            Text(
-                                text = when {
-                                    progressState?.completed == true -> stringResource(R.string.common_done)
-                                    progressState?.failed == true -> stringResource(R.string.common_error)
-                                    else -> stringResource(R.string.export_exporting)
-                                },
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                (progressState?.progress?.times(100f)?.toInt() ?: 0).toString() + "%",
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        LiquidProgressBar(progressState?.progress ?: 0f)
-                        if (progressState?.failed == true) {
-                            TextButton(
-                                onClick = { photo?.let(previewViewModel::unhide) },
-                                modifier = Modifier.align(Alignment.End),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text(stringResource(R.string.common_try_again))
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(
+                                            when {
+                                                progressState?.completed == true -> Color(0xFF55D99A)
+                                                progressState?.failed == true -> MaterialTheme.colorScheme.error
+                                                else -> Color(0xFFFFB35C)
+                                            },
+                                        ),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    text = when {
+                                        progressState?.completed == true -> stringResource(R.string.common_done)
+                                        progressState?.failed == true -> stringResource(R.string.common_error)
+                                        else -> stringResource(R.string.export_exporting)
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    "${(progressState?.progress?.times(100f)?.toInt() ?: 0)}%",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            LiquidProgressBar(progressState?.progress ?: 0f)
+
+                            if (progressState?.failed == true) {
+                                TextButton(
+                                    onClick = { photo?.let(previewViewModel::unhide) },
+                                    modifier = Modifier.align(Alignment.End),
+                                ) {
+                                    Text(stringResource(R.string.common_try_again))
+                                }
+                            }
+                        }
+                    } else {
+                        Spacer(Modifier.height(12.dp))
+                        AnimatedVisibility(
+                            visible = progress > 0.90f && !isFinishingUnhide,
+                            enter = fadeIn(tween(180)) + slideInVertically(
+                                initialOffsetY = { it / 4 },
+                                animationSpec = tween(230),
+                            ),
+                            exit = fadeOut(tween(120)) + slideOutVertically(
+                                targetOffsetY = { it / 5 },
+                                animationSpec = tween(130),
+                            ),
+                        ) {
+                            GlassPopupSurface(
+                                modifier = Modifier.width(minOf(portraitFrameWidth * 0.92f, 238.dp)),
+                                shape = RoundedCornerShape(21.dp),
+                                blurRadius = 30.dp,
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+                                    verticalArrangement = Arrangement.spacedBy(1.dp),
+                                ) {
+                                    AnimatedVisibility(
+                                        visible = progress > 0.90f,
+                                        enter = fadeIn(tween(180, delayMillis = 70)) + slideInVertically(
+                                            initialOffsetY = { it / 3 },
+                                            animationSpec = tween(230, delayMillis = 70),
+                                        ),
+                                    ) {
+                                        PreviewActionRow(
+                                            label = stringResource(CoreR.string.quick_preview_add_to_favorite),
+                                            onClick = ::addFavoriteAndClose,
+                                            icon = {
+                                                Text(
+                                                    "♡",
+                                                    fontSize = 22.sp,
+                                                    color = Color(0xFFFF6B91),
+                                                    lineHeight = 22.sp,
+                                                )
+                                            },
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp)
+                                            .height(0.7.dp)
+                                            .background(Color.White.copy(alpha = 0.16f)),
+                                    )
+
+                                    AnimatedVisibility(
+                                        visible = progress > 0.90f,
+                                        enter = fadeIn(tween(180, delayMillis = 210)) + slideInVertically(
+                                            initialOffsetY = { it / 3 },
+                                            animationSpec = tween(230, delayMillis = 210),
+                                        ),
+                                    ) {
+                                        PreviewActionRow(
+                                            label = stringResource(CoreR.string.quick_preview_unhide),
+                                            onClick = ::startUnhide,
+                                            enabled = photo != null,
+                                            icon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_export),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = Color.White.copy(alpha = 0.92f),
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-        }
 
-        HeartBurst(visible = showHeartBurst)
+            if (showHeartBurst) {
+                HeartBurst(visible = true)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewMediaContent(
+    photoTile: PhotoTile,
+    photo: dev.leonlatsch.photok.model.database.entity.Photo?,
+    player: ExoPlayer?,
+    videoAspectRatio: Float,
+) {
+    val thumbnailRequest = remember(photoTile.uuid, photoTile.type) {
+        EncryptedImageRequestData.Thumbnail(photoTile.uuid, photoTile.type)
+    }
+    val thumbnailPainter = rememberEncryptedImagePainter(
+        data = thumbnailRequest,
+        placeholder = android.R.color.black,
+        placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (photoTile.type.isVideo && player != null) {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val frameAspect = maxWidth.value / maxHeight.value.coerceAtLeast(1f)
+                val mediaWidth = if (videoAspectRatio > frameAspect) {
+                    maxWidth
+                } else {
+                    maxHeight * videoAspectRatio
+                }
+                val mediaHeight = mediaWidth / videoAspectRatio.coerceAtLeast(0.1f)
+                ContentFrame(
+                    player = player,
+                    surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                    shutter = {
+                        Image(
+                            painter = thumbnailPainter,
+                            contentDescription = photoTile.fileName,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Fit,
+                        )
+                    },
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .width(mediaWidth)
+                        .height(mediaHeight),
+                )
+            }
+        } else if (!photoTile.type.isVideo && photo != null) {
+            Image(
+                painter = rememberEncryptedImagePainter(
+                    data = EncryptedImageRequestData.VaultFile(
+                        internalFileName = photo.internalFileName,
+                        mimeType = photo.type.mimeType,
+                        playAnimation = true,
+                    ),
+                    placeholder = android.R.color.black,
+                ),
+                contentDescription = photo.fileName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        } else {
+            Image(
+                painter = thumbnailPainter,
+                contentDescription = photoTile.fileName,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PreviewActionRow(
+    label: String,
+    onClick: () -> Unit,
+    enabled: Boolean = true,
+    icon: @Composable () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(45.dp)
+            .clip(RoundedCornerShape(15.dp))
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onClick,
+            )
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(11.dp),
+    ) {
+        icon()
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.42f),
+        )
     }
 }
 
 @Composable
 private fun HeartBurst(visible: Boolean) {
-    val xOffsets = listOf(-74f, -49f, -24f, 6f, 33f, 59f, 83f)
-    val yHeights = listOf(160f, 206f, 148f, 226f, 185f, 230f, 170f)
-    val rotations = listOf(-18f, 13f, -9f, 21f, -22f, 11f, -6f)
+    if (!visible) return
 
-    Box(Modifier.fillMaxSize()) {
-        xOffsets.indices.forEach { index ->
+    val xFractions = listOf(
+        -0.42f, -0.34f, -0.26f, -0.18f, -0.10f, -0.02f, 0.06f, 0.14f,
+        0.22f, 0.30f, 0.38f, -0.37f, -0.20f, -0.03f, 0.17f, 0.35f,
+    )
+    val heights = listOf(
+        0.72f, 0.88f, 0.79f, 0.94f, 0.68f, 0.84f, 0.98f, 0.76f,
+        0.91f, 0.70f, 0.86f, 0.99f, 0.73f, 0.90f, 0.81f, 0.96f,
+    )
+    val sizes = listOf(17, 25, 20, 31, 22, 28, 18, 33, 23, 19, 29, 21, 34, 18, 27, 22)
+    val rotations = listOf(-17f, 12f, -8f, 20f, -24f, 11f, -12f, 18f, -19f, 9f, -14f, 22f, -7f, 16f, -21f, 10f)
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        xFractions.indices.forEach { index ->
             val rise by animateFloatAsState(
-                targetValue = if (visible) 1f else 0f,
-                animationSpec = tween(durationMillis = 720, delayMillis = index * 36),
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 1_080, delayMillis = index * 34),
                 label = "favorite-heart-rise-$index",
             )
+            val fadeIn = ((rise - 0.02f) / 0.20f).coerceIn(0f, 1f)
+            val fadeOut = (1f - ((rise - 0.78f) / 0.22f).coerceIn(0f, 1f))
+            val drift = sin(rise * PI * 2 + index) * 11f
             Text(
                 text = "♥",
                 color = Color(0xFFFF426E),
-                fontSize = 20.sp,
+                fontSize = sizes[index].sp,
                 modifier = Modifier
-                    .align(Alignment.Center)
+                    .align(Alignment.BottomCenter)
                     .offset(
-                        x = (xOffsets[index] + sin(rise * PI * 2 + index) * 13f).dp,
-                        y = (86f - yHeights[index] * rise).dp,
+                        x = maxWidth * xFractions[index] + drift.dp,
+                        y = -(maxHeight * heights[index] * rise),
                     )
                     .graphicsLayer {
-                        alpha = (1f - rise).coerceIn(0f, 1f)
+                        alpha = (fadeIn * fadeOut).coerceIn(0f, 1f)
                         rotationZ = rotations[index] * rise
-                        scaleX = 0.75f + rise * 0.45f
-                        scaleY = 0.75f + rise * 0.45f
+                        scaleX = 0.72f + rise * 0.52f
+                        scaleY = 0.72f + rise * 0.52f
                     },
             )
         }

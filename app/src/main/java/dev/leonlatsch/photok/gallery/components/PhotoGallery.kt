@@ -64,7 +64,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -129,7 +128,6 @@ fun PhotoGallery(
     val scope = rememberCoroutineScope()
     var previewPhoto by remember { mutableStateOf<PhotoTile?>(null) }
     var previewSourceBounds by remember { mutableStateOf<Rect?>(null) }
-    var galleryBounds by remember { mutableStateOf<Rect?>(null) }
 
     // Hide magic fab menu when multi selection active
     LaunchedEffect(multiSelectionState.isActive.value) {
@@ -139,14 +137,10 @@ fun PhotoGallery(
     }
 
     Box(
-        modifier = modifier
-            .fillMaxSize()
-            .onGloballyPositioned { galleryBounds = it.boundsInWindow() },
+        modifier = modifier.fillMaxSize(),
     ) {
         PhotoGrid(
-            modifier = Modifier
-                .fillMaxWidth()
-                .blur(if (previewPhoto != null) 10.dp else 0.dp),
+            modifier = Modifier.fillMaxWidth(),
             photos = photos,
             multiSelectionState = multiSelectionState,
             openPhoto = onOpenPhoto,
@@ -288,7 +282,6 @@ fun PhotoGallery(
             PhotoQuickPreview(
                 photoTile = tile,
                 sourceBounds = previewSourceBounds,
-                rootBounds = galleryBounds,
                 onDismiss = {
                     previewPhoto = null
                     previewSourceBounds = null
