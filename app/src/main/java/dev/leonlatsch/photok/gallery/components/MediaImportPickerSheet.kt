@@ -1127,6 +1127,7 @@ private fun MediaGridTile(
     onToggleSelection: () -> Unit,
 ) {
     var tileBounds by remember(item.id) { mutableStateOf(Rect.Zero) }
+    val cachedThumbnail = remember(item.uri) { DeviceMediaThumbnailCache.get(item.uri) }
     DisposableEffect(item.id) {
         onDispose { onBoundsChanged(item.id, null) }
     }
@@ -1163,6 +1164,13 @@ private fun MediaGridTile(
     ) {
         if (item.isVideo) {
             VideoThumbnailImage(item = item, modifier = Modifier.fillMaxSize())
+        } else if (cachedThumbnail != null && !cachedThumbnail.isRecycled) {
+            Image(
+                bitmap = cachedThumbnail.asImageBitmap(),
+                contentDescription = item.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             AsyncImage(
                 model = item.uri,
@@ -1452,53 +1460,14 @@ private fun VideoThumbnailImage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = null, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            var thumbnail: Bitmap? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    thumbnail = context.contentResolver.loadThumbnail(
-                        item.uri,
-                        Size(640, 640),
-                        CancellationSignal(),
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Fall through to a decoded frame if the media provider has no cached thumbnail.
-                }
-            } else {
-                try {
-                    thumbnail = MediaStore.Video.Thumbnails.getThumbnail(
-                        context.contentResolver,
-                        item.id,
-                        MediaStore.Video.Thumbnails.MINI_KIND,
-                        null,
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Use MediaMetadataRetriever below on providers without thumbnail rows.
-                }
+    val bitmap by produceState<Bitmap?>(
+        initialValue = DeviceMediaThumbnailCache.get(item.uri),
+        item.uri,
+    ) {
+        if (value == null) {
+            value = loadDeviceMediaThumbnail(context, item)?.also { thumbnail ->
+                DeviceMediaThumbnailCache.put(item.uri, thumbnail)
             }
-
-            if (thumbnail == null) {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, item.uri)
-                    thumbnail = retriever.getFrameAtTime(
-                        1_000_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    thumbnail = null
-                } finally {
-                    runCatching { retriever.release() }
-                }
-            }
-            thumbnail
         }
     }
 
