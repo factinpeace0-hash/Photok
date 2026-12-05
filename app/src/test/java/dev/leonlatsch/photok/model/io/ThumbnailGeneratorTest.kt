@@ -28,6 +28,7 @@ import dev.leonlatsch.photok.encryption.domain.crypto.CbcCryptoEngine
 import dev.leonlatsch.photok.encryption.domain.crypto.KeyGen
 import dev.leonlatsch.photok.encryption.domain.models.VaultSession
 import dev.leonlatsch.photok.io.VaultCacheStorage
+import dev.leonlatsch.photok.transcoding.data.EncryptedImageLoadCoordinator
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -44,7 +45,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class ThumbnailGeneratorTest {
@@ -73,11 +73,14 @@ class ThumbnailGeneratorTest {
         encryptedImageLoader = { encryptedImageLoader },
         imageLoader = mockk(),
         vaultCacheStorage = vaultCacheStorage,
+        loadCoordinator = EncryptedImageLoadCoordinator(app),
     )
 
     @After
     fun tearDown() {
-        File(app.cacheDir, ThumbnailFiles.DIR).deleteRecursively()
+        // Thumbnails now live under noBackupFilesDir, not cacheDir. Remove both locations
+        // through the storage abstraction so each Robolectric test starts with an empty cache.
+        vaultCacheStorage.deleteDir(ThumbnailFiles.DIR)
     }
 
     @Test
@@ -100,6 +103,72 @@ class ThumbnailGeneratorTest {
 
         assertEquals(CreatedThumbnail.Existing, result)
         coVerify(exactly = 0) { encryptedImageLoader.execute(any()) }
+    }
+
+    @Test
+    fun `bitmap is recycled when encrypted thumbnail cache write fails`() = runTest {
+        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val loader = mockk<ImageLoader> {
+            coEvery { execute(any()) } coAnswers {
+                SuccessResult(
+                    drawable = BitmapDrawable(app.resources, bitmap),
+                    request = firstArg<ImageRequest>(),
+                    dataSource = DataSource.MEMORY,
+                )
+            }
+        }
+        val storageWithoutSession = VaultCacheStorage(
+            sessionRepository = mockk { every { get() } returns null },
+            cryptoEngine = CbcCryptoEngine(),
+            app = app,
+        )
+        val generatorWithoutSession = ThumbnailGenerator(
+            context = app,
+            encryptedImageLoader = { loader },
+            imageLoader = mockk(),
+            vaultCacheStorage = storageWithoutSession,
+            loadCoordinator = EncryptedImageLoadCoordinator(app),
+        )
+
+        val result = generatorWithoutSession.createFromVault("write-failure", PhotoType.JPEG)
+
+        assertTrue(result.isFailure)
+        assertTrue(bitmap.isRecycled)
+    }
+
+    @Test
+    fun `import bitmap is recycled when encrypted cache write fails`() = runTest {
+        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val loader = mockk<ImageLoader> {
+            coEvery { execute(any()) } coAnswers {
+                SuccessResult(
+                    drawable = BitmapDrawable(app.resources, bitmap),
+                    request = firstArg<ImageRequest>(),
+                    dataSource = DataSource.MEMORY,
+                )
+            }
+        }
+        val storageWithoutSession = VaultCacheStorage(
+            sessionRepository = mockk { every { get() } returns null },
+            cryptoEngine = CbcCryptoEngine(),
+            app = app,
+        )
+        val generatorWithoutSession = ThumbnailGenerator(
+            context = app,
+            encryptedImageLoader = { mockk() },
+            imageLoader = loader,
+            vaultCacheStorage = storageWithoutSession,
+            loadCoordinator = EncryptedImageLoadCoordinator(app),
+        )
+
+        val result = generatorWithoutSession.createFromImport(
+            uuid = "import-write-failure",
+            data = byteArrayOf(1),
+            isVideo = false,
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(bitmap.isRecycled)
     }
 
     @Test

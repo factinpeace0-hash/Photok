@@ -38,6 +38,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
+import dev.leonlatsch.photok.transcoding.compose.model.withPriority
 
 /**
  * Coil 2-compatible layout-backed resolver. Requests wait for measured constraints and decode
@@ -88,12 +90,13 @@ fun rememberEncryptedImagePainter(
     @DrawableRes placeholder: Int = R.color.lightGray,
     placeholderMemoryCacheKey: String? = null,
     sizeResolver: SizeResolver? = null,
+    priority: EncryptedImageLoadPriority = EncryptedImageLoadPriority.NORMAL,
 ): AsyncImagePainter {
     val context = LocalContext.current
 
     return rememberAsyncImagePainter(
         model = ImageRequest.Builder(context)
-            .data(data)
+            .data(data.withPriority(priority))
             .placeholder(placeholder)
             .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
             .apply {

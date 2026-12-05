@@ -34,13 +34,13 @@ import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.model.database.entity.internalFileName
 import dev.leonlatsch.photok.model.database.entity.internalVideoPreviewFileName
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.data.EncryptedImageLoadCoordinator
 import dev.leonlatsch.photok.transcoding.di.EncryptedImageLoader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -49,7 +49,6 @@ import javax.inject.Singleton
 private const val THUMBNAIL_SIZE = 720
 private const val THUMBNAIL_QUALITY = 80
 
-private const val MAX_PARALLEL_CREATIONS_FROM_VAULT = 2
 private const val LOCK_STRIPES = 64
 
 sealed interface CreatedThumbnail {
@@ -58,7 +57,7 @@ sealed interface CreatedThumbnail {
 }
 
 /**
- * Creates thumbnails in the cache dir. Never creates the same thumbnail twice at the same time.
+ * Creates thumbnails in the persistent encrypted cache. Never creates the same thumbnail twice at the same time.
  *
  * A thumbnail that could not be created from the vault is not tried again until [forgetFailures].
  */
@@ -72,7 +71,6 @@ class ThumbnailGenerator @Inject constructor(
 ) {
 
     private val locks = List(LOCK_STRIPES) { Mutex() }
-    private val creationsFromVault = Semaphore(MAX_PARALLEL_CREATIONS_FROM_VAULT)
     private val failedUuids = ConcurrentHashMap.newKeySet<String>()
 
     /**
@@ -82,51 +80,64 @@ class ThumbnailGenerator @Inject constructor(
         uuid: String,
         type: PhotoType,
         lowPriority: Boolean = false,
-    ): Result<CreatedThumbnail> {
-        val create = suspend {
-            lockFor(uuid).withLock {
-                if (vaultCacheStorage.encryptedFileExists(ThumbnailFiles.path(uuid))) {
-                    return@withLock Result.success(CreatedThumbnail.Existing)
-                }
+    ): Result<CreatedThumbnail> = lockFor(uuid).withLock {
+        if (vaultCacheStorage.encryptedFileExists(ThumbnailFiles.path(uuid))) {
+            return@withLock Result.success(CreatedThumbnail.Existing)
+        }
 
-                if (uuid in failedUuids) {
-                    return@withLock Result.failure(IllegalStateException("Creating the thumbnail of $uuid failed before"))
-                }
+        if (uuid in failedUuids) {
+            return@withLock Result.failure(
+                IllegalStateException("Creating the thumbnail of $uuid failed before"),
+            )
+        }
 
-                creationsFromVault.withPermit {
-                    val sourceFileName = if (type.isVideo) {
-                        internalVideoPreviewFileName(uuid)
-                    } else {
-                        internalFileName(uuid)
-                    }
+        val priority = if (lowPriority) {
+            EncryptedImageLoadPriority.LOW
+        } else {
+            EncryptedImageLoadPriority.NORMAL
+        }
 
-                    val request = ImageRequest.Builder(context)
-                        .data(
-                            EncryptedImageRequestData.VaultFile(
-                                internalFileName = sourceFileName,
-                                mimeType = type.mimeType,
-                            )
-                        )
-                        .thumbnailSize()
-                        .memoryCachePolicy(CachePolicy.DISABLED)
-                        .build()
+        loadCoordinator.execute(priority) {
+            val sourceFileName = if (type.isVideo) {
+                internalVideoPreviewFileName(uuid)
+            } else {
+                internalFileName(uuid)
+            }
 
-                    val decoded = decode(encryptedImageLoader.get(), request)
-                    decoded.mapCatching { bitmap ->
-                        try {
-                            write(uuid, bitmap)
-                            CreatedThumbnail.New(bitmap)
-                        } catch (error: Throwable) {
-                            if (!bitmap.isRecycled) bitmap.recycle()
-                            throw error
-                        }
-                    }.onFailure {
-                        failedUuids += uuid
-                    }
-                }
+            val request = ImageRequest.Builder(context)
+                .data(
+                    EncryptedImageRequestData.VaultFile(
+                        internalFileName = sourceFileName,
+                        mimeType = type.mimeType,
+                        priority = priority,
+                    ),
+                )
+                .thumbnailSize()
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .build()
+
+            val decoded = decode(encryptedImageLoader.get(), request)
+            if (decoded.isFailure) {
+                val error = decoded.exceptionOrNull()
+                    ?: IllegalStateException("Could not decode thumbnail")
+                if (error is CancellationException) throw error
+                failedUuids += uuid
+                return@execute Result.failure(error)
+            }
+
+            val bitmap = decoded.getOrThrow()
+            try {
+                write(uuid, bitmap)
+                Result.success(CreatedThumbnail.New(bitmap))
+            } catch (error: CancellationException) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                throw error
+            } catch (error: Throwable) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                failedUuids += uuid
+                Result.failure(error)
             }
         }
-        return if (lowPriority) loadCoordinator.executeLowPriority(create) else create()
     }
 
     fun forgetFailures() {
@@ -146,12 +157,23 @@ class ThumbnailGenerator @Inject constructor(
                 .apply { if (isVideo) videoFramePercent(0.5) }
                 .build()
 
-            decode(imageLoader, request).mapCatching { bitmap ->
-                try {
-                    write(uuid, bitmap)
-                } finally {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                }
+            val decoded = decode(imageLoader, request)
+            if (decoded.isFailure) {
+                val error = decoded.exceptionOrNull() ?: IllegalStateException("Could not decode imported thumbnail")
+                if (error is CancellationException) throw error
+                return@withLock Result.failure(error)
+            }
+
+            val bitmap = decoded.getOrThrow()
+            try {
+                write(uuid, bitmap)
+                Result.success(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                Result.failure(error)
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         }
 
@@ -176,7 +198,11 @@ class ThumbnailGenerator @Inject constructor(
             ?: error("Could not open $tmpPath")
 
         try {
-            output.use { bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it) }
+            output.use {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it)) {
+                    "Could not compress thumbnail $uuid"
+                }
+            }
         } catch (e: Exception) {
             vaultCacheStorage.deleteEncryptedFile(tmpPath)
             throw e
@@ -186,6 +212,6 @@ class ThumbnailGenerator @Inject constructor(
             vaultCacheStorage.deleteEncryptedFile(tmpPath)
             error("Could not rename $tmpPath")
         }
-        vaultCacheStorage.trimCache()
+        // VaultCacheStorage trims as part of the successful atomic rename.
     }
 }

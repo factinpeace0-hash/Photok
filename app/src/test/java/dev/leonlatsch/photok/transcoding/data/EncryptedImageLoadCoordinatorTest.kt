@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.transcoding.data
 
 import android.app.Application
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -64,7 +65,7 @@ class EncryptedImageLoadCoordinatorTest {
 
         (0 until requestCount).map {
             async {
-                coordinator.executeLowPriority {
+                coordinator.execute(EncryptedImageLoadPriority.LOW) {
                     delay(10)
                 }
             }
@@ -81,7 +82,7 @@ class EncryptedImageLoadCoordinatorTest {
         val releaseLow = CompletableDeferred<Unit>()
 
         val lowPriority = launch {
-            coordinator.executeLowPriority {
+            coordinator.execute(EncryptedImageLoadPriority.LOW) {
                 lowStarted.complete(Unit)
                 releaseLow.await()
             }
@@ -89,12 +90,113 @@ class EncryptedImageLoadCoordinatorTest {
         lowStarted.await()
 
         val foreground = async {
-            coordinator.execute { "foreground-loaded" }
+            coordinator.execute(EncryptedImageLoadPriority.HIGH) { "foreground-loaded" }
         }
 
         assertEquals("foreground-loaded", withTimeout(1_000) { foreground.await() })
         releaseLow.complete(Unit)
         lowPriority.join()
+    }
+
+    @Test
+    fun `queued encrypted requests run in priority order`() = runTest {
+        val coordinator = EncryptedImageLoadCoordinator(app)
+        val initialCount = coordinator.snapshot().maxConcurrent
+        val enteredInitialLoads = java.util.concurrent.atomic.AtomicInteger(0)
+        val allInitialLoadsEntered = CompletableDeferred<Unit>()
+        val releaseOneInitialLoad = CompletableDeferred<Unit>()
+        val keepOtherInitialLoadsActive = CompletableDeferred<Unit>()
+
+        val initialLoads = (0 until initialCount).map { index ->
+            launch {
+                coordinator.execute(EncryptedImageLoadPriority.NORMAL) {
+                    if (enteredInitialLoads.incrementAndGet() == initialCount) {
+                        allInitialLoadsEntered.complete(Unit)
+                    }
+                    if (index == 0) releaseOneInitialLoad.await()
+                    else keepOtherInitialLoadsActive.await()
+                }
+            }
+        }
+        allInitialLoadsEntered.await()
+
+        val order = mutableListOf<String>()
+        val started = listOf("immediate", "high", "normal", "low")
+            .associateWith { CompletableDeferred<Unit>() }
+        val release = listOf("immediate", "high", "normal", "low")
+            .associateWith { CompletableDeferred<Unit>() }
+        val queuedRequests = listOf(
+            "low" to EncryptedImageLoadPriority.LOW,
+            "normal" to EncryptedImageLoadPriority.NORMAL,
+            "high" to EncryptedImageLoadPriority.HIGH,
+            "immediate" to EncryptedImageLoadPriority.IMMEDIATE,
+        ).map { (name, priority) ->
+            launch {
+                coordinator.execute(priority) {
+                    order += name
+                    started.getValue(name).complete(Unit)
+                    release.getValue(name).await()
+                }
+            }
+        }
+
+        withTimeout(1_000) {
+            while (coordinator.snapshot().queued != 4) yield()
+        }
+        releaseOneInitialLoad.complete(Unit)
+        started.getValue("immediate").await()
+        assertEquals(listOf("immediate"), order)
+        release.getValue("immediate").complete(Unit)
+
+        started.getValue("high").await()
+        assertEquals(listOf("immediate", "high"), order)
+        release.getValue("high").complete(Unit)
+
+        started.getValue("normal").await()
+        assertEquals(listOf("immediate", "high", "normal"), order)
+        release.getValue("normal").complete(Unit)
+
+        started.getValue("low").await()
+        assertEquals(listOf("immediate", "high", "normal", "low"), order)
+        release.getValue("low").complete(Unit)
+
+        queuedRequests.forEach { it.join() }
+        keepOtherInitialLoadsActive.complete(Unit)
+        initialLoads.forEach { it.join() }
+    }
+
+    @Test
+    fun `cancelled queued requests are removed without leaking a slot`() = runTest {
+        val coordinator = EncryptedImageLoadCoordinator(app)
+        val activeCount = coordinator.snapshot().maxConcurrent
+        val entered = java.util.concurrent.atomic.AtomicInteger(0)
+        val allActiveEntered = CompletableDeferred<Unit>()
+        val releaseActive = CompletableDeferred<Unit>()
+
+        val activeLoads = (0 until activeCount).map {
+            launch {
+                coordinator.execute(EncryptedImageLoadPriority.HIGH) {
+                    if (entered.incrementAndGet() == activeCount) allActiveEntered.complete(Unit)
+                    releaseActive.await()
+                }
+            }
+        }
+        allActiveEntered.await()
+
+        val queued = launch {
+            coordinator.execute(EncryptedImageLoadPriority.LOW) { }
+        }
+        withTimeout(1_000) {
+            while (coordinator.snapshot().queued == 0) yield()
+        }
+        queued.cancelAndJoin()
+        releaseActive.complete(Unit)
+        activeLoads.forEach { it.join() }
+
+        assertEquals(1L, coordinator.snapshot().cancelled)
+        assertEquals(0, coordinator.snapshot().queued)
+        coordinator.execute { }
+        assertEquals(activeCount.toLong() + 1L, coordinator.snapshot().completed)
     }
 
     @Test

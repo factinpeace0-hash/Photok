@@ -95,6 +95,7 @@ import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
@@ -582,6 +583,7 @@ private fun PreviewMediaContent(
         data = thumbnailRequest,
         placeholder = android.R.color.black,
         placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
+        priority = EncryptedImageLoadPriority.IMMEDIATE,
     )
 
     Box(
@@ -627,6 +629,7 @@ private fun PreviewMediaContent(
                     ),
                     placeholder = android.R.color.black,
                     sizeResolver = fullResolutionSizeResolver,
+                    priority = EncryptedImageLoadPriority.IMMEDIATE,
                 ),
                 contentDescription = photo.fileName,
                 modifier = Modifier.fillMaxSize(),
