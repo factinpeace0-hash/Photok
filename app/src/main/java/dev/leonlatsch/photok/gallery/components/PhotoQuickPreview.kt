@@ -46,9 +46,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -197,7 +194,7 @@ fun PhotoQuickPreview(
         showHeartBurst = true
         scope.launch {
             openProgress.animateTo(0f, tween(durationMillis = 330))
-            delay(420L)
+            delay(660L)
             onDismiss()
         }
     }
@@ -342,10 +339,11 @@ fun PhotoQuickPreview(
                         modifier = Modifier.weight(1f),
                         primary = true,
                     ) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
+                        Text(
+                            text = if (isFavorite) "♥" else "♡",
+                            fontSize = 21.sp,
+                            color = if (isFavorite) Color(0xFFFF426E) else MaterialTheme.colorScheme.onPrimary,
+                            lineHeight = 21.sp,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
@@ -463,10 +461,10 @@ private fun HeartBurst(visible: Boolean) {
                 animationSpec = tween(durationMillis = 720, delayMillis = index * 36),
                 label = "favorite-heart-rise-$index",
             )
-            Icon(
-                imageVector = Icons.Filled.Favorite,
-                contentDescription = null,
-                tint = Color(0xFFFF426E),
+            Text(
+                text = "♥",
+                color = Color(0xFFFF426E),
+                fontSize = 20.sp,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .offset(
