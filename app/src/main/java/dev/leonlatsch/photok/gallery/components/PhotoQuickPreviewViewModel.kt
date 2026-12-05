@@ -12,6 +12,7 @@ import androidx.lifecycle.viewModelScope
 import android.app.Application
 import android.net.Uri
 import androidx.media3.common.MediaItem
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -36,6 +37,7 @@ data class QuickPreviewUnhideProgress(
     val failed: Boolean = false,
 )
 
+@OptIn(UnstableApi::class)
 @HiltViewModel
 class PhotoQuickPreviewViewModel @Inject constructor(
     private val albumRepository: AlbumRepository,
