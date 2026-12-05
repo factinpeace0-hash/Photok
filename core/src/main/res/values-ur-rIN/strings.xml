@@ -485,4 +485,7 @@
     <string name="recovery_phrase_copied_description">اسے اس فون کے باہر کسی محفوظ جگہ پیسٹ کریں</string> <!-- TODO: machine translated | EN: Paste it somewhere safe outside this phone -->
     <string name="recovery_phrase_screenshot_title">اسکرین شاٹ لے لیا گیا</string> <!-- TODO: machine translated | EN: Screenshot taken -->
     <string name="recovery_phrase_screenshot_description">اسے اپنے اسکرین شاٹس البم میں دیکھیں</string> <!-- TODO: machine translated | EN: Look for it in your Screenshots album -->
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">پسندیدہ میں شامل کریں</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">ظاہر کریں</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
