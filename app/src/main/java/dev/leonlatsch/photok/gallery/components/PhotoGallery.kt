@@ -81,6 +81,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
+import coil.request.Priority
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -509,6 +510,7 @@ private fun GalleryPhotoTile(
                 painter = rememberEncryptedImagePainter(
                     data = requestData,
                     sizeResolver = sizeResolver,
+                    priority = Priority.HIGH,
                 ),
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
