@@ -21,6 +21,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -63,6 +64,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
     private var activeSlots = 0
     private var activeLowPriority = 0
 
+    private val queued = AtomicInteger(0)
     private val active = AtomicInteger(0)
     private val peakActive = AtomicInteger(0)
     private val completed = AtomicLong(0)
@@ -99,7 +101,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
                 executeBlock(block)
             }
         } finally {
-            release(waiter)
+            withContext(NonCancellable) { release(waiter) }
         }
     }
 
@@ -107,6 +109,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
         val waiter = Waiter(priority, sequence.incrementAndGet())
         queueMutex.withLock {
             waiters += waiter
+            queued.incrementAndGet()
             waiters.sortWith(
                 compareBy<Waiter> { it.priority.ordinal }.thenBy { it.sequence },
             )
@@ -117,12 +120,16 @@ class EncryptedImageLoadCoordinator @Inject constructor(
             waiter.signal.await()
             return waiter
         } catch (error: CancellationException) {
-            queueMutex.withLock {
-                if (!waiters.remove(waiter) && waiter.granted) {
-                    waiter.granted = false
-                    activeSlots--
-                    if (priority == EncryptedImageLoadPriority.LOW) activeLowPriority--
-                    drainQueueLocked()
+            withContext(NonCancellable) {
+                queueMutex.withLock {
+                    if (waiters.remove(waiter)) {
+                        queued.decrementAndGet()
+                    } else if (waiter.granted) {
+                        waiter.granted = false
+                        activeSlots--
+                        if (priority == EncryptedImageLoadPriority.LOW) activeLowPriority--
+                        drainQueueLocked()
+                    }
                 }
             }
             cancelled.incrementAndGet()
@@ -140,6 +147,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
             if (nextIndex < 0) return
 
             val next = waiters.removeAt(nextIndex)
+            queued.decrementAndGet()
             next.granted = true
             activeSlots++
             if (next.priority == EncryptedImageLoadPriority.LOW) activeLowPriority++
@@ -181,6 +189,6 @@ class EncryptedImageLoadCoordinator @Inject constructor(
         completed = completed.get(),
         failed = failed.get(),
         cancelled = cancelled.get(),
-        queued = runCatching { waiters.size }.getOrDefault(0),
+        queued = queued.get(),
     )
 }
