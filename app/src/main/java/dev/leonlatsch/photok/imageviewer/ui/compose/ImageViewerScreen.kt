@@ -196,8 +196,7 @@ fun ImageViewerScreen(
 
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
-            !isDraggingViewer &&
-            !dismissingViewer
+            !isDraggingViewer
         val viewerUiState = remember(uiState, controlsVisible) {
             uiState.copy(inputs = uiState.inputs.copy(showControls = controlsVisible))
         }
@@ -437,7 +436,6 @@ fun ImageViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
                 .onGloballyPositioned {
                     if (viewerBounds == null) viewerBounds = it.boundsInWindow()
                 }
@@ -491,6 +489,17 @@ fun ImageViewerScreen(
                     }
                 ),
         ) {
+            // Keep the black viewer backdrop on a graphics layer so morph frames
+            // update layer properties instead of recomposing the complete viewer.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = transitionProgress.value * 0.96f
+                    }
+                    .background(Color.Black),
+            )
+
             val root = viewerBounds
             val source = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
             val rootWidthPx = root?.width?.coerceAtLeast(1f) ?: 1f
@@ -499,13 +508,12 @@ fun ImageViewerScreen(
             val sourceHeightScale = ((source?.height ?: rootHeightPx * 0.12f) / rootHeightPx).coerceIn(0.01f, 1f)
             val sourceCenterX = source?.center?.x?.minus(root?.left ?: 0f) ?: rootWidthPx / 2f
             val sourceCenterY = source?.center?.y?.minus(root?.top ?: 0f) ?: rootHeightPx / 2f
-            val morph = transitionProgress.value
 
             // Keep live media pages out of the morph graphics layer. Only the lightweight
             // thumbnail animates from the gallery tile; the pager is revealed underneath it.
             // TextureView video surfaces must not remain inside transformed Compose layers.
             Box(modifier = Modifier.fillMaxSize()) {
-                if (!isCurrentVideo && morph < 1f) {
+                if (!isCurrentVideo && (!entryTransitionCompleted || dismissingViewer)) {
                     currentItem?.let { item ->
                         Image(
                             painter = rememberEncryptedImagePainter(
@@ -517,6 +525,7 @@ fun ImageViewerScreen(
                             ),
                             contentDescription = null,
                             modifier = Modifier.fillMaxSize().graphicsLayer {
+                                val morph = transitionProgress.value
                                 val scaleXFromTile = sourceWidthScale + (1f - sourceWidthScale) * morph
                                 val scaleYFromTile = sourceHeightScale + (1f - sourceHeightScale) * morph
                                 scaleX = scaleXFromTile
@@ -544,7 +553,13 @@ fun ImageViewerScreen(
                 HorizontalPager(
                     state = pagerState,
                     modifier = Modifier
-                        .then(if (!isCurrentVideo && morph < 1f) Modifier.graphicsLayer { alpha = morph } else Modifier)
+                        .then(
+                            if (!isCurrentVideo) {
+                                Modifier.graphicsLayer { alpha = transitionProgress.value }
+                            } else {
+                                Modifier
+                            }
+                        )
                         .then(detailsScaleModifier),
                     key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
                     beyondViewportPageCount = 1,
@@ -576,7 +591,13 @@ fun ImageViewerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .then(if (!isCurrentVideo && morph < 1f) Modifier.graphicsLayer { alpha = morph } else Modifier)
+                            .then(
+                                if (!isCurrentVideo) {
+                                    Modifier.graphicsLayer { alpha = transitionProgress.value }
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .then(detailsScaleModifier),
                     ) {
                         ImageViewerControls(
@@ -617,9 +638,11 @@ fun ImageViewerScreen(
             }
         }
 
-        StatusBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
-        NavigationBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
-        ImageViewerSystemBarsVisibility(visible = controlsVisible)
+        // Keep native system bars stable. Tying them to the controls invokes Android's
+        // slide-in/slide-out animation and changes the insets under the controls.
+        StatusBarBackground(Color.Black)
+        NavigationBarBackground(Color.Black)
+        ImageViewerSystemBarsVisibility(visible = true)
     }
 }
 
