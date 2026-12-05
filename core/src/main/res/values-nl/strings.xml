@@ -483,4 +483,7 @@
     <string name="recovery_phrase_copied_description">Plak het op een veilige plek buiten deze telefoon</string> <!-- TODO: machine translated | EN: Paste it somewhere safe outside this phone -->
     <string name="recovery_phrase_screenshot_title">Screenshot gemaakt</string> <!-- TODO: machine translated | EN: Screenshot taken -->
     <string name="recovery_phrase_screenshot_description">Je vindt het in je album Screenshots</string> <!-- TODO: machine translated | EN: Look for it in your Screenshots album -->
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">Toevoegen aan favorieten</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">Zichtbaar maken</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
