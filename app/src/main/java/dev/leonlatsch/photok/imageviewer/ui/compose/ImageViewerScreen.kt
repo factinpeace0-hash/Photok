@@ -206,7 +206,12 @@ fun ImageViewerScreen(
             onDispose { PhotoViewerTransitionBounds.clear(photoUuid) }
         }
 
-        val onBackFromViewer: () -> Unit = {
+        val closeViewer: (String) -> Unit = { source ->
+            android.widget.Toast.makeText(
+                context,
+                "DBG: viewer close requested by $source",
+                android.widget.Toast.LENGTH_LONG,
+            ).show()
             if (!dismissingViewer) {
                 dismissingViewer = true
                 viewerScope.launch {
@@ -219,9 +224,10 @@ fun ImageViewerScreen(
                 }
             }
         }
+        val onBackFromViewer: () -> Unit = { closeViewer("controls back button") }
 
         BackHandler(enabled = uiState.inputs.currentDialog == null) {
-            onBackFromViewer()
+            closeViewer("system BackHandler")
         }
 
         LaunchedEffect(viewerBounds, currentItem?.photo?.uuid) {
@@ -460,7 +466,7 @@ fun ImageViewerScreen(
                             if (gestureStarted) {
                                 isDraggingViewer = false
                                 if (dragOffsetY > size.height * 0.12f) {
-                                    onBackFromViewer()
+                                    closeViewer("vertical drag")
                                 } else {
                                     dragOffsetY = 0f
                                 }
