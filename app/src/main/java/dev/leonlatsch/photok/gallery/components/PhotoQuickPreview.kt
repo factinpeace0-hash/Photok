@@ -91,6 +91,7 @@ import androidx.media3.common.VideoSize
 import java.util.concurrent.atomic.AtomicBoolean
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
+import coil.compose.AsyncImagePainter
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
@@ -620,21 +621,34 @@ private fun PreviewMediaContent(
                 )
             }
         } else if (!photoTile.type.isVideo && photo != null && !isCompact && allowFullResolution) {
-            Image(
-                painter = rememberEncryptedImagePainter(
-                    data = EncryptedImageRequestData.VaultFile(
-                        internalFileName = photo.internalFileName,
-                        mimeType = photo.type.mimeType,
-                        playAnimation = true,
-                    ),
-                    placeholder = android.R.color.black,
-                    sizeResolver = fullResolutionSizeResolver,
-                    priority = EncryptedImageLoadPriority.IMMEDIATE,
+            val fullResolutionPainter = rememberEncryptedImagePainter(
+                data = EncryptedImageRequestData.VaultFile(
+                    internalFileName = photo.internalFileName,
+                    mimeType = photo.type.mimeType,
+                    playAnimation = true,
                 ),
-                contentDescription = photo.fileName,
+                placeholder = android.R.color.transparent,
+                sizeResolver = fullResolutionSizeResolver,
+                priority = EncryptedImageLoadPriority.IMMEDIATE,
+            )
+
+            // Keep the thumbnail on screen while the full-resolution image is still decrypting
+            // and decoding. Swapping straight to a painter with a black placeholder caused the
+            // preview to flash black. The full image is drawn on top only once it is ready.
+            Image(
+                painter = thumbnailPainter,
+                contentDescription = photoTile.fileName,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )
+            if (fullResolutionPainter.state is AsyncImagePainter.State.Success) {
+                Image(
+                    painter = fullResolutionPainter,
+                    contentDescription = photo.fileName,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
         } else {
             Image(
                 painter = thumbnailPainter,
