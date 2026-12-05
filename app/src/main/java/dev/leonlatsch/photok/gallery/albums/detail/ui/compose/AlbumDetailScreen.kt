@@ -58,6 +58,7 @@ import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
 import dev.leonlatsch.photok.gallery.components.rememberMultiSelectionState
 import dev.leonlatsch.photok.gallery.ui.navigation.PhotoActionsNavigator
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayVisible
 import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
@@ -106,6 +107,7 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
     }
     val multiSelectionState = rememberMultiSelectionState(items = photoIds)
     val onSelectionModeChanged = LocalSelectionModeChanged.current
+    val isImageViewerOverlayVisible = LocalImageViewerOverlayVisible.current
 
     LaunchedEffect(multiSelectionState.isActive.value) {
         onSelectionModeChanged(multiSelectionState.isActive.value)
@@ -138,7 +140,7 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
                 scrollBehavior = scrollBehavior,
                 actions = {
                     AnimatedVisibility(
-                        visible = multiSelectionState.isActive.value.not(),
+                        visible = !isImageViewerOverlayVisible && multiSelectionState.isActive.value.not(),
                         enter = fadeIn(),
                         exit = fadeOut(),
                     ) {
