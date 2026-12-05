@@ -37,7 +37,7 @@ fun FirstLaunchStaggeredItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    var visible by rememberSaveable(index, enabled) { mutableStateOf(!enabled) }
+    var visible by rememberSaveable(index) { mutableStateOf(!enabled) }
 
     LaunchedEffect(index, enabled) {
         if (enabled) {
