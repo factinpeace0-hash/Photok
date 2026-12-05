@@ -36,7 +36,7 @@ class SessionBoundMemoryCacheInterceptor @Inject constructor(
 ) : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
-        loadCoordinator.execute(chain.request.priority) {
+        loadCoordinator.execute {
             val session = sessionRepository.get()
             val result = chain.proceed(chain.request)
 
