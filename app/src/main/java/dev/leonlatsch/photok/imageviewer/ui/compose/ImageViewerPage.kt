@@ -140,13 +140,14 @@ fun BoxScope.ImageViewerImagePage(
             placeholder = android.R.color.transparent,
             placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
             sizeResolver = sizeResolver,
+            priority = if (isCurrentItem) Priority.IMMEDIATE else Priority.HIGH,
         )
         val fullResolutionPainter = if (isCurrentItem) {
             rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
                 sizeResolver = sizeResolver,
-                priority = Priority.HIGH,
+                priority = Priority.IMMEDIATE,
             )
         } else {
             null
