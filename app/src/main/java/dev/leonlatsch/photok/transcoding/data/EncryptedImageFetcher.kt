@@ -77,7 +77,7 @@ class EncryptedImageFetcher(
                     context = context,
                 ),
                 mimeType = requestData.mimeType,
-                dataSource = DataSource.MEMORY,
+                dataSource = DataSource.DISK,
             )
         }
     }
