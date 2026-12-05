@@ -133,22 +133,38 @@ class VaultCacheStorage @Inject constructor(
         return minOf(MAX_CACHE_BYTES, maxOf(MIN_CACHE_BYTES, available / 10L))
     }
 
+    /**
+     * Migrate ciphertext through a sibling temporary file and publish it with a same-filesystem
+     * rename. Readers must never observe a partially copied encrypted thumbnail.
+     */
+    @Synchronized
     private fun migrateLegacyCiphertext(fileName: String, target: File): Boolean {
         val legacy = legacyFile(fileName)
         if (!legacy.isFile) return false
+        if (target.isFile) return true
+
+        val temporary = File(target.parentFile, "${target.name}.migrating")
         return try {
             target.parentFile?.mkdirs()
+            temporary.delete()
             FileInputStream(legacy).use { input ->
-                FileOutputStream(target).use { output -> input.copyTo(output, 64 * 1024) }
+                FileOutputStream(temporary).use { output -> input.copyTo(output, 64 * 1024) }
             }
-            if (target.length() != legacy.length()) {
-                target.delete()
+            if (temporary.length() != legacy.length()) {
+                temporary.delete()
                 return false
             }
+
+            if (target.exists() || !temporary.renameTo(target)) {
+                temporary.delete()
+                return target.isFile
+            }
+
+            // The persistent copy is now complete and visible; legacy cleanup is best-effort.
             legacy.delete()
             true
         } catch (error: Exception) {
-            target.delete()
+            temporary.delete()
             Timber.w(error, "Could not migrate legacy encrypted thumbnail $fileName")
             false
         }
