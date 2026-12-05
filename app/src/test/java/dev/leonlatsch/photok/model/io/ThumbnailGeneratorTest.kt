@@ -134,6 +134,40 @@ class ThumbnailGeneratorTest {
     }
 
     @Test
+    fun `import bitmap is recycled when encrypted cache write fails`() = runTest {
+        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val loader = mockk<ImageLoader> {
+            coEvery { execute(any()) } coAnswers {
+                SuccessResult(
+                    drawable = BitmapDrawable(app.resources, bitmap),
+                    request = firstArg<ImageRequest>(),
+                    dataSource = DataSource.MEMORY,
+                )
+            }
+        }
+        val storageWithoutSession = VaultCacheStorage(
+            sessionRepository = mockk { every { get() } returns null },
+            cryptoEngine = CbcCryptoEngine(),
+            app = app,
+        )
+        val generatorWithoutSession = ThumbnailGenerator(
+            context = app,
+            encryptedImageLoader = { mockk() },
+            imageLoader = loader,
+            vaultCacheStorage = storageWithoutSession,
+        )
+
+        val result = generatorWithoutSession.createFromImport(
+            uuid = "import-write-failure",
+            data = byteArrayOf(1),
+            isVideo = false,
+        )
+
+        assertTrue(result.isFailure)
+        assertTrue(bitmap.isRecycled)
+    }
+
+    @Test
     fun `a failed thumbnail is not tried again until failures are forgotten`() = runTest {
         coEvery { encryptedImageLoader.execute(any()) } coAnswers {
             ErrorResult(drawable = null, request = firstArg(), throwable = IllegalStateException())
