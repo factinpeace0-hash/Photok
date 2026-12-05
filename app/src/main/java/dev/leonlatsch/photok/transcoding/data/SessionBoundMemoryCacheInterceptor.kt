@@ -32,24 +32,26 @@ import javax.inject.Inject
 class SessionBoundMemoryCacheInterceptor @Inject constructor(
     private val sessionRepository: SessionRepository,
     @EncryptedImageMemoryCache private val memoryCache: MemoryCache,
+    private val loadCoordinator: EncryptedImageLoadCoordinator,
 ) : Interceptor {
 
-    override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        val session = sessionRepository.get()
-        val result = chain.proceed(chain.request)
+    override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
+        loadCoordinator.execute {
+            val session = sessionRepository.get()
+            val result = chain.proceed(chain.request)
 
-        if (sessionRepository.get() === session) {
-            return result
+            if (sessionRepository.get() === session) {
+                return@execute result
+            }
+
+            if (result is SuccessResult) {
+                result.memoryCacheKey?.let { memoryCache.remove(it) }
+            }
+
+            ErrorResult(
+                drawable = null,
+                request = chain.request,
+                throwable = IllegalStateException("Session ended while loading"),
+            )
         }
-
-        if (result is SuccessResult) {
-            result.memoryCacheKey?.let { memoryCache.remove(it) }
-        }
-
-        return ErrorResult(
-            drawable = null,
-            request = chain.request,
-            throwable = IllegalStateException("Session ended while loading"),
-        )
-    }
 }
