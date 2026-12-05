@@ -37,13 +37,17 @@ fun FirstLaunchStaggeredItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    var hasStartedEntrance by rememberSaveable(index) { mutableStateOf(!enabled) }
     var visible by rememberSaveable(index) { mutableStateOf(!enabled) }
 
     LaunchedEffect(index, enabled) {
-        if (enabled) {
+        if (enabled && !hasStartedEntrance) {
+            hasStartedEntrance = true
             delay(index.coerceIn(0, 32) * 12L)
-            visible = true
         }
+        // A tab may be left while its stagger is still pending. Complete the remaining
+        // items on return rather than replaying the first-launch entrance a second time.
+        visible = true
     }
 
     AnimatedVisibility(
