@@ -82,7 +82,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
-import coil.request.Priority
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -546,7 +545,6 @@ private fun GalleryPhotoTile(
                 painter = rememberEncryptedImagePainter(
                     data = requestData,
                     sizeResolver = sizeResolver,
-                    priority = Priority.NORMAL,
                 ),
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
