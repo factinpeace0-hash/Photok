@@ -954,8 +954,6 @@ private fun CameraPreviewTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
-
     Box(
         modifier = modifier
             .onGloballyPositioned { onBoundsChanged(it.boundsInWindow()) }
