@@ -60,6 +60,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +84,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import coil.request.Priority
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.snapshotFlow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.R
@@ -336,7 +340,34 @@ private fun PhotoGrid(
     val haptic = LocalHapticFeedback.current
 
     val proBannerViewModel: ProGalleryBannerViewModel? = if (isPreview) null else hiltViewModel()
+    val thumbnailPrefetchViewModel: GalleryThumbnailPrefetchViewModel? =
+        if (isPreview) null else hiltViewModel()
     val showProBanner = proBannerViewModel?.uiState?.collectAsStateWithLifecycle()?.value == true
+    val photoIndexByUuid = remember(photos) {
+        photos.mapIndexed { index, photo -> photo.uuid to index }.toMap()
+    }
+
+    DisposableEffect(thumbnailPrefetchViewModel) {
+        onDispose { thumbnailPrefetchViewModel?.cancelPrefetch() }
+    }
+
+    LaunchedEffect(gridState, photos, thumbnailPrefetchViewModel) {
+        val prefetcher = thumbnailPrefetchViewModel ?: return@LaunchedEffect
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo
+                .mapNotNull { item -> item.key as? String }
+                .lastOrNull()
+        }
+            .distinctUntilChanged()
+            .collectLatest { lastVisibleKey ->
+                val lastVisibleIndex = lastVisibleKey?.let(photoIndexByUuid::get)
+                if (lastVisibleIndex == null) {
+                    prefetcher.cancelPrefetch()
+                } else {
+                    prefetcher.prefetch(photos.drop(lastVisibleIndex + 1).take(4))
+                }
+            }
+    }
 
     LaunchedEffect(showProBanner) {
         val wasAtTop = gridState.firstVisibleItemIndex <= 1 &&
