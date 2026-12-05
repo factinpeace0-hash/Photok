@@ -31,6 +31,7 @@ import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.imageLoader
 import coil.request.ImageRequest
+import coil.request.Priority
 import coil.size.Dimension
 import coil.size.Size
 import coil.size.SizeResolver
@@ -88,6 +89,7 @@ fun rememberEncryptedImagePainter(
     @DrawableRes placeholder: Int = R.color.lightGray,
     placeholderMemoryCacheKey: String? = null,
     sizeResolver: SizeResolver? = null,
+    priority: Priority = Priority.NORMAL,
 ): AsyncImagePainter {
     val context = LocalContext.current
 
@@ -96,6 +98,7 @@ fun rememberEncryptedImagePainter(
             .data(data)
             .placeholder(placeholder)
             .placeholderMemoryCacheKey(placeholderMemoryCacheKey)
+            .priority(priority)
             .apply {
                 if (sizeResolver != null) size(sizeResolver)
             }

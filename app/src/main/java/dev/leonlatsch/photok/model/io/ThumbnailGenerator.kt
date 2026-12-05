@@ -23,6 +23,7 @@ import coil.ImageLoader
 import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
+import coil.request.Priority
 import coil.request.SuccessResult
 import coil.request.videoFramePercent
 import coil.size.Precision
@@ -101,12 +102,19 @@ class ThumbnailGenerator @Inject constructor(
                         )
                     )
                     .thumbnailSize()
+                    .priority(Priority.LOW)
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
 
-                decode(encryptedImageLoader.get(), request).mapCatching { bitmap ->
-                    write(uuid, bitmap)
-                    CreatedThumbnail.New(bitmap)
+                val decoded = decode(encryptedImageLoader.get(), request)
+                decoded.mapCatching { bitmap ->
+                    try {
+                        write(uuid, bitmap)
+                        CreatedThumbnail.New(bitmap)
+                    } catch (error: Throwable) {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        throw error
+                    }
                 }.onFailure {
                     failedUuids += uuid
                 }
@@ -131,8 +139,11 @@ class ThumbnailGenerator @Inject constructor(
                 .build()
 
             decode(imageLoader, request).mapCatching { bitmap ->
-                write(uuid, bitmap)
-                bitmap.recycle()
+                try {
+                    write(uuid, bitmap)
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }
         }
 

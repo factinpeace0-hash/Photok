@@ -47,7 +47,11 @@ class SessionBoundMemoryCacheInterceptorTest {
     private val key = MemoryCache.Key("thumbnail#uuid")
     private val memoryCache = MemoryCache.Builder(app).maxSizePercent(0.25).build()
     private val sessionRepository = mockk<SessionRepository>()
-    private val interceptor = SessionBoundMemoryCacheInterceptor(sessionRepository, memoryCache)
+    private val interceptor = SessionBoundMemoryCacheInterceptor(
+        sessionRepository,
+        memoryCache,
+        EncryptedImageLoadCoordinator(app),
+    )
 
     @Test
     fun `result is kept while the session stays the same`() = runTest {
