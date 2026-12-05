@@ -36,6 +36,8 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.Icons
@@ -170,8 +172,16 @@ fun ImageViewerControls(
         Box(modifier = modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = fadeIn(animationSpec = tween(110)),
-                exit = fadeOut(animationSpec = tween(90)),
+                enter = fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        initialOffsetY = { -it / 4 },
+                        animationSpec = tween(220),
+                    ),
+                exit = fadeOut(animationSpec = tween(60)) +
+                    slideOutVertically(
+                        targetOffsetY = { -it / 5 },
+                        animationSpec = tween(60),
+                    ),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -343,25 +353,48 @@ fun ImageViewerControls(
                 }
             }
 
-            ImageViewerFilmstrip(
+            AnimatedVisibility(
                 visible = showFilmstrip,
-                items = items,
-                currentPageIndex = currentPageIndex,
-                onSelectPage = onSelectPage,
-                onScrubPage = onScrubPage,
-                videoPosition = videoPosition,
-                videoDuration = videoDuration,
-                onSeekVideo = onSeekVideo,
+                enter = fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        initialOffsetY = { it / 4 },
+                        animationSpec = tween(220),
+                    ),
+                exit = fadeOut(animationSpec = tween(60)) +
+                    slideOutVertically(
+                        targetOffsetY = { it / 6 },
+                        animationSpec = tween(60),
+                    ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 76.dp),
-            )
+            ) {
+                ImageViewerFilmstrip(
+                    visible = true,
+                    items = items,
+                    currentPageIndex = currentPageIndex,
+                    onSelectPage = onSelectPage,
+                    onScrubPage = onScrubPage,
+                    videoPosition = videoPosition,
+                    videoDuration = videoDuration,
+                    onSeekVideo = onSeekVideo,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
 
             AnimatedVisibility(
                 visible = showButtons,
-                enter = fadeIn(animationSpec = tween(110)),
-                exit = fadeOut(animationSpec = tween(90)),
+                enter = fadeIn(animationSpec = tween(220)) +
+                    slideInVertically(
+                        initialOffsetY = { it / 3 },
+                        animationSpec = tween(220),
+                    ),
+                exit = fadeOut(animationSpec = tween(60)) +
+                    slideOutVertically(
+                        targetOffsetY = { it / 6 },
+                        animationSpec = tween(60),
+                    ),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 Row(
