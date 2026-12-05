@@ -34,6 +34,7 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -137,6 +138,7 @@ fun MainMenu(
     )
     val indicatorHeight = barHeight - 4.dp
     val glassState = rememberGlassEffectState()
+    val liquidGlassInteractionSource = remember { MutableInteractionSource() }
     val badgeCount = rememberIntruderWarningCount()
 
     LaunchedEffect(selectedIndex, isDragging) {
@@ -157,6 +159,9 @@ fun MainMenu(
         val tabWidth = maxWidth / MainTabs.size
         val density = LocalDensity.current
         val tabWidthPx = with(density) { tabWidth.toPx() }
+        val barHeightPx = with(density) { barHeight.toPx() }
+        val indicatorHeightPx = with(density) { indicatorHeight.toPx() }
+        val indicatorTopPx = (barHeightPx - indicatorHeightPx) / 2f
 
         Box(
             modifier = Modifier
@@ -177,6 +182,13 @@ fun MainMenu(
                         val longPress = awaitLongPressOrCancellation(down.id)
                             ?: return@awaitEachGesture
 
+                        val glassPress = PressInteraction.Press(
+                            Offset(
+                                x = down.position.x - indicatorLeft,
+                                y = down.position.y - indicatorTopPx,
+                            ),
+                        )
+                        liquidGlassInteractionSource.tryEmit(glassPress)
                         isHeld = true
                         var startedDrag = false
                         var dragValue = currentIndicatorPosition
@@ -210,6 +222,7 @@ fun MainMenu(
                                 // of teleporting the indicator back to its last selected tab.
                                 indicatorPosition.snapTo(dragPositionState.value ?: dragValue)
                             }
+                            liquidGlassInteractionSource.tryEmit(PressInteraction.Release(glassPress))
                             dragPosition = null
                             isDragging = false
                             isHeld = false
@@ -236,10 +249,12 @@ fun MainMenu(
                 shadowOpacity = 0.22f,
             )
             val pressure = glassState.pressure.coerceIn(0f, 1f)
-            val opticalDrag = glassState.drag
-            val lightAngle = -45f +
-                (opticalDrag.x / tabWidthPx).coerceIn(-1f, 1f) * 13f -
-                (opticalDrag.y / with(density) { indicatorHeight.toPx() }).coerceIn(-1f, 1f) * 5f
+            val currentIndicatorPosition =
+                dragPosition ?: indicatorPosition.value
+            // Move the reflected highlight around the lens as the bubble travels between tabs.
+            // The touch glow remains anchored to the starting point, creating a slight liquid lag.
+            val opticalTravel = (currentIndicatorPosition - selectedIndex) * tabWidthPx
+            val lightAngle = -45f + (opticalTravel / tabWidthPx).coerceIn(-1f, 1f) * 13f
             val indicatorGlass = navigationGlass.copy(
                 refractionHeight = 19.dp + 2.dp * pressure,
                 refractionAmount = 35.dp + 5.dp * pressure,
@@ -254,13 +269,9 @@ fun MainMenu(
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.035f),
                 isInteractive = true,
             )
-            val currentIndicatorPosition =
-                dragPosition ?: indicatorPosition.value
             val dropCenterX = tabWidthPx * (currentIndicatorPosition + 0.5f)
             val dropLeft = dropCenterX - tabWidthPx * heldDropScale / 2f
             val dropRight = dropCenterX + tabWidthPx * heldDropScale / 2f
-            val barHeightPx = with(density) { barHeight.toPx() }
-            val indicatorHeightPx = with(density) { indicatorHeight.toPx() }
             val dropCenterY = barHeightPx / 2f
             val dropTop = dropCenterY - indicatorHeightPx * heldDropScale / 2f
             val dropBottom = dropCenterY + indicatorHeightPx * heldDropScale / 2f
@@ -304,6 +315,7 @@ fun MainMenu(
                         glass = indicatorGlass,
                         shape = RoundedCornerShape(28.dp),
                         state = glassState,
+                        interactionSource = liquidGlassInteractionSource,
                     ),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
