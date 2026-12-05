@@ -154,7 +154,7 @@ fun GalleryScreen(
         when (uiState) {
             is GalleryUiState.Empty -> FirstLaunchStaggeredItem(
                 index = 1,
-                enabled = !hasPlayedInitialEntrance,
+                enabled = true,
                 modifier = modifier.padding(mainMenuPadding),
             ) {
                 GalleryPlaceholder(
