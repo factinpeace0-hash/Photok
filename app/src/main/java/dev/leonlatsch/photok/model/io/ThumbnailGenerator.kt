@@ -40,9 +40,7 @@ import dev.leonlatsch.photok.transcoding.di.EncryptedImageLoader
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -51,7 +49,6 @@ import javax.inject.Singleton
 private const val THUMBNAIL_SIZE = 720
 private const val THUMBNAIL_QUALITY = 80
 
-private const val MAX_PARALLEL_CREATIONS_FROM_VAULT = 2
 private const val LOCK_STRIPES = 64
 
 sealed interface CreatedThumbnail {
@@ -74,7 +71,6 @@ class ThumbnailGenerator @Inject constructor(
 ) {
 
     private val locks = List(LOCK_STRIPES) { Mutex() }
-    private val creationsFromVault = Semaphore(MAX_PARALLEL_CREATIONS_FROM_VAULT)
     private val failedUuids = ConcurrentHashMap.newKeySet<String>()
 
     /**
@@ -102,46 +98,44 @@ class ThumbnailGenerator @Inject constructor(
         }
 
         loadCoordinator.execute(priority) {
-            creationsFromVault.withPermit {
-                val sourceFileName = if (type.isVideo) {
-                    internalVideoPreviewFileName(uuid)
-                } else {
-                    internalFileName(uuid)
-                }
+            val sourceFileName = if (type.isVideo) {
+                internalVideoPreviewFileName(uuid)
+            } else {
+                internalFileName(uuid)
+            }
 
-                val request = ImageRequest.Builder(context)
-                    .data(
-                        EncryptedImageRequestData.VaultFile(
-                            internalFileName = sourceFileName,
-                            mimeType = type.mimeType,
-                            priority = priority,
-                        ),
-                    )
-                    .thumbnailSize()
-                    .memoryCachePolicy(CachePolicy.DISABLED)
-                    .build()
+            val request = ImageRequest.Builder(context)
+                .data(
+                    EncryptedImageRequestData.VaultFile(
+                        internalFileName = sourceFileName,
+                        mimeType = type.mimeType,
+                        priority = priority,
+                    ),
+                )
+                .thumbnailSize()
+                .memoryCachePolicy(CachePolicy.DISABLED)
+                .build()
 
-                val decoded = decode(encryptedImageLoader.get(), request)
-                if (decoded.isFailure) {
-                    val error = decoded.exceptionOrNull()
-                        ?: IllegalStateException("Could not decode thumbnail")
-                    if (error is CancellationException) throw error
-                    failedUuids += uuid
-                    return@withPermit Result.failure(error)
-                }
+            val decoded = decode(encryptedImageLoader.get(), request)
+            if (decoded.isFailure) {
+                val error = decoded.exceptionOrNull()
+                    ?: IllegalStateException("Could not decode thumbnail")
+                if (error is CancellationException) throw error
+                failedUuids += uuid
+                return@execute Result.failure(error)
+            }
 
-                val bitmap = decoded.getOrThrow()
-                try {
-                    write(uuid, bitmap)
-                    Result.success(CreatedThumbnail.New(bitmap))
-                } catch (error: CancellationException) {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                    throw error
-                } catch (error: Throwable) {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                    failedUuids += uuid
-                    Result.failure(error)
-                }
+            val bitmap = decoded.getOrThrow()
+            try {
+                write(uuid, bitmap)
+                Result.success(CreatedThumbnail.New(bitmap))
+            } catch (error: CancellationException) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                throw error
+            } catch (error: Throwable) {
+                if (!bitmap.isRecycled) bitmap.recycle()
+                failedUuids += uuid
+                Result.failure(error)
             }
         }
     }
