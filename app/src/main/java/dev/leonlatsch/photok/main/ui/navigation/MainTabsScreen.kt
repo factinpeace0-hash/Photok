@@ -335,7 +335,13 @@ private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEnt
         },
         content = {
             if (key is AppRoute.ImageViewer) {
-                entry.Content()
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdrop(backdrop),
+                ) {
+                    entry.Content()
+                }
             } else {
                 Box(
                     modifier = Modifier
