@@ -62,6 +62,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -422,6 +423,7 @@ fun MediaImportPickerSheet(
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dragSelectTarget by remember { mutableStateOf(true) }
     var lastDraggedMediaId by remember { mutableStateOf<Long?>(null) }
+    var isFastScrollDragging by remember { mutableStateOf(false) }
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -760,6 +762,13 @@ fun MediaImportPickerSheet(
                                 }
                             }
 
+                            TelegramDateFastScrollRail(
+                                media = visibleMedia,
+                                gridState = gridState,
+                                isDragging = isFastScrollDragging,
+                                onDraggingChanged = { isFastScrollDragging = it },
+                                modifier = Modifier.align(Alignment.CenterEnd),
+                            )
                         }
                     }
                 }
@@ -847,6 +856,125 @@ fun MediaImportPickerSheet(
                 previewSourceBounds = null
             },
         )
+    }
+}
+
+@Composable
+private fun TelegramDateFastScrollRail(
+    media: List<PickerMedia>,
+    gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
+    isDragging: Boolean,
+    onDraggingChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (media.size < 18) return
+
+    val scope = rememberCoroutineScope()
+    var showRail by remember { mutableStateOf(false) }
+    var draggedDate by remember { mutableStateOf<String?>(null) }
+    val totalItems = media.size + 1 // Camera tile occupies the first grid item.
+    val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
+    val currentDate = draggedDate ?: media[firstMediaIndex].displayDate()
+    val scrollProgress = if (media.size <= 1) 0f else {
+        firstMediaIndex.toFloat() / (media.size - 1).toFloat()
+    }
+
+    LaunchedEffect(gridState.isScrollInProgress, isDragging) {
+        if (gridState.isScrollInProgress || isDragging) {
+            showRail = true
+        } else {
+            delay(850L)
+            showRail = false
+            draggedDate = null
+        }
+    }
+
+    fun scrollToFraction(fraction: Float) {
+        val mediaIndex = (fraction.coerceIn(0f, 1f) * (media.lastIndex).toFloat())
+            .roundToInt()
+            .coerceIn(0, media.lastIndex)
+        draggedDate = media[mediaIndex].displayDate()
+        scope.launch {
+            gridState.scrollToItem(mediaIndex + 1)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = showRail || isDragging,
+        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.92f, animationSpec = tween(150)),
+        exit = fadeOut(tween(180)) + scaleOut(targetScale = 0.94f, animationSpec = tween(150)),
+        modifier = modifier.padding(end = 5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .width(42.dp)
+                .height(150.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xD9282B33))
+                .border(1.dp, Color.White.copy(alpha = 0.22f), RoundedCornerShape(24.dp))
+                .pointerInput(media) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            onDraggingChanged(true)
+                            scrollToFraction(offset.y / size.height.toFloat())
+                        },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            scrollToFraction(change.position.y / size.height.toFloat())
+                        },
+                        onDragEnd = {
+                            onDraggingChanged(false)
+                        },
+                        onDragCancel = {
+                            onDraggingChanged(false)
+                        },
+                    )
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.KeyboardArrowUp,
+                    contentDescription = "Scroll to newer media",
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = currentDate,
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Box(
+                    modifier = Modifier
+                        .width(22.dp)
+                        .height(3.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.42f)),
+                )
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Default.KeyboardArrowDown,
+                    contentDescription = "Scroll to older media",
+                    tint = Color.White.copy(alpha = 0.92f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 7.dp)
+                    .width(18.dp)
+                    .height(2.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.28f))
+                    .graphicsLayer { translationY = -scrollProgress * 1.5f },
+            )
+        }
     }
 }
 
