@@ -323,7 +323,9 @@ fun MainMenu(
                     ),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val stroke = 1f // one physical pixel, independent of screen density
+                    // Counter-scale the rim because the whole lens is transformed on hold.
+                    // Its final visible thickness therefore stays exactly one physical pixel.
+                    val stroke = 1f / heldDropScale.coerceAtLeast(1f)
                     val inset = stroke / 2f
                     val rim = listOf(
                         Color(0xFFFFA7B1).copy(alpha = 0.38f),
