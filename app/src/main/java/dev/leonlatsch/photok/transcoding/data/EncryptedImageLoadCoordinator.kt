@@ -23,7 +23,11 @@ import coil.request.Priority
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -61,16 +65,31 @@ class EncryptedImageLoadCoordinator @Inject constructor(
     private val failed = AtomicLong(0)
     private val cancelled = AtomicLong(0)
 
+    private class CoordinatorContext(
+        val coordinator: EncryptedImageLoadCoordinator,
+    ) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<CoordinatorContext>
+    }
+
     suspend fun <T> execute(
         priority: Priority = Priority.NORMAL,
         block: suspend () -> T,
     ): T {
+        // ThumbnailFetcher can synchronously trigger a nested encrypted load when its cache entry
+        // is missing. That nested request is part of the outer load and must not acquire a second
+        // permit, otherwise concurrent cache misses can occupy every permit and deadlock.
+        if (coroutineContext[CoordinatorContext]?.coordinator === this) return block()
+
+        suspend fun executeWithContext(): T = withContext(CoordinatorContext(this)) {
+            executeBlock(block)
+        }
+
         return if (priority == Priority.LOW) {
             lowPriorityPermits.withPermit {
-                permits.withPermit { executeBlock(block) }
+                permits.withPermit { executeWithContext() }
             }
         } else {
-            permits.withPermit { executeBlock(block) }
+            permits.withPermit { executeWithContext() }
         }
     }
 
