@@ -887,6 +887,7 @@ fun MediaImportPickerSheet(
             previewView = cameraPreviewView,
             imageCapture = cameraImageCapture,
             cameraError = cameraError,
+            onCameraError = { cameraError = it },
             onDismiss = {
                 showCamera = false
                 cameraSourceBounds = null
@@ -1447,6 +1448,7 @@ private fun CameraCaptureOverlay(
     previewView: PreviewView,
     imageCapture: ImageCapture?,
     cameraError: String?,
+    onCameraError: (String) -> Unit,
     onDismiss: () -> Unit,
     onCaptured: (Uri) -> Unit,
 ) {
@@ -1525,7 +1527,7 @@ private fun CameraCaptureOverlay(
                     previewView = previewView,
                     imageCapture = imageCapture,
                     cameraError = cameraError,
-                    onCameraError = { cameraError = it },
+                    onCameraError = onCameraError,
                     onClose = { closeAnimated() },
                     onCaptured = { uri ->
                         closeAnimated { onCaptured(uri) }
