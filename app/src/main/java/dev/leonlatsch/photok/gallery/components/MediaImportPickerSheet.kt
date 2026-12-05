@@ -13,26 +13,25 @@
  *   See the License for the specific language governing permissions and
  *   limitations under the License.
  */
+
 /*
- * Photok in-app media import picker.
- * Background MediaStore snapshots and content-observer refreshes follow Telegram's architecture;
- * this is an independent Apache-licensed implementation, not copied Telegram GPL source.
+ * Independent Photok gallery picker. Its interactions follow familiar Telegram-style
+ * media-picker patterns without copying Telegram's GPL-licensed implementation.
  */
 package dev.leonlatsch.photok.gallery.components
 
 import android.Manifest
-import android.database.ContentObserver
 import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.webkit.MimeTypeMap
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -43,15 +42,25 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -60,25 +69,26 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -86,37 +96,56 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
-import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private enum class PickerTab { MEDIA, FILES }
-private enum class PickerMediaFilter { ALL, PHOTOS, VIDEOS }
+import kotlinx.coroutines.withContext
 
 private data class PickerMedia(
     val id: Long,
@@ -310,7 +339,22 @@ private fun mediaPermissionsToRequest(): Array<String> = when {
     else -> arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+private fun Context.hasPhotokCameraAccess(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun PickerMedia.displayDate(): String {
+    val instant = Instant.ofEpochSecond(dateAdded.coerceAtLeast(0L))
+    return DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
+        .withZone(ZoneId.systemDefault())
+        .format(instant)
+}
+
+private fun formatDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(Locale.ROOT, totalSeconds / 60L, totalSeconds % 60L)
+}
+
+@OptIn(ExperimentalFoundationApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun MediaImportPickerSheet(
     open: Boolean,
@@ -321,22 +365,29 @@ fun MediaImportPickerSheet(
 
     val context = LocalContext.current
     val resolver = context.contentResolver
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val gridState = rememberLazyStaggeredGridState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val selectedUris = remember { mutableStateListOf<Uri>() }
-    val coroutineScope = rememberCoroutineScope()
-    val folderStack = remember { mutableStateListOf<DocumentFile>() }
+    val tileBounds = remember { mutableStateMapOf<Long, Rect>() }
 
-    var selectedTab by remember { mutableStateOf(PickerTab.MEDIA) }
     var mediaItems by remember { mutableStateOf<List<PickerMedia>>(emptyList()) }
     var isLoading by remember { mutableStateOf(false) }
     var mediaError by remember { mutableStateOf(false) }
     var hasMediaAccess by remember { mutableStateOf(context.hasPhotokMediaAccess()) }
+    var hasCameraAccess by remember { mutableStateOf(context.hasPhotokCameraAccess()) }
     var refreshVersion by remember { mutableStateOf(0) }
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
-    var mediaFilter by remember { mutableStateOf(PickerMediaFilter.ALL) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var previewMediaId by remember { mutableStateOf<Long?>(null) }
-    var cameraPermissionDenied by remember { mutableStateOf(false) }
+    var previewSourceBounds by remember { mutableStateOf<Rect?>(null) }
+    var gridBounds by remember { mutableStateOf(Rect.Zero) }
+    var dragSelectTarget by remember { mutableStateOf(true) }
+    var lastDraggedMediaId by remember { mutableStateOf<Long?>(null) }
+    var isGridScrolling by remember { mutableStateOf(false) }
+    var showDateBubble by remember { mutableStateOf(false) }
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -345,45 +396,21 @@ fun MediaImportPickerSheet(
         hasMediaAccess = context.hasPhotokMediaAccess()
         if (hasMediaAccess) refreshVersion++
     }
+
     val cameraPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions(),
+        ActivityResultContracts.RequestPermission(),
     ) {
-        val cameraGranted = ContextCompat.checkSelfPermission(
-            context, Manifest.permission.CAMERA,
-        ) == PackageManager.PERMISSION_GRANTED
-        val legacyWriteGranted = Build.VERSION.SDK_INT > 28 ||
-            ContextCompat.checkSelfPermission(
-                context, Manifest.permission.WRITE_EXTERNAL_STORAGE,
-            ) == PackageManager.PERMISSION_GRANTED
-        showCamera = cameraGranted && legacyWriteGranted
-        cameraPermissionDenied = !showCamera
-    }
-    val folderPickerLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenDocumentTree(),
-    ) { treeUri ->
-        if (treeUri != null) {
-            runCatching {
-                resolver.takePersistableUriPermission(
-                    treeUri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-                )
-            }
-            DocumentFile.fromTreeUri(context, treeUri)?.let { root ->
-                folderStack.clear()
-                folderStack.add(root)
-                selectedTab = PickerTab.FILES
-            }
-        }
+        hasCameraAccess = context.hasPhotokCameraAccess()
+        showCamera = hasCameraAccess
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 val latestMediaAccess = context.hasPhotokMediaAccess()
                 if (latestMediaAccess != hasMediaAccess) DeviceMediaRepository.invalidate()
                 hasMediaAccess = latestMediaAccess
+                hasCameraAccess = context.hasPhotokCameraAccess()
                 refreshVersion++
             }
         }
@@ -429,10 +456,6 @@ fun MediaImportPickerSheet(
     }
 
     BackHandler(enabled = open && showCamera) { showCamera = false }
-    BackHandler(enabled = open && previewMediaId != null && !showCamera) { previewMediaId = null }
-    BackHandler(enabled = open && selectedTab == PickerTab.FILES && folderStack.size > 1 && !showCamera) {
-        folderStack.removeAt(folderStack.lastIndex)
-    }
 
     val albums = remember(mediaItems) {
         mediaItems.mapNotNull { item ->
@@ -441,100 +464,139 @@ fun MediaImportPickerSheet(
             id to name
         }.distinctBy { it.first }.sortedBy { it.second.lowercase(Locale.ROOT) }
     }
-    val visibleMedia = remember(mediaItems, selectedAlbumId, mediaFilter) {
-        mediaItems.filter { item ->
-            val inAlbum = selectedAlbumId == null || item.bucketId == selectedAlbumId
-            val inType = when (mediaFilter) {
-                PickerMediaFilter.ALL -> true
-                PickerMediaFilter.PHOTOS -> !item.isVideo
-                PickerMediaFilter.VIDEOS -> item.isVideo
-            }
-            inAlbum && inType
+    val visibleMedia = remember(mediaItems, selectedAlbumId) {
+        if (selectedAlbumId == null) mediaItems
+        else mediaItems.filter { it.bucketId == selectedAlbumId }
+    }
+
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }.collect { scrolling ->
+            isGridScrolling = scrolling
         }
     }
-    val currentFolder = folderStack.lastOrNull()
-    var folderItems by remember { mutableStateOf<List<DocumentFile>>(emptyList()) }
-    var isLoadingFolder by remember { mutableStateOf(false) }
-    LaunchedEffect(currentFolder) {
-        isLoadingFolder = currentFolder != null
-        folderItems = if (currentFolder == null) {
-            emptyList()
+
+    LaunchedEffect(isGridScrolling) {
+        if (isGridScrolling) {
+            showDateBubble = true
         } else {
-            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                runCatching {
-                    currentFolder.listFiles()
-                        .filter { it.isDirectory || isSupportedVaultFile(it) }
-                        .sortedWith(compareByDescending<DocumentFile> { it.isDirectory }.thenByDescending { it.lastModified() })
-                }.getOrDefault(emptyList())
-            }
+            delay(650L)
+            showDateBubble = false
         }
-        isLoadingFolder = false
     }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    val firstVisibleMediaIndex = (gridState.firstVisibleItemIndex - 1)
+        .coerceIn(0, (visibleMedia.size - 1).coerceAtLeast(0))
+    val showDateRail = visibleMedia.size >= 60 &&
+        (sheetState.currentValue == SheetValue.Expanded || sheetState.targetValue == SheetValue.Expanded)
+
+    fun toggleSelection(item: PickerMedia) {
+        if (selectedUris.contains(item.uri)) selectedUris.remove(item.uri)
+        else selectedUris.add(item.uri)
+    }
+
+    fun applyRangeSelection(mediaId: Long) {
+        val item = visibleMedia.firstOrNull { it.id == mediaId } ?: return
+        val isSelected = selectedUris.contains(item.uri)
+        if (dragSelectTarget && !isSelected) selectedUris.add(item.uri)
+        if (!dragSelectTarget && isSelected) selectedUris.remove(item.uri)
+    }
+
+    val density = LocalDensity.current
 
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
         sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surface,
-        scrimColor = Color.Black.copy(alpha = 0.42f),
+        containerColor = Color(0xFF08090D),
+        contentColor = Color.White,
+        scrimColor = Color.Black.copy(alpha = 0.56f),
         tonalElevation = 0.dp,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        dragHandle = {
+            Box(
+                Modifier
+                    .padding(top = 10.dp, bottom = 8.dp)
+                    .size(width = 34.dp, height = 4.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.30f)),
+            )
+        },
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(bottom = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.92f),
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 14.dp, top = 4.dp, bottom = 12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (selectedTab == PickerTab.FILES && folderStack.size > 1 && !showCamera) {
-                    Text(
-                        text = "‹",
-                        fontSize = 30.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.clickable { folderStack.removeAt(folderStack.lastIndex) }.padding(end = 12.dp),
-                    )
-                } else if (selectedTab == PickerTab.MEDIA && previewMediaId != null && !showCamera) {
-                    Text(
-                        text = "‹",
-                        fontSize = 30.sp,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.clickable { previewMediaId = null }.padding(end = 12.dp),
-                    )
+                Box {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { albumMenuExpanded = true }
+                            .padding(horizontal = 9.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = albums.firstOrNull { it.first == selectedAlbumId }?.second ?: "Gallery",
+                            color = Color.White,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 17.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text("  ▾", color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp)
+                    }
+                    DropdownMenu(
+                        expanded = albumMenuExpanded,
+                        onDismissRequest = { albumMenuExpanded = false },
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("All media") },
+                            onClick = {
+                                selectedAlbumId = null
+                                albumMenuExpanded = false
+                            },
+                        )
+                        albums.forEach { (id, name) ->
+                            DropdownMenuItem(
+                                text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                onClick = {
+                                    selectedAlbumId = id
+                                    albumMenuExpanded = false
+                                },
+                            )
+                        }
+                    }
                 }
-                Column(modifier = Modifier.weight(1f)) {
+
+                Spacer(Modifier.weight(1f))
+
+                if (selectedUris.isNotEmpty()) {
                     Text(
-                        text = when { showCamera -> "Camera"; previewMediaId != null -> "Preview"; else -> "Import media" },
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        text = selectedUris.size.toString() + " selected",
+                        color = Color.White.copy(alpha = 0.74f),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    Text(
-                        text = if (selectedUris.isEmpty()) "Select photos, videos or supported files"
-                        else "${selectedUris.size} selected",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    TextButton(onClick = { selectedUris.clear() }) {
+                        Text("Clear", color = Color(0xFF83B9FF))
+                    }
                 }
+
                 Text(
                     text = "×",
+                    color = Color.White.copy(alpha = 0.9f),
                     fontSize = 28.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onDismissRequest).padding(horizontal = 10.dp, vertical = 2.dp),
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onDismissRequest)
+                        .padding(start = 8.dp, end = 3.dp, top = 1.dp, bottom = 3.dp),
                 )
-            }
-
-            if (!showCamera && previewMediaId == null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PickerTabButton("Media", selectedTab == PickerTab.MEDIA, Modifier.weight(1f)) {
-                        selectedTab = PickerTab.MEDIA
-                    }
-                    PickerTabButton("Files", selectedTab == PickerTab.FILES, Modifier.weight(1f)) {
-                        selectedTab = PickerTab.FILES
-                    }
-                }
-                Spacer(Modifier.height(10.dp))
             }
 
             if (showCamera) {
@@ -547,82 +609,21 @@ fun MediaImportPickerSheet(
                         refreshVersion++
                     },
                 )
-            } else if (selectedTab == PickerTab.MEDIA && previewMediaId != null) {
-                val previewIndex = visibleMedia.indexOfFirst { it.id == previewMediaId }.coerceAtLeast(0)
-                MediaPreviewPager(
-                    media = visibleMedia,
-                    initialPage = previewIndex,
-                    selectedUris = selectedUris,
-                    onToggleSelection = { uri ->
-                        if (selectedUris.contains(uri)) selectedUris.remove(uri) else selectedUris.add(uri)
-                    },
-                    onClose = { previewMediaId = null },
-                    modifier = Modifier.weight(1f),
-                )
-            } else if (selectedTab == PickerTab.MEDIA) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box {
-                        TextButton(onClick = { albumMenuExpanded = true }) {
-                            Text(
-                                text = albums.firstOrNull { it.first == selectedAlbumId }?.second ?: "All media",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text("  ▾")
-                        }
-                        DropdownMenu(expanded = albumMenuExpanded, onDismissRequest = { albumMenuExpanded = false }) {
-                            DropdownMenuItem(text = { Text("All media") }, onClick = {
-                                selectedAlbumId = null
-                                albumMenuExpanded = false
-                            })
-                            albums.forEach { (id, name) ->
-                                DropdownMenuItem(
-                                    text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                    onClick = {
-                                        selectedAlbumId = id
-                                        albumMenuExpanded = false
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        text = "${visibleMedia.size} items",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    PickerTabButton("All", mediaFilter == PickerMediaFilter.ALL, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.ALL
-                    }
-                    PickerTabButton("Photos", mediaFilter == PickerMediaFilter.PHOTOS, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.PHOTOS
-                    }
-                    PickerTabButton("Videos", mediaFilter == PickerMediaFilter.VIDEOS, Modifier.weight(1f)) {
-                        mediaFilter = PickerMediaFilter.VIDEOS
-                    }
-                }
-                Spacer(Modifier.height(6.dp))
+            } else {
                 when {
                     !hasMediaAccess -> PickerEmptyState(
                         title = "Allow photo access",
-                        message = "Photok needs access to the media you choose to show your device gallery here.",
+                        message = "Photok needs access to your photos and videos to show your device gallery here.",
                         action = "Allow access",
                         onAction = { mediaPermissionLauncher.launch(mediaPermissionsToRequest()) },
                         modifier = Modifier.weight(1f),
                     )
-                    isLoading -> Box(
+                    isLoading && mediaItems.isEmpty() -> Box(
                         modifier = Modifier.weight(1f).fillMaxWidth(),
                         contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
+                    ) {
+                        CircularProgressIndicator(color = Color(0xFF78B7FF))
+                    }
                     mediaError -> PickerEmptyState(
                         title = "Couldn't load media",
                         message = "Check media access and try again.",
@@ -635,367 +636,183 @@ fun MediaImportPickerSheet(
                         message = "Photos and videos available to Photok will appear here.",
                         modifier = Modifier.weight(1f),
                     )
-                    else -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 106.dp),
-                        modifier = Modifier.weight(1f).fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        item(key = "photok-camera-tile") {
-                            CameraTile {
-                                val missing = buildList {
-                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                                        add(Manifest.permission.CAMERA)
-                                    }
-                                    if (Build.VERSION.SDK_INT <= 28 &&
-                                        ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
-                                    ) {
-                                        add(Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                                    }
-                                }
-                                if (missing.isEmpty()) {
-                                    showCamera = true
-                                } else {
-                                    cameraPermissionLauncher.launch(missing.toTypedArray())
-                                }
-                            }
-                        }
-                        items(visibleMedia, key = { it.id }) { item ->
-                            MediaGridTile(
-                                item = item,
-                                selected = selectedUris.contains(item.uri),
-                                onPreview = { previewMediaId = item.id },
-                                onToggleSelection = {
-                                    if (selectedUris.contains(item.uri)) selectedUris.remove(item.uri)
-                                    else selectedUris.add(item.uri)
+                    else -> {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .onGloballyPositioned { gridBounds = it.boundsInWindow() }
+                                .pointerInput(visibleMedia.size) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { localPosition ->
+                                            val absolute = Offset(
+                                                x = gridBounds.left + localPosition.x,
+                                                y = gridBounds.top + localPosition.y,
+                                            )
+                                            val hit = tileBounds.entries.firstOrNull { it.value.contains(absolute) }?.key
+                                            if (hit != null) {
+                                                val item = visibleMedia.firstOrNull { it.id == hit }
+                                                if (item != null) {
+                                                    dragSelectTarget = !selectedUris.contains(item.uri)
+                                                    lastDraggedMediaId = hit
+                                                    applyRangeSelection(hit)
+                                                }
+                                            }
+                                        },
+                                        onDrag = { change, _ ->
+                                            val absolute = Offset(
+                                                x = gridBounds.left + change.position.x,
+                                                y = gridBounds.top + change.position.y,
+                                            )
+                                            val hit = tileBounds.entries.firstOrNull { it.value.contains(absolute) }?.key
+                                            if (hit != null && hit != lastDraggedMediaId) {
+                                                lastDraggedMediaId = hit
+                                                applyRangeSelection(hit)
+                                            }
+                                            change.consume()
+                                        },
+                                        onDragEnd = { lastDraggedMediaId = null },
+                                        onDragCancel = { lastDraggedMediaId = null },
+                                    )
                                 },
-                            )
-                        }
-                    }
-                }
-            } else {
-                if (currentFolder == null) {
-                    PickerEmptyState(
-                        title = "Browse device files",
-                        message = "Choose a folder to browse supported images and videos stored outside the main gallery.",
-                        action = "Choose folder",
-                        onAction = { folderPickerLauncher.launch(null) },
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = currentFolder.name ?: "Selected folder",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Text(
-                                text = "${folderItems.count { it.isDirectory }} folders · ${folderItems.count { !it.isDirectory }} supported files",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        TextButton(onClick = { folderPickerLauncher.launch(null) }) { Text("Change") }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    if (isLoadingFolder) {
-                        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
-                        }
-                    } else if (folderItems.isEmpty()) {
-                        PickerEmptyState(
-                            title = "No supported files",
-                            message = "This folder has no image or video formats supported by the Photok vault.",
-                            modifier = Modifier.weight(1f),
-                        )
-                    } else {
-                        LazyColumn(
-                            modifier = Modifier.weight(1f).fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            items(folderItems, key = { it.uri.toString() }) { document ->
-                                DocumentPickerRow(
-                                    document = document,
-                                    selected = selectedUris.contains(document.uri),
-                                    onClick = {
-                                        if (document.isDirectory) {
-                                            folderStack.add(document)
-                                        } else if (selectedUris.contains(document.uri)) {
-                                            selectedUris.remove(document.uri)
-                                        } else {
-                                            selectedUris.add(document.uri)
-                                        }
-                                    },
-                                )
+                            LazyVerticalStaggeredGrid(
+                                columns = StaggeredGridCells.Fixed(
+                                    if (LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) 5 else 3,
+                                ),
+                                state = gridState,
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    start = 2.dp,
+                                    end = if (showDateRail) 24.dp else 2.dp,
+                                    top = 2.dp,
+                                    bottom = 10.dp,
+                                ),
+                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                verticalItemSpacing = 2.dp,
+                            ) {
+                                item(key = "photok-camera-tile") {
+                                    CameraPreviewTile(
+                                        hasCameraPermission = hasCameraAccess,
+                                        onClick = {
+                                            if (hasCameraAccess) {
+                                                showCamera = true
+                                            } else {
+                                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                                            }
+                                        },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .aspectRatio(0.52f),
+                                    )
+                                }
+                                items(
+                                    items = visibleMedia,
+                                    key = { it.id },
+                                    contentType = { if (it.isVideo) "video" else "photo" },
+                                ) { item ->
+                                    val selected = selectedUris.contains(item.uri)
+                                    val order = selectedUris.indexOf(item.uri) + 1
+                                    MediaGridTile(
+                                        item = item,
+                                        selected = selected,
+                                        selectedOrder = order,
+                                        onBoundsChanged = { bounds -> tileBounds[item.id] = bounds },
+                                        onPreview = { bounds ->
+                                            if (selectedUris.isNotEmpty()) {
+                                                toggleSelection(item)
+                                            } else {
+                                                previewSourceBounds = bounds
+                                                previewMediaId = item.id
+                                            }
+                                        },
+                                        onToggleSelection = { toggleSelection(item) },
+                                    )
+                                }
                             }
+
+                            DateFastScrollRail(
+                                visible = showDateRail,
+                                showDateBubble = showDateBubble,
+                                media = visibleMedia,
+                                currentIndex = firstVisibleMediaIndex,
+                                onScrub = { progress ->
+                                    val target = (progress * (visibleMedia.lastIndex.coerceAtLeast(0))).roundToInt()
+                                    scope.launch {
+                                        val lastIndex = (gridState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+                                        gridState.scrollToItem((target + 1).coerceAtMost(lastIndex))
+                                    }
+                                },
+                                modifier = Modifier
+                                    .align(Alignment.CenterEnd)
+                                    .padding(end = 1.dp),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(66.dp)
+                        .padding(horizontal = 14.dp, vertical = 7.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(Color(0xFF202126).copy(alpha = 0.97f))
+                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
+                        .padding(horizontal = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_nav_photos),
+                            contentDescription = "Gallery",
+                            tint = Color(0xFF75A9FF),
+                            modifier = Modifier.size(25.dp),
+                        )
+                        Text(
+                            "Gallery",
+                            color = Color(0xFF75A9FF),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    AnimatedVisibility(
+                        visible = selectedUris.isNotEmpty(),
+                        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.94f),
+                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f),
+                    ) {
+                        Button(
+                            onClick = { onImport(selectedUris.toList()) },
+                            modifier = Modifier.height(46.dp),
+                        ) {
+                            Text(
+                                "Import " + selectedUris.size.toString(),
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
                 }
             }
-
-            AnimatedVisibility(
-                visible = selectedUris.isNotEmpty() && !showCamera,
-                enter = fadeIn(),
-                exit = fadeOut(),
-            ) {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                    Button(
-                        onClick = {
-                            val selected = selectedUris.toList()
-                            coroutineScope.launch {
-                                sheetState.hide()
-                                onDismissRequest()
-                                onImport(selected)
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp).height(50.dp),
-                    ) {
-                        Text("Import ${selectedUris.size} ${if (selectedUris.size == 1) "item" else "items"}")
-                    }
-                }
-            }
-            if (cameraPermissionDenied) {
-                Text(
-                    text = "Camera permission is needed to capture a photo.",
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
-                )
-            }
         }
     }
-}
 
-@Composable
-private fun PickerTabButton(
-    label: String,
-    selected: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = modifier.height(40.dp).clip(CircleShape)
-            .background(
-                if (selected) MaterialTheme.colorScheme.secondaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.52f),
-            )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+    if (previewMediaId != null && !showCamera && visibleMedia.isNotEmpty()) {
+        MediaPreviewOverlay(
+            media = visibleMedia,
+            initialMediaId = previewMediaId!!,
+            sourceBounds = previewSourceBounds,
+            selectedUris = selectedUris.toList(),
+            onToggleSelection = { item -> toggleSelection(item) },
+            onImport = { onImport(it) },
+            onDismiss = {
+                previewMediaId = null
+                previewSourceBounds = null
+            },
         )
-    }
-}
-
-@Composable
-private fun CameraTile(onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            androidx.compose.material3.Icon(
-                painter = painterResource(R.drawable.ic_camera),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(30.dp),
-            )
-            Text("Camera", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun MediaGridTile(
-    item: PickerMedia,
-    selected: Boolean,
-    onPreview: () -> Unit,
-    onToggleSelection: () -> Unit,
-) {
-    Box(
-        modifier = Modifier.fillMaxWidth().aspectRatio(1f)
-            .clip(RoundedCornerShape(4.dp))
-            .combinedClickable(onClick = onPreview, onLongClick = onToggleSelection),
-    ) {
-        AsyncImage(
-            model = item.uri,
-            contentDescription = item.name,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.fillMaxSize(),
-        )
-        if (item.isVideo) {
-            Text(
-                text = formatDuration(item.durationMs),
-                color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(Color.Black.copy(alpha = 0.68f))
-                    .padding(horizontal = 5.dp, vertical = 3.dp),
-            )
-        }
-        if (selected) {
-            Box(
-                modifier = Modifier.fillMaxSize()
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
-                    .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(4.dp)),
-            )
-        }
-        Box(
-            modifier = Modifier.align(Alignment.TopEnd).padding(7.dp).size(25.dp)
-                .clip(CircleShape)
-                .background(if (selected) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.28f))
-                .then(
-                    if (selected) Modifier else Modifier.border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape),
-                )
-                .clickable(onClick = onToggleSelection),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (selected) {
-                Text("✓", color = MaterialTheme.colorScheme.onPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediaPreviewPager(
-    media: List<PickerMedia>,
-    initialPage: Int,
-    selectedUris: List<Uri>,
-    onToggleSelection: (Uri) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    if (media.isEmpty()) return
-    val pagerState = rememberPagerState(
-        initialPage = initialPage.coerceIn(media.indices),
-        pageCount = { media.size },
-    )
-    val current = media.getOrNull(pagerState.currentPage) ?: media.first()
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = current.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = (pagerState.currentPage + 1).toString() + " of " + media.size +
-                        (if (current.isVideo) " · Video" else " · Photo"),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            TextButton(onClick = onClose) { Text("Done") }
-        }
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            key = { page -> media[page].id },
-        ) { page ->
-            val item = media[page]
-            Box(
-                modifier = Modifier.fillMaxSize().background(Color.Black),
-                contentAlignment = Alignment.Center,
-            ) {
-                AsyncImage(
-                    model = item.uri,
-                    contentDescription = item.name,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                if (item.isVideo) {
-                    Text(
-                        text = "VIDEO  " + formatDuration(item.durationMs),
-                        color = Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                        modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(Color.Black.copy(alpha = 0.6f))
-                            .padding(horizontal = 9.dp, vertical = 6.dp),
-                    )
-                }
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val isSelected = selectedUris.contains(current.uri)
-            Button(
-                onClick = { onToggleSelection(current.uri) },
-                modifier = Modifier.weight(1f).height(48.dp),
-            ) {
-                Text(if (isSelected) "Remove selection" else "Select this item")
-            }
-        }
-    }
-}
-@Composable
-private fun DocumentPickerRow(document: DocumentFile, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(
-                if (selected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.62f)
-                else Color.Transparent,
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.surfaceVariant),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(if (document.isDirectory) "▰" else "FILE", fontSize = if (document.isDirectory) 20.sp else 9.sp, fontWeight = FontWeight.Bold)
-        }
-        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-            Text(
-                text = document.name ?: "Unnamed",
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = if (document.isDirectory) "Folder" else "${formatBytes(document.length())} · ${document.type ?: "Media file"}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (selected) {
-            Text("✓", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-        } else if (document.isDirectory) {
-            Text("›", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 24.sp)
-        } else {
-            Box(Modifier.size(22.dp).clip(CircleShape).border(1.dp, MaterialTheme.colorScheme.outline, CircleShape))
-        }
     }
 }
 
@@ -1012,12 +829,12 @@ private fun PickerEmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(8.dp))
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Color.White.copy(alpha = 0.62f),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         if (action != null && onAction != null) {
@@ -1027,23 +844,486 @@ private fun PickerEmptyState(
     }
 }
 
-private fun isSupportedVaultFile(document: DocumentFile): Boolean {
-    val mime = document.type ?: run {
-        val extension = document.name?.substringAfterLast('.', "")?.lowercase(Locale.ROOT).orEmpty()
-        MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+@Composable
+private fun CameraPreviewTile(
+    hasCameraPermission: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val previewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
     }
-    return PhotoType.fromMimeType(mime) != PhotoType.UNDEFINED
+    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+
+    if (hasCameraPermission && !androidx.compose.ui.platform.LocalInspectionMode.current) {
+        DisposableEffect(lifecycleOwner, previewView) {
+            var active = true
+            var provider: ProcessCameraProvider? = null
+            var previewUseCase: Preview? = null
+            val future = ProcessCameraProvider.getInstance(context)
+            future.addListener(
+                {
+                    if (active) {
+                        runCatching {
+                            val cameraProvider = future.get()
+                            val preview = Preview.Builder().build().also {
+                                it.setSurfaceProvider(previewView.surfaceProvider)
+                            }
+                            cameraProvider.bindToLifecycle(
+                                lifecycleOwner,
+                                CameraSelector.DEFAULT_BACK_CAMERA,
+                                preview,
+                            )
+                            provider = cameraProvider
+                            previewUseCase = preview
+                        }
+                    }
+                },
+                mainExecutor,
+            )
+            onDispose {
+                active = false
+                previewUseCase?.let { useCase -> runCatching { provider?.unbind(useCase) } }
+            }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(4.dp))
+            .background(Color(0xFF272930))
+            .clickable(onClick = onClick),
+    ) {
+        if (hasCameraPermission && !androidx.compose.ui.platform.LocalInspectionMode.current) {
+            AndroidView(
+                factory = { previewView },
+                modifier = Modifier.fillMaxSize(),
+                update = { it.scaleType = PreviewView.ScaleType.FILL_CENTER },
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_camera),
+                contentDescription = null,
+                tint = Color.White.copy(alpha = 0.9f),
+                modifier = Modifier.align(Alignment.Center).size(34.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(9.dp)
+                .size(32.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.48f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_camera),
+                contentDescription = "Open camera",
+                tint = Color.White,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
 }
 
-private fun formatDuration(durationMs: Long): String {
-    val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
-    return "%d:%02d".format(Locale.ROOT, totalSeconds / 60L, totalSeconds % 60L)
+@Composable
+private fun MediaGridTile(
+    item: PickerMedia,
+    selected: Boolean,
+    selectedOrder: Int,
+    onBoundsChanged: (Rect) -> Unit,
+    onPreview: (Rect) -> Unit,
+    onToggleSelection: () -> Unit,
+) {
+    var tileBounds by remember(item.id) { mutableStateOf(Rect.Zero) }
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 0.94f else 1f,
+        animationSpec = tween(150),
+        label = "picker-selection-scale",
+    )
+    val overlay by animateColorAsState(
+        targetValue = if (selected) Color.Black.copy(alpha = 0.28f) else Color.Transparent,
+        animationSpec = tween(150),
+        label = "picker-selection-overlay",
+    )
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
+            .onGloballyPositioned {
+                tileBounds = it.boundsInWindow()
+                onBoundsChanged(tileBounds)
+            }
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF191A1E))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+            ) {
+                onPreview(tileBounds)
+            },
+    ) {
+        AsyncImage(
+            model = item.uri,
+            contentDescription = item.name,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(Modifier.fillMaxSize().background(overlay))
+        if (item.isVideo) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(6.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(Color.Black.copy(alpha = 0.60f))
+                    .padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Text("▶", color = Color.White, fontSize = 9.sp)
+                Text(
+                    formatDuration(item.durationMs),
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(if (selected) Color(0xFF3390EC) else Color.Black.copy(alpha = 0.30f))
+                .then(
+                    if (selected) Modifier
+                    else Modifier.border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape),
+                )
+                .clickable(onClick = onToggleSelection),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Text(
+                    selectedOrder.toString(),
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+    }
 }
 
-private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1024L * 1024L -> "%.1f MB".format(Locale.ROOT, bytes / (1024f * 1024f))
-    bytes >= 1024L -> "%.0f KB".format(Locale.ROOT, bytes / 1024f)
-    else -> "$bytes B"
+@Composable
+private fun DateFastScrollRail(
+    visible: Boolean,
+    showDateBubble: Boolean,
+    media: List<PickerMedia>,
+    currentIndex: Int,
+    onScrub: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!visible || media.isEmpty()) return
+    var progress by remember { mutableFloatStateOf(0f) }
+    var isDragging by remember { mutableStateOf(false) }
+    val currentDate = media.getOrNull(currentIndex.coerceIn(media.indices))?.displayDate().orEmpty()
+
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxHeight(0.72f)
+            .width(32.dp),
+    ) {
+        val availableHeight = (maxHeight - 20.dp).coerceAtLeast(1.dp)
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .width(3.dp)
+                .fillMaxHeight(0.92f)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.16f)),
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .offset(y = availableHeight * progress)
+                .size(18.dp)
+                .clip(CircleShape)
+                .background(Color.White.copy(alpha = 0.96f))
+                .border(1.dp, Color.Black.copy(alpha = 0.12f), CircleShape),
+        )
+        AnimatedVisibility(
+            visible = showDateBubble || isDragging,
+            enter = fadeIn(tween(100)) + scaleIn(initialScale = 0.92f),
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.92f),
+            modifier = Modifier.align(Alignment.CenterEnd).offset(x = (-28).dp),
+        ) {
+            Text(
+                currentDate,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color(0xFF282A30))
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(media.size) {
+                    fun updateAt(y: Float) {
+                        progress = (y / size.height.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                        onScrub(progress)
+                    }
+                    detectVerticalDragGestures(
+                        onDragStart = { position ->
+                            isDragging = true
+                            updateAt(position.y)
+                        },
+                        onDragEnd = { isDragging = false },
+                        onDragCancel = { isDragging = false },
+                        onVerticalDrag = { change, _ ->
+                            change.consume()
+                            updateAt(change.position.y)
+                        },
+                    )
+                },
+        )
+    }
+}
+
+@Composable
+private fun MediaPreviewOverlay(
+    media: List<PickerMedia>,
+    initialMediaId: Long,
+    sourceBounds: Rect?,
+    selectedUris: List<Uri>,
+    onToggleSelection: (PickerMedia) -> Unit,
+    onImport: (List<Uri>) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (media.isEmpty()) return
+    val initialIndex = media.indexOfFirst { it.id == initialMediaId }.coerceAtLeast(0)
+    val pagerState = rememberPagerState(
+        initialPage = initialIndex.coerceIn(media.indices),
+        pageCount = { media.size },
+    )
+    val progress = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    var rootBounds by remember { mutableStateOf(Rect.Zero) }
+    var dismissing by remember { mutableStateOf(false) }
+    val density = LocalDensity.current
+    val current = media.getOrNull(pagerState.currentPage) ?: media.first()
+    val selected = selectedUris.contains(current.uri)
+    val selectedOrder = selectedUris.indexOf(current.uri) + 1
+
+    LaunchedEffect(rootBounds) {
+        if (!rootBounds.isEmpty && progress.value == 0f && !dismissing) {
+            progress.animateTo(
+                1f,
+                animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
+            )
+        }
+    }
+
+    fun closeAnimated() {
+        if (dismissing) return
+        dismissing = true
+        scope.launch {
+            progress.animateTo(
+                0f,
+                animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+            )
+            onDismiss()
+        }
+    }
+
+    BackHandler(enabled = true) { closeAnimated() }
+
+    Dialog(
+        onDismissRequest = { closeAnimated() },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false,
+            decorFitsSystemWindows = false,
+        ),
+    ) {
+        val p = progress.value
+        val safeSource = sourceBounds ?: Rect(
+            left = rootBounds.center.x - 1f,
+            top = rootBounds.center.y - 1f,
+            right = rootBounds.center.x + 1f,
+            bottom = rootBounds.center.y + 1f,
+        )
+        val startLeft = (safeSource.left - rootBounds.left).coerceIn(0f, rootBounds.width)
+        val startTop = (safeSource.top - rootBounds.top).coerceIn(0f, rootBounds.height)
+        val startWidth = safeSource.width.coerceAtLeast(1f).coerceAtMost(rootBounds.width.coerceAtLeast(1f))
+        val startHeight = safeSource.height.coerceAtLeast(1f).coerceAtMost(rootBounds.height.coerceAtLeast(1f))
+        val widthPx = startWidth + (rootBounds.width - startWidth) * p
+        val heightPx = startHeight + (rootBounds.height - startHeight) * p
+        val leftPx = startLeft * (1f - p)
+        val topPx = startTop * (1f - p)
+        val corner = (10f * (1f - p)).dp
+        val scrimAlpha = p * 0.96f
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = scrimAlpha))
+                .onGloballyPositioned { rootBounds = it.boundsInWindow() },
+        ) {
+            Box(
+                modifier = Modifier
+                    .offset { IntOffset(leftPx.roundToInt(), topPx.roundToInt()) }
+                    .width(with(density) { widthPx.toDp() })
+                    .height(with(density) { heightPx.toDp() })
+                    .clip(RoundedCornerShape(corner))
+                    .background(Color.Black),
+            ) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(58.dp)
+                            .background(Color.Black.copy(alpha = 0.28f))
+                            .graphicsLayer { alpha = p },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "‹",
+                            color = Color.White,
+                            fontSize = 34.sp,
+                            modifier = Modifier
+                                .clickable(onClick = { closeAnimated() })
+                                .padding(horizontal = 17.dp, vertical = 4.dp),
+                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                current.displayDate(),
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                            )
+                            Text(
+                                (pagerState.currentPage + 1).toString() + " / " + media.size.toString(),
+                                color = Color.White.copy(alpha = 0.66f),
+                                fontSize = 11.sp,
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .padding(end = 16.dp)
+                                .size(30.dp)
+                                .clip(CircleShape)
+                                .background(if (selected) Color(0xFF3390EC) else Color.Black.copy(alpha = 0.32f))
+                                .then(if (selected) Modifier else Modifier.border(1.5.dp, Color.White, CircleShape))
+                                .clickable { onToggleSelection(current) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (selected) {
+                                Text(
+                                    selectedOrder.toString(),
+                                    color = Color.White,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        }
+                    }
+
+                    HorizontalPager(
+                        state = pagerState,
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        key = { page -> media[page].id },
+                    ) { page ->
+                        PreviewMediaPage(media[page])
+                    }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(72.dp)
+                            .background(Color.Black.copy(alpha = 0.55f))
+                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .graphicsLayer { alpha = p },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            current.name,
+                            modifier = Modifier.weight(1f),
+                            color = Color.White.copy(alpha = 0.78f),
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        AnimatedVisibility(
+                            visible = selectedUris.isNotEmpty(),
+                            enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.94f),
+                            exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.94f),
+                        ) {
+                            Button(
+                                onClick = { onImport(selectedUris) },
+                                modifier = Modifier.height(44.dp),
+                            ) {
+                                Text("Import " + selectedUris.size.toString())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewMediaPage(item: PickerMedia) {
+    val context = LocalContext.current
+    if (item.isVideo) {
+        val player = remember(item.uri) {
+            ExoPlayer.Builder(context).build().apply {
+                setMediaItem(MediaItem.fromUri(item.uri))
+                prepare()
+                playWhenReady = true
+            }
+        }
+        DisposableEffect(player) {
+            onDispose { player.release() }
+        }
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    this.player = player
+                }
+            },
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            update = { view ->
+                if (view.player !== player) view.player = player
+            },
+        )
+    } else {
+        AsyncImage(
+            model = item.uri,
+            contentDescription = item.name,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+        )
+    }
 }
 
 @Composable
