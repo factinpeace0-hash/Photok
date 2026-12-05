@@ -557,7 +557,7 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                     setBlurBehindRadius(blurRadiusPx)
                 }
                 dialogWindow.attributes = updatedAttributes
-                {
+                val restoreAction: () -> Unit = {
                     runCatching {
                         val restoredAttributes = WindowManager.LayoutParams().apply {
                             copyFrom(dialogWindow.attributes)
@@ -567,6 +567,7 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                         dialogWindow.attributes = restoredAttributes
                     }
                 }
+                restoreAction
             } else {
                 val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
                     ?: return@runCatching null
@@ -580,7 +581,7 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                     blurBehindRadius = blurRadiusPx
                 }
                 windowManager.updateViewLayout(popupRootView, updated)
-                {
+                val restoreAction: () -> Unit = {
                     runCatching {
                         val restored = WindowManager.LayoutParams().apply {
                             copyFrom(updated)
@@ -590,6 +591,7 @@ fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
                         windowManager.updateViewLayout(popupRootView, restored)
                     }
                 }
+                restoreAction
             }
         }.getOrNull()
 
