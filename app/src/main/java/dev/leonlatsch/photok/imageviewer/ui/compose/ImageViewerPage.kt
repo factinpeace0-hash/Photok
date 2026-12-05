@@ -189,19 +189,14 @@ fun BoxScope.ImageViewerVideoPage(
             ) {
                 val photo = item.photo
 
-                val previewRequest = remember(photo, isCurrentItem) {
-                    if (isCurrentItem) {
-                        EncryptedImageRequestData.VaultFile(
-                            internalFileName = photo.internalVideoPreviewFileName,
-                            mimeType = photo.type.mimeType,
-                            playAnimation = false,
-                        )
-                    } else {
-                        EncryptedImageRequestData.Thumbnail(
-                            uuid = photo.uuid,
-                            type = photo.type,
-                        )
-                    }
+                // Keep the already-generated encrypted gallery thumbnail as the shutter.
+                // A missing or stale standalone video-preview file must not leave the viewer black
+                // while the full video source is preparing or after a recoverable playback error.
+                val previewRequest = remember(photo.uuid, photo.type) {
+                    EncryptedImageRequestData.Thumbnail(
+                        uuid = photo.uuid,
+                        type = photo.type,
+                    )
                 }
 
                 Image(
