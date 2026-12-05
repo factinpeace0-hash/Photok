@@ -109,6 +109,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -179,19 +180,40 @@ private data class PickerMedia(
 )
 
 private object DeviceMediaThumbnailCache {
+    private val cachedKeys = mutableStateMapOf<String, Unit>()
     private val thumbnails = object : LruCache<String, Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: Bitmap): Int =
             (value.byteCount / 1024).coerceAtLeast(1)
+
+        override fun entryRemoved(
+            evicted: Boolean,
+            key: String,
+            oldValue: Bitmap,
+            newValue: Bitmap?,
+        ) {
+            if (evicted && newValue == null) cachedKeys.remove(key)
+        }
     }
 
     @Volatile
     var latestSetWarmed = false
         private set
 
-    fun get(uri: Uri): Bitmap? = thumbnails.get(uri.toString())
+    fun get(uri: Uri): Bitmap? {
+        val key = uri.toString()
+        if (cachedKeys[key] == null) return null
+        return thumbnails.get(key)?.takeUnless(Bitmap::isRecycled)
+    }
 
     fun put(uri: Uri, bitmap: Bitmap) {
-        if (!bitmap.isRecycled) thumbnails.put(uri.toString(), bitmap)
+        if (bitmap.isRecycled) return
+        val key = uri.toString()
+        thumbnails.put(key, bitmap)
+        if (thumbnails.get(key) === bitmap) {
+            cachedKeys[key] = Unit
+        } else {
+            cachedKeys.remove(key)
+        }
     }
 
     fun markLatestSetWarmed() {
@@ -200,6 +222,7 @@ private object DeviceMediaThumbnailCache {
 
     fun clear() {
         thumbnails.evictAll()
+        cachedKeys.clear()
         latestSetWarmed = false
     }
 }
@@ -1155,7 +1178,7 @@ private fun MediaGridTile(
     onToggleSelection: () -> Unit,
 ) {
     var tileBounds by remember(item.id) { mutableStateOf(Rect.Zero) }
-    val cachedThumbnail = remember(item.uri) { DeviceMediaThumbnailCache.get(item.uri) }
+    val cachedThumbnail = DeviceMediaThumbnailCache.get(item.uri)
     DisposableEffect(item.id) {
         onDispose { onBoundsChanged(item.id, null) }
     }
@@ -1488,9 +1511,11 @@ private fun VideoThumbnailImage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val cachedThumbnail = DeviceMediaThumbnailCache.get(item.uri)
     val bitmap by produceState<Bitmap?>(
-        initialValue = DeviceMediaThumbnailCache.get(item.uri),
+        initialValue = cachedThumbnail,
         item.uri,
+        cachedThumbnail,
     ) {
         if (value == null) {
             value = loadDeviceMediaThumbnail(context, item)?.also { thumbnail ->
