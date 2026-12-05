@@ -765,6 +765,7 @@ fun MediaImportPickerSheet(
                             TelegramDateFastScrollRail(
                                 media = visibleMedia,
                                 gridState = gridState,
+                                isExpanded = sheetState.currentValue == androidx.compose.material3.SheetValue.Expanded,
                                 isDragging = isFastScrollDragging,
                                 onDraggingChanged = { isFastScrollDragging = it },
                                 modifier = Modifier.align(Alignment.CenterEnd),
@@ -863,16 +864,17 @@ fun MediaImportPickerSheet(
 private fun TelegramDateFastScrollRail(
     media: List<PickerMedia>,
     gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
+    isExpanded: Boolean,
     isDragging: Boolean,
     onDraggingChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (media.size < 18) return
+    // Telegram only exposes this fast-scroll control for expanded galleries with >30 entries.
+    if (!isExpanded || media.size + 1 <= 30) return
 
     val scope = rememberCoroutineScope()
     var showRail by remember { mutableStateOf(false) }
     var draggedDate by remember { mutableStateOf<String?>(null) }
-    val totalItems = media.size + 1 // Camera tile occupies the first grid item.
     val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
     val currentDate = draggedDate ?: media[firstMediaIndex].displayDate()
     val scrollProgress = if (media.size <= 1) 0f else {
