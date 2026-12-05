@@ -165,8 +165,8 @@ internal fun ImageViewerFilmstrip(
 
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(animationSpec = tween(110)),
-            exit = fadeOut(animationSpec = tween(90)),
+            enter = fadeIn(animationSpec = tween(140)),
+            exit = fadeOut(animationSpec = tween(120)),
         ) {
             LazyRow(
                 state = filmstripState,

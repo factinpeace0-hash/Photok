@@ -343,27 +343,21 @@ fun ImageViewerControls(
                 }
             }
 
-            AnimatedVisibility(
+            ImageViewerFilmstrip(
                 visible = showFilmstrip,
-                enter = fadeIn(animationSpec = tween(140)),
-                exit = fadeOut(animationSpec = tween(120)),
+                items = items,
+                currentPageIndex = currentPageIndex,
+                onSelectPage = onSelectPage,
+                onScrubPage = onScrubPage,
+                videoPosition = videoPosition,
+                videoDuration = videoDuration,
+                onSeekVideo = onSeekVideo,
                 modifier = Modifier
+                    .fillMaxWidth()
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(bottom = 76.dp),
-            ) {
-                ImageViewerFilmstrip(
-                    visible = true,
-                    items = items,
-                    currentPageIndex = currentPageIndex,
-                    onSelectPage = onSelectPage,
-                    onScrubPage = onScrubPage,
-                    videoPosition = videoPosition,
-                    videoDuration = videoDuration,
-                    onSeekVideo = onSeekVideo,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
+            )
 
             AnimatedVisibility(
                 visible = showButtons,
