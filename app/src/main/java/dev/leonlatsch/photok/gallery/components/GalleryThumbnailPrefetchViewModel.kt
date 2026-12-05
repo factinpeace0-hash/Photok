@@ -46,7 +46,7 @@ class GalleryThumbnailPrefetchViewModel @Inject constructor(
         prefetchJob = viewModelScope.launch {
             for (photo in photos) {
                 if (!isActive) break
-                val result = thumbnailGenerator.createFromVault(photo.uuid, photo.type)
+                val result = thumbnailGenerator.createFromVault(photo.uuid, photo.type, lowPriority = true)
                 // Prefetch only warms the encrypted thumbnail cache; unlike Coil's fetch path,
                 // it has no drawable consumer to own a newly generated bitmap.
                 (result.getOrNull() as? CreatedThumbnail.New)?.bitmap?.let { bitmap ->
