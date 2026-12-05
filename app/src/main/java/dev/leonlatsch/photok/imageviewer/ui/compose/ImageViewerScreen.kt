@@ -85,6 +85,7 @@ import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
 
 @OptIn(UnstableApi::class)
@@ -120,13 +121,16 @@ fun ImageViewerScreen(
                 .setMediaSourceFactory(viewModel.mediaSourceFactory)
                 .build()
         }
+        val playerReleased = remember(player) { AtomicBoolean(false) }
 
         val exoPlayerState = remember {
             ExoPlayerState()
         }
 
         LaunchedEffect(player, uiState.loopVideos, exoPlayerState.availableCommands) {
-            if (!exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_REPEAT_MODE)) {
+            if (playerReleased.get() ||
+                !exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_REPEAT_MODE)
+            ) {
                 return@LaunchedEffect
             }
 
@@ -273,11 +277,11 @@ fun ImageViewerScreen(
 
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             val item = currentItem
-            player.pause()
+            if (!playerReleased.get()) player.pause()
             exoPlayerState.position = 0L
             exoPlayerState.duration = 0L
 
-            if (entryTransitionCompleted && item is ImageViewerItem.Video) {
+            if (!playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
                 // Prepare only after the viewer is open, never during the shared-element morph.
                 delay(100L)
                 player.apply {
@@ -354,8 +358,8 @@ fun ImageViewerScreen(
 
         DisposableEffect(lifecycleOwner, player) {
             val observer = LifecycleEventObserver { _, event ->
-                if (event == Lifecycle.Event.ON_STOP) {
-                    player.pause()
+                if (event == Lifecycle.Event.ON_STOP && !playerReleased.get()) {
+                    runCatching { player.pause() }
                 }
             }
 
@@ -368,23 +372,30 @@ fun ImageViewerScreen(
 
         // Update state.position while playing
         LaunchedEffect(player, exoPlayerState.isScrubbing, exoPlayerState.isPlaying) {
-            while (isActive && !exoPlayerState.isScrubbing && exoPlayerState.isPlaying) {
-                exoPlayerState.position = player.currentPosition
+            while (isActive && !playerReleased.get() &&
+                !exoPlayerState.isScrubbing && exoPlayerState.isPlaying
+            ) {
+                val position = runCatching { player.currentPosition }.getOrNull() ?: break
+                exoPlayerState.position = position
                 delay(50L)
             }
         }
 
         // Apply mute state to player
         LaunchedEffect(player, uiState.muteVideoPlayer) {
-            if (uiState.muteVideoPlayer) {
-                player.mute()
-            } else {
-                player.unmute()
+            if (!playerReleased.get()) {
+                if (uiState.muteVideoPlayer) {
+                    player.mute()
+                } else {
+                    player.unmute()
+                }
             }
         }
 
         LaunchedEffect(player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
-            if (!exoPlayerState.availableCommands.contains(COMMAND_SET_SPEED_AND_PITCH)) {
+            if (playerReleased.get() ||
+                !exoPlayerState.availableCommands.contains(COMMAND_SET_SPEED_AND_PITCH)
+            ) {
                 return@LaunchedEffect
             }
 
