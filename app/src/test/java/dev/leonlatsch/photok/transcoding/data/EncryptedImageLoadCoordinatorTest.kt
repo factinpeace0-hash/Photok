@@ -140,7 +140,9 @@ class EncryptedImageLoadCoordinatorTest {
             }
         }
 
-        yield()
+        withTimeout(1_000) {
+            while (coordinator.snapshot().queued != 4) yield()
+        }
         releaseOneInitialLoad.complete(Unit)
         started.getValue("immediate").await()
         assertEquals(listOf("immediate"), order)
@@ -184,7 +186,9 @@ class EncryptedImageLoadCoordinatorTest {
         val queued = launch {
             coordinator.execute(EncryptedImageLoadPriority.LOW) { }
         }
-        yield()
+        withTimeout(1_000) {
+            while (coordinator.snapshot().queued == 0) yield()
+        }
         queued.cancelAndJoin()
         releaseActive.complete(Unit)
         activeLoads.forEach { it.join() }
