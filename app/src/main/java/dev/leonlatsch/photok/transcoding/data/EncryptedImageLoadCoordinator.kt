@@ -19,7 +19,7 @@ package dev.leonlatsch.photok.transcoding.data
 import android.app.ActivityManager
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import coil.request.Priority
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -72,7 +72,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
     }
 
     suspend fun <T> execute(
-        priority: Priority = Priority.NORMAL,
+        priority: EncryptedImageLoadPriority = EncryptedImageLoadPriority.NORMAL,
         block: suspend () -> T,
     ): T {
         // ThumbnailFetcher can synchronously trigger a nested encrypted load when its cache entry
@@ -84,7 +84,7 @@ class EncryptedImageLoadCoordinator @Inject constructor(
             executeBlock(block)
         }
 
-        return if (priority == Priority.LOW) {
+        return if (priority == EncryptedImageLoadPriority.LOW) {
             lowPriorityPermits.withPermit {
                 permits.withPermit { executeWithContext() }
             }
