@@ -255,12 +255,10 @@ fun PhotoQuickPreview(
                 ),
         )
 
-        Column(
-            modifier = Modifier.align(Alignment.Center),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Box(
                 modifier = Modifier
+                    .align(Alignment.Center)
                     .width(cardWidth)
                     .height(cardHeight)
                     .graphicsLayer {
@@ -326,6 +324,9 @@ fun PhotoQuickPreview(
 
             AnimatedVisibility(
                 visible = !isCompact && progress > 0.72f,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = cardHeight / 2f + 16.dp),
                 enter = fadeIn(tween(180)) + slideInVertically(initialOffsetY = { it / 3 }),
                 exit = fadeOut(tween(110)) + slideOutVertically(targetOffsetY = { it / 4 }),
             ) {
@@ -379,6 +380,9 @@ fun PhotoQuickPreview(
 
             AnimatedVisibility(
                 visible = isCompact,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .offset(y = cardHeight / 2f + 14.dp),
                 enter = fadeIn(tween(160)) + slideInVertically(initialOffsetY = { it / 5 }),
                 exit = fadeOut(tween(120)) + slideOutVertically(targetOffsetY = { it / 5 }),
             ) {
