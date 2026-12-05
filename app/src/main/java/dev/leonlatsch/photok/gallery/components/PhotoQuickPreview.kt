@@ -228,6 +228,7 @@ fun PhotoQuickPreview(
         val rootLeft = rootBounds?.left ?: 0f
         val rootTop = rootBounds?.top ?: 0f
         val rootWidth = rootBounds?.width ?: with(density) { maxWidth.toPx() }
+        val rootHeight = rootBounds?.height ?: with(density) { maxHeight.toPx() }
         val sourceWidth = sourceBounds?.width ?: 0f
         val sourceHeight = sourceBounds?.height ?: 0f
         val destinationWidth = with(density) { cardWidth.toPx() }.coerceAtLeast(1f)
