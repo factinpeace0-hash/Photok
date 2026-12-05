@@ -240,7 +240,7 @@ fun ImageViewerScreen(
         // Keep the filmstrip and action controls out of the entry frame budget.
         LaunchedEffect(entryTransitionCompleted, photoUuid) {
             if (entryTransitionCompleted) {
-                delay(300L)
+                delay(1_000L)
                 controlsReady = true
             }
         }
