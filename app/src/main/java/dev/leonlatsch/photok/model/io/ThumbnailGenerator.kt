@@ -106,9 +106,15 @@ class ThumbnailGenerator @Inject constructor(
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
 
-                decode(encryptedImageLoader.get(), request).mapCatching { bitmap ->
-                    write(uuid, bitmap)
-                    CreatedThumbnail.New(bitmap)
+                val decoded = decode(encryptedImageLoader.get(), request)
+                decoded.mapCatching { bitmap ->
+                    try {
+                        write(uuid, bitmap)
+                        CreatedThumbnail.New(bitmap)
+                    } catch (error: Throwable) {
+                        if (!bitmap.isRecycled) bitmap.recycle()
+                        throw error
+                    }
                 }.onFailure {
                     failedUuids += uuid
                 }
@@ -133,8 +139,11 @@ class ThumbnailGenerator @Inject constructor(
                 .build()
 
             decode(imageLoader, request).mapCatching { bitmap ->
-                write(uuid, bitmap)
-                bitmap.recycle()
+                try {
+                    write(uuid, bitmap)
+                } finally {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }
         }
 
