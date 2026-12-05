@@ -324,6 +324,7 @@ fun ImageViewerScreen(
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playerReleased.get()) return
                     exoPlayerState.duration = player.duration.coerceAtLeast(0L)
                     exoPlayerState.playbackState = playbackState
 
@@ -333,22 +334,24 @@ fun ImageViewerScreen(
                 }
 
                 override fun onEvents(player: Player, events: Player.Events) {
-                    if (!exoPlayerState.isScrubbing) {
+                    if (!playerReleased.get() && !exoPlayerState.isScrubbing) {
                         exoPlayerState.position = player.currentPosition
                     }
                 }
 
                 override fun onAvailableCommandsChanged(availableCommands: Player.Commands) {
                     super.onAvailableCommandsChanged(availableCommands)
-                    exoPlayerState.availableCommands = availableCommands
+                    if (!playerReleased.get()) exoPlayerState.availableCommands = availableCommands
                 }
             }
 
             player.addListener(listener)
 
             onDispose {
-                player.removeListener(listener)
-                player.release()
+                if (playerReleased.compareAndSet(false, true)) {
+                    runCatching { player.removeListener(listener) }
+                    runCatching { player.release() }
+                }
             }
         }
 
