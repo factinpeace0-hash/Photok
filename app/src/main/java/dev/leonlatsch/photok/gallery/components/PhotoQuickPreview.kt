@@ -161,9 +161,9 @@ fun PhotoQuickPreview(
         }
     }
 
-    LaunchedEffect(player, videoItem?.internalFileName) {
+    LaunchedEffect(player, videoItem?.internalFileName, fullResolutionPreviewReady) {
         val selectedVideo = videoItem
-        if (player != null && selectedVideo != null) {
+        if (fullResolutionPreviewReady && player != null && selectedVideo != null) {
             player.setMediaItem(previewViewModel.createMediaItem(selectedVideo))
             player.prepare()
             player.playWhenReady = true
