@@ -73,15 +73,7 @@ import kotlinx.coroutines.delay
 fun GalleryScreen(
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
-    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(uiState is GalleryUiState.Content) {
-        if (!hasPlayedInitialEntrance) {
-            delay(900L)
-            hasPlayedInitialEntrance = true
-        }
-    }
 
     val navigator = LocalNavigator.current
     val fragmentActivity = LocalActivity.current as? FragmentActivity
@@ -116,7 +108,7 @@ fun GalleryScreen(
 
     Scaffold(
         topBar = {
-            FirstLaunchStaggeredItem(index = 0, enabled = !hasPlayedInitialEntrance) {
+            FirstLaunchStaggeredItem(index = 0, enabled = true) {
                 LargeTopAppBar(
                     title = { AppName() },
                     modifier = Modifier.photokTopBarGlass(),
@@ -186,7 +178,7 @@ fun GalleryScreen(
                     modifier = modifier,
                     contentPadding = mainMenuPadding,
                     gridState = gridState,
-                    animateInitialItems = !hasPlayedInitialEntrance,
+                    animateInitialItems = true,
                 )
 
                 AlbumPickerDialog(
