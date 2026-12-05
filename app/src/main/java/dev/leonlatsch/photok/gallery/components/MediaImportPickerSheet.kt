@@ -22,6 +22,7 @@ package dev.leonlatsch.photok.gallery.components
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -31,11 +32,12 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.util.Log
+import android.util.LruCache
 import android.util.Size
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -158,10 +160,13 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 private data class PickerMedia(
     val id: Long,
@@ -174,6 +179,23 @@ private data class PickerMedia(
     val dateAdded: Long,
     val durationMs: Long,
 )
+
+private object DeviceMediaThumbnailCache {
+    private val thumbnails = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.byteCount / 1024).coerceAtLeast(1)
+    }
+
+    fun get(uri: Uri): Bitmap? = thumbnails.get(uri.toString())
+
+    fun put(uri: Uri, bitmap: Bitmap) {
+        if (!bitmap.isRecycled) thumbnails.put(uri.toString(), bitmap)
+    }
+
+    fun clear() {
+        thumbnails.evictAll()
+    }
+}
 
 private object DeviceMediaRepository {
     private const val MEDIA_SELECTION =
@@ -192,7 +214,13 @@ private object DeviceMediaRepository {
         cachedItems = null
         databaseState = null
         generation = 0L
+        DeviceMediaThumbnailCache.clear()
     }
+
+    suspend fun loadLatest(context: Context, limit: Int): List<PickerMedia> =
+        withContext(Dispatchers.IO) {
+            queryMedia(context, limit = limit)
+        }
 
     suspend fun load(context: Context): List<PickerMedia> =
         kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -292,6 +320,7 @@ private object DeviceMediaRepository {
         context: Context,
         additionalSelection: String? = null,
         extraArgs: Array<String> = emptyArray(),
+        limit: Int? = null,
     ): List<PickerMedia> {
         val resolver = context.contentResolver
         val collection = MediaStore.Files.getContentUri("external")
@@ -313,7 +342,18 @@ private object DeviceMediaRepository {
         val args = MEDIA_ARGS + extraArgs
         val order = MediaStore.MediaColumns.DATE_ADDED + " DESC, " + MediaStore.MediaColumns._ID + " DESC"
         val result = ArrayList<PickerMedia>()
-        resolver.query(collection, projection, selection, args, order)?.use { cursor ->
+        val cursor = if (limit == null) {
+            resolver.query(collection, projection, selection, args, order)
+        } else {
+            val queryArguments = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
+                putInt(ContentResolver.QUERY_ARG_LIMIT, limit.coerceAtLeast(1))
+            }
+            resolver.query(collection, projection, queryArguments, null)
+        }
+        cursor?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
@@ -361,6 +401,85 @@ private fun Context.hasPhotokMediaAccess(): Boolean {
     }
 }
 
+private suspend fun loadDeviceMediaThumbnail(context: Context, item: PickerMedia): Bitmap? =
+    withContext(Dispatchers.IO) {
+        var thumbnail: Bitmap? = null
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                thumbnail = context.contentResolver.loadThumbnail(
+                    item.uri,
+                    Size(320, 320),
+                    CancellationSignal(),
+                )
+            } else if (item.isVideo) {
+                thumbnail = MediaStore.Video.Thumbnails.getThumbnail(
+                    context.contentResolver,
+                    item.id,
+                    MediaStore.Video.Thumbnails.MINI_KIND,
+                    null,
+                )
+            } else {
+                thumbnail = MediaStore.Images.Thumbnails.getThumbnail(
+                    context.contentResolver,
+                    item.id,
+                    MediaStore.Images.Thumbnails.MINI_KIND,
+                    null,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Fall back to a decoded video frame when the media provider has no thumbnail.
+        }
+
+        if (thumbnail == null && item.isVideo) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, item.uri)
+                thumbnail = retriever.getFrameAtTime(
+                    1_000_000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                thumbnail = null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+
+        thumbnail
+    }
+
+suspend fun prefetchLatestMediaPickerThumbnails(context: Context) {
+    if (!context.hasPhotokMediaAccess()) return
+
+    val latestItems = try {
+        DeviceMediaRepository.loadLatest(context, limit = 8)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        Timber.w(failure, "Unable to query the latest device media for thumbnail warm-up")
+        return
+    }
+
+    for (item in latestItems) {
+        currentCoroutineContext().ensureActive()
+        if (DeviceMediaThumbnailCache.get(item.uri) != null) continue
+
+        try {
+            loadDeviceMediaThumbnail(context, item)?.let { thumbnail ->
+                DeviceMediaThumbnailCache.put(item.uri, thumbnail)
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Timber.w(failure, "Unable to warm device media thumbnail for ${item.uri}")
+        }
+    }
+}
+
 private fun mediaPermissionsToRequest(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
@@ -404,7 +523,7 @@ fun MediaImportPickerSheet(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyStaggeredGridState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedUris = remember { mutableStateListOf<Uri>() }
     // Keep layout coordinates outside snapshot state: scrolling must not recompose the picker on every frame.
     val tileBounds = remember { mutableMapOf<Long, Rect>() }
@@ -546,7 +665,7 @@ fun MediaImportPickerSheet(
             }
             mediaError = !loaded
             if (!loaded) {
-                Log.e("PhotokMediaPicker", "MediaStore failed after automatic retries", lastFailure)
+                Timber.e(lastFailure, "MediaStore failed after automatic retries")
             }
         } finally {
             isLoading = false
