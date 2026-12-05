@@ -40,6 +40,7 @@ fun AlbumsContent(
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
+    animateInitialItems: Boolean = false,
 ) {
     Box(modifier = modifier.fillMaxSize()) {
         AlbumsGridOrList(
@@ -49,6 +50,7 @@ fun AlbumsContent(
         contentPadding = contentPadding,
         gridState = gridState,
         listState = listState,
+        animateInitialItems = animateInitialItems,
         )
     }
 }
@@ -61,6 +63,7 @@ fun AlbumsGridOrList(
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
+    animateInitialItems: Boolean = false,
 ) {
     Crossfade(displayMode) {
         when (it) {
@@ -71,6 +74,7 @@ fun AlbumsGridOrList(
                     contentPadding = contentPadding,
                     gridState = gridState,
                     modifier = Modifier.fillMaxWidth(),
+                    animateInitialItems = animateInitialItems,
                 )
             }
 
@@ -81,6 +85,7 @@ fun AlbumsGridOrList(
                     contentPadding = contentPadding,
                     listState = listState,
                     modifier = Modifier.fillMaxWidth(),
+                    animateInitialItems = animateInitialItems,
                 )
             }
         }
