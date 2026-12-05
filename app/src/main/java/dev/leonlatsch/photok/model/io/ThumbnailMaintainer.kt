@@ -141,7 +141,7 @@ class ThumbnailMaintainer @Inject constructor(
 
     private suspend fun createMissingThumbnails(photos: List<Photo>) {
         for (photo in photos) {
-            thumbnailGenerator.createFromVault(photo.uuid, photo.type)
+            thumbnailGenerator.createFromVault(photo.uuid, photo.type, lowPriority = true)
                 .onSuccess { created ->
                     if (created is CreatedThumbnail.New) {
                         created.bitmap.recycle()
