@@ -91,6 +91,7 @@ class ThumbnailMaintainerTest {
     @After
     fun tearDown() {
         File(app.cacheDir, ThumbnailFiles.DIR).deleteRecursively()
+        File(app.noBackupFilesDir, "photok-thumbnail-cache").deleteRecursively()
         app.fileList().forEach { app.deleteFile(it) }
     }
 
@@ -179,7 +180,7 @@ class ThumbnailMaintainerTest {
 
     private fun writeCacheFile(path: String): File {
         vaultCacheStorage.openEncryptedOutput(path)!!.use { it.write(byteArrayOf(1)) }
-        return File(app.cacheDir, path)
+        return File(File(app.noBackupFilesDir, "photok-thumbnail-cache"), path)
     }
 
     private fun writeFilesDirFile(name: String): File {
