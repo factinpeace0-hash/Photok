@@ -84,65 +84,63 @@ class ThumbnailGenerator @Inject constructor(
         uuid: String,
         type: PhotoType,
         lowPriority: Boolean = false,
-    ): Result<CreatedThumbnail> {
+    ): Result<CreatedThumbnail> = lockFor(uuid).withLock {
+        if (vaultCacheStorage.encryptedFileExists(ThumbnailFiles.path(uuid))) {
+            return@withLock Result.success(CreatedThumbnail.Existing)
+        }
+
+        if (uuid in failedUuids) {
+            return@withLock Result.failure(
+                IllegalStateException("Creating the thumbnail of $uuid failed before"),
+            )
+        }
+
         val priority = if (lowPriority) {
             EncryptedImageLoadPriority.LOW
         } else {
             EncryptedImageLoadPriority.NORMAL
         }
 
-        return loadCoordinator.execute(priority) {
-            lockFor(uuid).withLock {
-                if (vaultCacheStorage.encryptedFileExists(ThumbnailFiles.path(uuid))) {
-                    return@withLock Result.success(CreatedThumbnail.Existing)
+        loadCoordinator.execute(priority) {
+            creationsFromVault.withPermit {
+                val sourceFileName = if (type.isVideo) {
+                    internalVideoPreviewFileName(uuid)
+                } else {
+                    internalFileName(uuid)
                 }
 
-                if (uuid in failedUuids) {
-                    return@withLock Result.failure(
-                        IllegalStateException("Creating the thumbnail of $uuid failed before"),
+                val request = ImageRequest.Builder(context)
+                    .data(
+                        EncryptedImageRequestData.VaultFile(
+                            internalFileName = sourceFileName,
+                            mimeType = type.mimeType,
+                            priority = priority,
+                        ),
                     )
+                    .thumbnailSize()
+                    .memoryCachePolicy(CachePolicy.DISABLED)
+                    .build()
+
+                val decoded = decode(encryptedImageLoader.get(), request)
+                if (decoded.isFailure) {
+                    val error = decoded.exceptionOrNull()
+                        ?: IllegalStateException("Could not decode thumbnail")
+                    if (error is CancellationException) throw error
+                    failedUuids += uuid
+                    return@withPermit Result.failure(error)
                 }
 
-                creationsFromVault.withPermit {
-                    val sourceFileName = if (type.isVideo) {
-                        internalVideoPreviewFileName(uuid)
-                    } else {
-                        internalFileName(uuid)
-                    }
-
-                    val request = ImageRequest.Builder(context)
-                        .data(
-                            EncryptedImageRequestData.VaultFile(
-                                internalFileName = sourceFileName,
-                                mimeType = type.mimeType,
-                                priority = priority,
-                            ),
-                        )
-                        .thumbnailSize()
-                        .memoryCachePolicy(CachePolicy.DISABLED)
-                        .build()
-
-                    val decoded = decode(encryptedImageLoader.get(), request)
-                    if (decoded.isFailure) {
-                        val error = decoded.exceptionOrNull()
-                            ?: IllegalStateException("Could not decode thumbnail")
-                        if (error is CancellationException) throw error
-                        failedUuids += uuid
-                        return@withPermit Result.failure(error)
-                    }
-
-                    val bitmap = decoded.getOrThrow()
-                    try {
-                        write(uuid, bitmap)
-                        Result.success(CreatedThumbnail.New(bitmap))
-                    } catch (error: CancellationException) {
-                        if (!bitmap.isRecycled) bitmap.recycle()
-                        throw error
-                    } catch (error: Throwable) {
-                        if (!bitmap.isRecycled) bitmap.recycle()
-                        failedUuids += uuid
-                        Result.failure(error)
-                    }
+                val bitmap = decoded.getOrThrow()
+                try {
+                    write(uuid, bitmap)
+                    Result.success(CreatedThumbnail.New(bitmap))
+                } catch (error: CancellationException) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    throw error
+                } catch (error: Throwable) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    failedUuids += uuid
+                    Result.failure(error)
                 }
             }
         }
