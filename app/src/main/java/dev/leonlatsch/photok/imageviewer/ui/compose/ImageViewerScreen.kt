@@ -597,9 +597,9 @@ fun ImageViewerScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             androidx.compose.material3.Text(
                 text = "DBG items=${uiState.items.size} cur=${currentItem?.photo?.uuid?.take(4)} " +
-                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\\n" +
+                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\n" +
                     "page=${pagerState.currentPage}/${pagerState.settledPage} init=$pagerInitialized " +
-                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\\n" +
+                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\n" +
                     "player=${exoPlayerState.playbackState} playing=${exoPlayerState.isPlaying} " +
                     "video=$isCurrentVideo",
                 color = Color.Yellow,
