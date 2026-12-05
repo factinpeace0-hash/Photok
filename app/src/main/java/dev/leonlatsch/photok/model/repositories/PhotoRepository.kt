@@ -347,51 +347,52 @@ class PhotoRepository @Inject constructor(
         var legacyFile: File? = null
 
         try {
-            val destination = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val collection = if (photo.type.isVideo) {
-                    MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                } else {
-                    MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                }
-                val relativeDirectory = if (photo.type.isVideo) {
-                    Environment.DIRECTORY_MOVIES
-                } else {
-                    Environment.DIRECTORY_PICTURES
-                }
-                val values = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
-                    put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }
-                val inserted = resolver.insert(collection, values)
-                    ?: throw IOException("Could not create a media gallery entry.")
-                outputUri = inserted
-                resolver.openOutputStream(inserted, "w")
-                    ?: throw IOException("Could not open the destination file.")
-            } else {
-                @Suppress("DEPRECATION")
-                val publicDirectory = Environment.getExternalStoragePublicDirectory(
-                    if (photo.type.isVideo) Environment.DIRECTORY_MOVIES
-                    else Environment.DIRECTORY_PICTURES,
-                )
-                val directory = File(publicDirectory, "Photok")
-                if (!directory.exists() && !directory.mkdirs()) {
-                    throw IOException("Could not create the Photok gallery folder.")
-                }
-                val requestedFile = File(directory, photo.fileName)
-                val destinationFile = if (requestedFile.exists()) {
-                    File(directory, "${System.currentTimeMillis()}_${photo.fileName}")
-                } else {
-                    requestedFile
-                }
-                legacyFile = destinationFile
-                destinationFile.outputStream()
-            }
-
             val input = vaultFileStorage.openEncryptedInput(photo.internalFileName)
                 ?: throw IOException("Could not read the encrypted vault file.")
+
             input.use { source ->
+                val destination = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val collection = if (photo.type.isVideo) {
+                        MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    } else {
+                        MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    }
+                    val relativeDirectory = if (photo.type.isVideo) {
+                        Environment.DIRECTORY_MOVIES
+                    } else {
+                        Environment.DIRECTORY_PICTURES
+                    }
+                    val values = ContentValues().apply {
+                        put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
+                        put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
+                        put(MediaStore.MediaColumns.IS_PENDING, 1)
+                    }
+                    val inserted = resolver.insert(collection, values)
+                        ?: throw IOException("Could not create a media gallery entry.")
+                    outputUri = inserted
+                    resolver.openOutputStream(inserted, "w")
+                        ?: throw IOException("Could not open the destination file.")
+                } else {
+                    @Suppress("DEPRECATION")
+                    val publicDirectory = Environment.getExternalStoragePublicDirectory(
+                        if (photo.type.isVideo) Environment.DIRECTORY_MOVIES
+                        else Environment.DIRECTORY_PICTURES,
+                    )
+                    val directory = File(publicDirectory, "Photok")
+                    if (!directory.exists() && !directory.mkdirs()) {
+                        throw IOException("Could not create the Photok gallery folder.")
+                    }
+                    val requestedFile = File(directory, photo.fileName)
+                    val destinationFile = if (requestedFile.exists()) {
+                        File(directory, "${System.currentTimeMillis()}_${photo.fileName}")
+                    } else {
+                        requestedFile
+                    }
+                    legacyFile = destinationFile
+                    destinationFile.outputStream()
+                }
+
                 destination.use { target ->
                     val buffer = ByteArray(64 * 1024)
                     var copied = 0L
@@ -411,7 +412,8 @@ class PhotoRepository @Inject constructor(
                 val publishedValues = ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
-                outputUri?.let { resolver.update(it, publishedValues, null, null) }
+                val updated = outputUri?.let { resolver.update(it, publishedValues, null, null) } ?: 0
+                if (updated <= 0) throw IOException("Could not publish the media gallery entry.")
             } else {
                 legacyFile?.let { file ->
                     MediaScannerConnection.scanFile(
