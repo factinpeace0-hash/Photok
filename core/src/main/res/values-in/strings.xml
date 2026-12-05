@@ -485,4 +485,7 @@
     <string name="recovery_phrase_copied_description">Tempel di tempat aman di luar ponsel ini</string> <!-- TODO: machine translated | EN: Paste it somewhere safe outside this phone -->
     <string name="recovery_phrase_screenshot_title">Tangkapan layar diambil</string> <!-- TODO: machine translated | EN: Screenshot taken -->
     <string name="recovery_phrase_screenshot_description">Cari di album Tangkapan Layar</string> <!-- TODO: machine translated | EN: Look for it in your Screenshots album -->
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">Tambahkan ke Favorit</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">Tampilkan</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
