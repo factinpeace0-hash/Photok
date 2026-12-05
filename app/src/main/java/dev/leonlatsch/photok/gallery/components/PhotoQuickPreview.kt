@@ -274,7 +274,9 @@ fun PhotoQuickPreview(
             decorFitsSystemWindows = false,
         ),
     ) {
-        GlassPopupWindowBlurEffect(32.dp)
+        if (openProgress.value > 0.001f && finishAlpha < 0.99f) {
+            GlassPopupWindowBlurEffect(32.dp)
+        }
 
         BoxWithConstraints(
             modifier = Modifier
@@ -420,6 +422,7 @@ fun PhotoQuickPreview(
                             photo = photo,
                             player = player,
                             videoAspectRatio = videoAspectRatio,
+                            isCompact = isCompact,
                         )
                     }
 
@@ -569,6 +572,7 @@ private fun PreviewMediaContent(
     photo: dev.leonlatsch.photok.model.database.entity.Photo?,
     player: ExoPlayer?,
     videoAspectRatio: Float,
+    isCompact: Boolean,
 ) {
     val thumbnailRequest = remember(photoTile.uuid, photoTile.type) {
         EncryptedImageRequestData.Thumbnail(photoTile.uuid, photoTile.type)
@@ -611,7 +615,7 @@ private fun PreviewMediaContent(
                         .height(mediaHeight),
                 )
             }
-        } else if (!photoTile.type.isVideo && photo != null) {
+        } else if (!photoTile.type.isVideo && photo != null && !isCompact) {
             Image(
                 painter = rememberEncryptedImagePainter(
                     data = EncryptedImageRequestData.VaultFile(
