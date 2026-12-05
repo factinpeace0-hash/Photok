@@ -37,10 +37,9 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +73,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     LaunchedEffect(uiState is AlbumsUiState.Content) {
-        if (uiState is AlbumsUiState.Content && !hasPlayedInitialEntrance) {
+        if (!hasPlayedInitialEntrance) {
             delay(900L)
             hasPlayedInitialEntrance = true
         }
@@ -132,10 +131,16 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
         val mainMenuPadding = LocalMainMenuPadding.current
 
         when (uiState) {
-            is AlbumsUiState.Empty -> AlbumsPlaceholder(
-                handleUiEvent = { viewModel.handleUiEvent(it) },
+            is AlbumsUiState.Empty -> FirstLaunchStaggeredItem(
+                index = 1,
+                enabled = !hasPlayedInitialEntrance,
                 modifier = modifier.padding(mainMenuPadding),
-            )
+            ) {
+                AlbumsPlaceholder(
+                    handleUiEvent = { viewModel.handleUiEvent(it) },
+                    modifier = Modifier,
+                )
+            }
 
             is AlbumsUiState.Content -> AlbumsContent(
                 content = uiState as AlbumsUiState.Content,
