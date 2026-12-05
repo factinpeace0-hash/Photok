@@ -382,6 +382,13 @@ private fun PickerMedia.displayDate(): String {
         .format(instant)
 }
 
+private fun PickerMedia.displayMonthYear(): String {
+    val instant = Instant.ofEpochSecond(dateAdded.coerceAtLeast(0L))
+    return DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
+        .withZone(ZoneId.systemDefault())
+        .format(instant)
+}
+
 private fun formatDuration(durationMs: Long): String {
     val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
     return "%d:%02d".format(Locale.ROOT, totalSeconds / 60L, totalSeconds % 60L)
@@ -876,7 +883,7 @@ private fun TelegramDateFastScrollRail(
     var showDateBubble by remember { mutableStateOf(false) }
     var draggedDate by remember { mutableStateOf<String?>(null) }
     val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
-    val currentDate = draggedDate ?: media[firstMediaIndex].displayDate()
+    val currentDate = draggedDate ?: media[firstMediaIndex].displayMonthYear()
     val scrollProgress = if (media.size <= 1) 0f else {
         firstMediaIndex.toFloat() / (media.size - 1).toFloat()
     }
@@ -895,7 +902,7 @@ private fun TelegramDateFastScrollRail(
         val mediaIndex = (fraction.coerceIn(0f, 1f) * media.lastIndex.toFloat())
             .roundToInt()
             .coerceIn(0, media.lastIndex)
-        draggedDate = media[mediaIndex].displayDate()
+        draggedDate = media[mediaIndex].displayMonthYear()
         scope.launch {
             // The camera tile is the first item in the grid.
             gridState.scrollToItem(mediaIndex + 1)
