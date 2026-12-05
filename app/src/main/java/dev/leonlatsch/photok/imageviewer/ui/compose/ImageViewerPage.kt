@@ -79,12 +79,12 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import coil.compose.AsyncImagePainter
-import coil.request.Priority
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.Dimens
@@ -140,14 +140,14 @@ fun BoxScope.ImageViewerImagePage(
             placeholder = android.R.color.transparent,
             placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
             sizeResolver = sizeResolver,
-            priority = if (isCurrentItem) Priority.IMMEDIATE else Priority.HIGH,
+            priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
         )
         val fullResolutionPainter = if (isCurrentItem) {
             rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
                 sizeResolver = sizeResolver,
-                priority = Priority.IMMEDIATE,
+                priority = EncryptedImageLoadPriority.IMMEDIATE,
             )
         } else {
             null
