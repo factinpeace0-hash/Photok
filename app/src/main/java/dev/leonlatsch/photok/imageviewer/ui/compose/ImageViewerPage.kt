@@ -84,6 +84,7 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.Dimens
@@ -139,12 +140,14 @@ fun BoxScope.ImageViewerImagePage(
             placeholder = android.R.color.transparent,
             placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
             sizeResolver = sizeResolver,
+            priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
         )
         val fullResolutionPainter = if (isCurrentItem) {
             rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
                 sizeResolver = sizeResolver,
+                priority = EncryptedImageLoadPriority.IMMEDIATE,
             )
         } else {
             null
