@@ -93,6 +93,7 @@ import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.pro.paywall.ui.components.ProGalleryBanner
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
+import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayPhotoUuid
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
@@ -532,9 +533,11 @@ private fun GalleryPhotoTile(
     // Bounds are only needed when the user long-presses this tile. Keep them in a
     // non-snapshot holder so scroll/layout passes do not recompose every visible tile.
     val tileBounds = remember(photoTile.uuid) { TileBoundsHolder() }
+    val viewerSourceHidden = LocalImageViewerOverlayPhotoUuid.current == photoTile.uuid
     Box(
         modifier = modifier
             .padding(.5.dp)
+            .alpha(if (viewerSourceHidden) 0f else 1f)
             .onGloballyPositioned { tileBounds.bounds = it.boundsInWindow() }
             .combinedClickable(
                 role = Role.Image,

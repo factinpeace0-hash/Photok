@@ -555,7 +555,10 @@ fun ImageViewerScreen(
                     state = pagerState,
                     modifier = Modifier
                         .then(
-                            if (!isCurrentVideo) {
+                            if (!isCurrentVideo && (!entryTransitionCompleted || dismissingViewer)) {
+                                // Keep the alpha layer only while the image morph is active.
+                                // A persistent graphics layer around live Coil pages can detach
+                                // or invalidate their rendered content after the transition.
                                 Modifier.graphicsLayer { alpha = transitionProgress.value }
                             } else {
                                 Modifier

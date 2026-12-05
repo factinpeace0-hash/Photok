@@ -24,6 +24,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
@@ -111,6 +112,7 @@ private const val IMAGE_VIEWER_OVERLAY_METADATA = "dev.leonlatsch.photok.imageVi
 
 val LocalSelectionModeChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
 val LocalImageViewerOverlayVisible = compositionLocalOf { false }
+val LocalImageViewerOverlayPhotoUuid = compositionLocalOf<String?> { null }
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
@@ -228,6 +230,7 @@ fun MainTabsScreen(homeTab: MainTab) {
         LocalScrollToTopRequests provides scrollToTopRequests,
         LocalSelectionModeChanged provides { active -> isMediaSelectionActive = active },
         LocalImageViewerOverlayVisible provides (currentRoute is AppRoute.ImageViewer),
+        LocalImageViewerOverlayPhotoUuid provides (currentRoute as? AppRoute.ImageViewer)?.photoUuid,
     ) {
         Box(
             modifier = Modifier
@@ -367,7 +370,11 @@ private fun tabIdentity(scene: Scene<NavKey>): String? =
     scene.entries.firstOrNull()?.contentKey?.toString()?.substringBefore(':')
 
 private fun tabTransition(from: Scene<NavKey>, to: Scene<NavKey>) =
-    if (tabIdentity(from) != null && tabIdentity(to) != null && tabIdentity(from) != tabIdentity(to)) {
+    if (from is ImageViewerOverlayScene<*> || to is ImageViewerOverlayScene<*>) {
+        // ImageViewerScreen owns the gallery-tile morph. A second NavDisplay transition
+        // would animate the same media and its still-live gallery scene independently.
+        EnterTransition.None togetherWith ExitTransition.None
+    } else if (tabIdentity(from) != null && tabIdentity(to) != null && tabIdentity(from) != tabIdentity(to)) {
         // Tab roots can contain large encrypted-media grids and glass layers. Remove the old
         // scene immediately and fade in only the new scene, avoiding two expensive pages being
         // composited and scaled at the same time.
