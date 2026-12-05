@@ -31,7 +31,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
@@ -64,6 +64,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
@@ -84,7 +85,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlin.math.min
+import kotlin.math.absoluteValue
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -118,7 +119,6 @@ fun MainMenu(
     var isHeld by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     val dragPositionState = rememberUpdatedState(dragPosition)
-    val selectedIndexState = rememberUpdatedState(selectedIndex)
     val onTabClickedState = rememberUpdatedState(onTabClicked)
 
     // The navigation shell stays dimensionally stable during a long press.
@@ -179,8 +179,8 @@ fun MainMenu(
 
                         isHeld = true
                         var startedDrag = false
+                        var dragValue = currentIndicatorPosition
                         try {
-                            var dragValue = currentIndicatorPosition
                             val dragStart = awaitHorizontalTouchSlopOrCancellation(longPress.id) { change, overSlop ->
                                 isDragging = true
                                 startedDrag = true
@@ -191,24 +191,24 @@ fun MainMenu(
                             }
 
                             if (dragStart != null) {
-                                drag(dragStart.id) { change ->
+                                val completed = drag(dragStart.id) { change ->
                                     val deltaX = change.positionChange().x
                                     change.consume()
                                     dragValue = (dragValue + deltaX / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
                                     dragPosition = dragValue
                                 }
-                                val targetIndex = dragValue.roundToInt()
-                                    .coerceIn(0, MainTabs.lastIndex)
-                                onTabClickedState.value(MainTabs[targetIndex])
+                                if (completed) {
+                                    val targetIndex = dragValue.roundToInt()
+                                        .coerceIn(0, MainTabs.lastIndex)
+                                    onTabClickedState.value(MainTabs[targetIndex])
+                                }
                             }
                         } finally {
                             if (startedDrag) {
                                 // Carry the final finger position into the settling spring instead
                                 // of teleporting the indicator back to its last selected tab.
-                                indicatorPosition.snapTo(
-                                    dragPositionState.value ?: dragValue,
-                                )
+                                indicatorPosition.snapTo(dragPositionState.value ?: dragValue)
                             }
                             dragPosition = null
                             isDragging = false
@@ -249,7 +249,7 @@ fun MainMenu(
                 highlightIntensity = 1.16f + 0.2f * pressure,
                 lightAngle = lightAngle,
                 shadowRadius = 23.dp + 2.dp * pressure,
-                shadowOffset = 7.dp + pressure.dp,
+                shadowOffset = 7.dp + 1.dp * pressure,
                 shadowOpacity = 0.24f + 0.07f * pressure,
                 tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.035f),
                 isInteractive = true,
@@ -265,7 +265,7 @@ fun MainMenu(
             val dropTop = dropCenterY - indicatorHeightPx * heldDropScale / 2f
             val dropBottom = dropCenterY + indicatorHeightPx * heldDropScale / 2f
             val iconSizePx = with(density) { 26.dp.toPx() }
-            val labelBlockPx = with(density) { if (isCompact) 0.dp.toPx() else 16.dp.toPx() + 13.sp.toPx() }
+            val labelBlockPx = with(density) { if (isCompact) 0.dp.toPx() else 3.dp.toPx() + 13.sp.toPx() }
             val iconTop = (barHeightPx - iconSizePx - labelBlockPx) / 2f
             val cornerRadius = with(density) { 28.dp.toPx() } * heldDropScale
 
@@ -335,6 +335,7 @@ fun MainMenu(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MainTabs.forEach { tab ->
+                    val isSelected = tab == selectedTab
                     val distanceFromDrop = (currentIndicatorPosition - tab.ordinal)
                         .absoluteValue.coerceIn(0f, 1f)
                     val iconAlpha = animateFloatAsState(
