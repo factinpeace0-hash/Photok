@@ -23,6 +23,8 @@ import coil.request.ImageResult
 import coil.request.SuccessResult
 import dev.leonlatsch.photok.encryption.domain.SessionRepository
 import dev.leonlatsch.photok.transcoding.di.EncryptedImageMemoryCache
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import javax.inject.Inject
 
 /**
@@ -36,7 +38,10 @@ class SessionBoundMemoryCacheInterceptor @Inject constructor(
 ) : Interceptor {
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult =
-        loadCoordinator.execute {
+        loadCoordinator.execute(
+            priority = (chain.request.data as? EncryptedImageRequestData)?.priority
+                ?: EncryptedImageLoadPriority.NORMAL,
+        ) {
             val session = sessionRepository.get()
             val result = chain.proceed(chain.request)
 
