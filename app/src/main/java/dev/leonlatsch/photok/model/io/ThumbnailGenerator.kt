@@ -57,7 +57,7 @@ sealed interface CreatedThumbnail {
 }
 
 /**
- * Creates thumbnails in the cache dir. Never creates the same thumbnail twice at the same time.
+ * Creates thumbnails in the persistent encrypted cache. Never creates the same thumbnail twice at the same time.
  *
  * A thumbnail that could not be created from the vault is not tried again until [forgetFailures].
  */
