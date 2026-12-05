@@ -185,6 +185,20 @@ fun ImageViewerScreen(
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
+        var entryTransitionCompleted by remember(photoUuid) { mutableStateOf(false) }
+        var controlsReady by remember(photoUuid) { mutableStateOf(false) }
+
+        val controlsVisible = uiState.inputs.showControls &&
+            controlsReady &&
+            !isDraggingViewer &&
+            !dismissingViewer
+        val viewerUiState = remember(uiState, controlsVisible) {
+            uiState.copy(inputs = uiState.inputs.copy(showControls = controlsVisible))
+        }
+
+        DisposableEffect(photoUuid) {
+            onDispose { PhotoViewerTransitionBounds.clear(photoUuid) }
+        }
 
         val onBackFromViewer: () -> Unit = {
             if (!dismissingViewer) {
@@ -215,6 +229,15 @@ fun ImageViewerScreen(
                     targetValue = 1f,
                     animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
                 )
+                entryTransitionCompleted = true
+            }
+        }
+
+        // Keep the filmstrip and action controls out of the entry frame budget.
+        LaunchedEffect(entryTransitionCompleted, photoUuid) {
+            if (entryTransitionCompleted) {
+                delay(300L)
+                controlsReady = true
             }
         }
 
@@ -239,22 +262,23 @@ fun ImageViewerScreen(
             mutableStateOf<String?>(null)
         }
 
-        LaunchedEffect(currentItem?.photo?.uuid) {
+        LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             fullResolutionPhotoUuid = null
+            if (!entryTransitionCompleted) return@LaunchedEffect
             val targetUuid = currentItem?.photo?.uuid ?: return@LaunchedEffect
+            // Keep the lightweight thumbnail visible throughout the source-to-viewer morph.
             delay(100L)
             fullResolutionPhotoUuid = targetUuid
         }
 
-        LaunchedEffect(currentItem?.photo?.uuid) {
+        LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             val item = currentItem
             player.pause()
             exoPlayerState.position = 0L
             exoPlayerState.duration = 0L
 
-            if (item is ImageViewerItem.Video) {
-                // Avoid preparing a new encrypted video source for every thumbnail
-                // crossed during a fast filmstrip scrub.
+            if (entryTransitionCompleted && item is ImageViewerItem.Video) {
+                // Prepare only after the viewer is open, never during the shared-element morph.
                 delay(100L)
                 player.apply {
                     setMediaItem(item.mediaItem)
@@ -498,7 +522,7 @@ fun ImageViewerScreen(
                             is ImageViewerItem.Image -> ImageViewerImagePage(
                                 item = item,
                                 isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
-                                uiState = uiState,
+                                uiState = viewerUiState,
                                 handleUiEvent = handleUiEvent,
                             )
 
@@ -507,21 +531,21 @@ fun ImageViewerScreen(
                                 isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                                 exoPlayerState = exoPlayerState,
                                 player = player,
-                                uiState = uiState,
+                                uiState = viewerUiState,
                                 handleUiEvent = handleUiEvent,
                             )
                         }
                     }
                 }
 
-                if (currentItem != null) {
+                if (controlsReady && currentItem != null) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { alpha = morph },
                     ) {
                         ImageViewerControls(
-                            showControls = uiState.inputs.showControls,
+                            showControls = controlsVisible,
                             currentItem = currentItem,
                             items = uiState.items,
                             currentPageIndex = currentPageIndex,
@@ -539,7 +563,7 @@ fun ImageViewerScreen(
                             videoDuration = exoPlayerState.duration,
                             onSeekVideo = player::seekTo,
                             handleUiEvent = handleUiEvent,
-                            uiState = uiState,
+                            uiState = viewerUiState,
                             onBack = onBackFromViewer,
                         )
                     }
@@ -565,7 +589,7 @@ fun ImageViewerScreen(
 
         StatusBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
         NavigationBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
-        ImageViewerSystemBarsVisibility(visible = uiState.inputs.showControls)
+        ImageViewerSystemBarsVisibility(visible = controlsVisible)
     }
 }
 
