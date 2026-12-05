@@ -144,6 +144,7 @@ fun BoxScope.ImageViewerImagePage(
             rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
+                sizeResolver = sizeResolver,
             )
         } else {
             null

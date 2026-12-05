@@ -3,15 +3,6 @@
  *
  *   Licensed under the Apache License, Version 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
- *   You may obtain a copy of the License at
- *
- *        http://www.apache.org/licenses/LICENSE-2.0
- *
- *   Unless required by applicable law or agreed to in writing, software
- *   distributed under the License is distributed on an "AS IS" BASIS,
- *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *   See the License for the specific language governing permissions and
- *   limitations under the License.
  */
 
 package dev.leonlatsch.photok.transcoding.data
@@ -35,20 +26,19 @@ import dev.leonlatsch.photok.io.VaultFileStorage
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-import okio.BufferedSource
 import okio.buffer
 import okio.source
-import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.InputStream
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
 
 /**
  * Coil image fetcher decrypting the image on the fly while rendering.
  *
- * Used for displaying encrypted images.
+ * Static images are exposed as a stream to Coil instead of being copied into a second full-file
+ * ByteArray. Animated formats retain their platform decoder path.
  */
 class EncryptedImageFetcher(
     private val vaultFileStorage: VaultFileStorage,
@@ -58,15 +48,12 @@ class EncryptedImageFetcher(
 ) : Fetcher {
 
     override suspend fun fetch(): FetchResult? = withContext(Dispatchers.IO) {
-        val inputStream =
-            vaultFileStorage.openEncryptedInput(requestData.internalFileName)
-        inputStream ?: return@withContext null
+        currentCoroutineContext().ensureActive()
+        val inputStream = vaultFileStorage.openEncryptedInput(requestData.internalFileName)
+            ?: return@withContext null
 
-        val mayBeAnimatedImage = when (requestData.mimeType) {
-            PhotoType.GIF.mimeType -> true
-            PhotoType.WEBP.mimeType -> true
-            else -> false
-        }
+        val mayBeAnimatedImage = requestData.mimeType == PhotoType.GIF.mimeType ||
+            requestData.mimeType == PhotoType.WEBP.mimeType
 
         if (mayBeAnimatedImage && requestData.playAnimation) {
             val drawable = decodeAnimatedImage(inputStream)
@@ -78,20 +65,13 @@ class EncryptedImageFetcher(
         } else {
             SourceResult(
                 source = ImageSource(
-                    source = inputStream.inMemoryBufferedSource(),
+                    source = inputStream.source().buffer(),
                     context = context,
                 ),
                 mimeType = requestData.mimeType,
-                DataSource.MEMORY,
+                dataSource = DataSource.MEMORY,
             )
         }
-    }
-
-    private suspend fun InputStream.inMemoryBufferedSource(): BufferedSource {
-        val rawBytes = this.use { it.readBytesSuspending() }
-        val byteStream = ByteArrayInputStream(rawBytes)
-
-        return byteStream.source().buffer()
     }
 
     private suspend fun decodeAnimatedImage(inputStream: InputStream) =
@@ -103,8 +83,7 @@ class EncryptedImageFetcher(
             }
         } else {
             @Suppress("DEPRECATION")
-            val movie = Movie.decodeStream(inputStream)
-            MovieDrawable(movie)
+            MovieDrawable(inputStream.use { Movie.decodeStream(it) })
         }
 
     private fun sampleSizeFor(sourceSize: android.util.Size): Int =
@@ -117,11 +96,15 @@ class EncryptedImageFetcher(
         )
 }
 
-suspend fun InputStream.readBytesSuspending(): ByteArray = suspendCoroutine { continuation ->
-    try {
-        val bytes = readBytes()
-        continuation.resume(bytes)
-    } catch (e: Exception) {
-        continuation.resumeWithException(e)
+/** Cancellable chunked read for animated decoders that require a byte-backed source. */
+suspend fun InputStream.readBytesSuspending(): ByteArray {
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(32 * 1024)
+    while (true) {
+        currentCoroutineContext().ensureActive()
+        val count = read(buffer)
+        if (count < 0) break
+        if (count > 0) output.write(buffer, 0, count)
     }
+    return output.toByteArray()
 }

@@ -3,15 +3,6 @@
  *
  *   Licensed under the Apache License, Version 2.0 (the "License");
  *   you may not use this file except in compliance with the License.
- *   You may obtain a copy of the License at
- *
- *        http://www.apache.org/licenses/LICENSE-2.0
- *
- *   Unless required by applicable law or agreed to in writing, software
- *   distributed under the License is distributed on an "AS IS" BASIS,
- *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- *   See the License for the specific language governing permissions and
- *   limitations under the License.
  */
 
 package dev.leonlatsch.photok.transcoding.compose
@@ -36,40 +27,34 @@ import coil.size.Size
 import coil.size.SizeResolver
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.mapNotNull
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 
 /**
  * Coil 2-compatible layout-backed resolver. Requests wait for measured constraints and decode
- * at the rendered size instead of the original image dimensions.
+ * at the rendered size. If the parent is unconstrained, ORIGINAL is returned rather than waiting
+ * forever for constraints that may never arrive.
  */
 @Stable
 class EncryptedImageSizeResolver : SizeResolver, LayoutModifier {
     private val currentConstraints = MutableStateFlow<Constraints?>(null)
 
-    override suspend fun size(): Size = currentConstraints
-        .mapNotNull { constraints ->
-            if (constraints == null) return@mapNotNull null
+    override suspend fun size(): Size {
+        val constraints = currentConstraints.first { it != null }
+            ?: return Size(Dimension.Undefined, Dimension.Undefined)
 
-            val width = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
-                Dimension(constraints.maxWidth)
-            } else {
-                Dimension.Undefined
-            }
-            val height = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
-                Dimension(constraints.maxHeight)
-            } else {
-                Dimension.Undefined
-            }
-
-            if (width == Dimension.Undefined && height == Dimension.Undefined) {
-                null
-            } else {
-                Size(width, height)
-            }
+        val width = if (constraints.hasBoundedWidth && constraints.maxWidth > 0) {
+            Dimension(constraints.maxWidth)
+        } else {
+            Dimension.Undefined
         }
-        .first()
+        val height = if (constraints.hasBoundedHeight && constraints.maxHeight > 0) {
+            Dimension(constraints.maxHeight)
+        } else {
+            Dimension.Undefined
+        }
+        return Size(width, height)
+    }
 
     override fun MeasureScope.measure(
         measurable: Measurable,
@@ -87,9 +72,7 @@ class EncryptedImageSizeResolver : SizeResolver, LayoutModifier {
 fun rememberEncryptedImageSizeResolver(): EncryptedImageSizeResolver =
     remember { EncryptedImageSizeResolver() }
 
-/**
- * Image Painter for encrypted images. Uses encrypted image fetcher if [LocalEncryptedImageLoader] provides it
- */
+/** Painter for encrypted images, using the encrypted loader when one is provided. */
 @Composable
 fun rememberEncryptedImagePainter(
     data: EncryptedImageRequestData,

@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.transcoding.di
 
+import android.app.ActivityManager
 import android.content.Context
 import coil.ImageLoader
 import coil.decode.VideoFrameDecoder
@@ -46,7 +47,12 @@ object ImageLoadingModule {
     fun provideEncryptedImageMemoryCache(
         @ApplicationContext context: Context,
     ): MemoryCache = MemoryCache.Builder(context)
-        .maxSizePercent(0.25)
+        .maxSizePercent(
+            run {
+                val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                if (activityManager.isLowRamDevice || activityManager.memoryClass <= 192) 0.08 else 0.15
+            },
+        )
         .build()
 
     @Provides
