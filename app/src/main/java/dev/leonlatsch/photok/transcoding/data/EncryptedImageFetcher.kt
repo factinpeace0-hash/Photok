@@ -40,7 +40,6 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okio.buffer
 import okio.source
-import java.io.ByteArrayOutputStream
 import java.io.InputStream
 
 /**
@@ -85,14 +84,15 @@ class EncryptedImageFetcher(
 
     private suspend fun decodeAnimatedImage(inputStream: InputStream) =
         if (Build.VERSION.SDK_INT >= VERSION_CODES.S) {
-            val bytes = inputStream.use { it.readBytesSuspending() }
-            val source = ImageDecoder.createSource(bytes)
-            ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
-                decoder.setTargetSampleSize(sampleSizeFor(info.size))
+            inputStream.use { stream ->
+                val source = ImageDecoder.createSource(stream)
+                ImageDecoder.decodeDrawable(source) { decoder, info, _ ->
+                    decoder.setTargetSampleSize(sampleSizeFor(info.size))
+                }
             }
         } else {
             @Suppress("DEPRECATION")
-            MovieDrawable(inputStream.use { Movie.decodeStream(it) })
+            inputStream.use { MovieDrawable(Movie.decodeStream(it)) }
         }
 
     private fun sampleSizeFor(sourceSize: android.util.Size): Int =
@@ -103,17 +103,4 @@ class EncryptedImageFetcher(
             dstHeight = options.size.height.pxOrElse { sourceSize.height },
             scale = options.scale,
         )
-}
-
-/** Cancellable chunked read for animated decoders that require a byte-backed source. */
-suspend fun InputStream.readBytesSuspending(): ByteArray {
-    val output = ByteArrayOutputStream()
-    val buffer = ByteArray(32 * 1024)
-    while (true) {
-        currentCoroutineContext().ensureActive()
-        val count = read(buffer)
-        if (count < 0) break
-        if (count > 0) output.write(buffer, 0, count)
-    }
-    return output.toByteArray()
 }
