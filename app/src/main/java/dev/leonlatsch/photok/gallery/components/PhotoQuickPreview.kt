@@ -94,6 +94,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
@@ -569,6 +570,7 @@ private fun PreviewMediaContent(
     val thumbnailRequest = remember(photoTile.uuid, photoTile.type) {
         EncryptedImageRequestData.Thumbnail(photoTile.uuid, photoTile.type)
     }
+    val fullResolutionSizeResolver = rememberEncryptedImageSizeResolver()
     val thumbnailPainter = rememberEncryptedImagePainter(
         data = thumbnailRequest,
         placeholder = android.R.color.black,
@@ -578,6 +580,7 @@ private fun PreviewMediaContent(
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .then(fullResolutionSizeResolver)
             .background(Color.Black),
         contentAlignment = Alignment.Center,
     ) {
@@ -616,6 +619,7 @@ private fun PreviewMediaContent(
                         playAnimation = true,
                     ),
                     placeholder = android.R.color.black,
+                    sizeResolver = fullResolutionSizeResolver,
                 ),
                 contentDescription = photo.fileName,
                 modifier = Modifier.fillMaxSize(),
