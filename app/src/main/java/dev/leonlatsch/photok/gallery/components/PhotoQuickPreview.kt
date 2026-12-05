@@ -89,6 +89,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerViewModel
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
@@ -348,7 +349,7 @@ fun PhotoQuickPreview(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            stringResource(R.string.quick_preview_add_to_favorite),
+                            stringResource(CoreR.string.quick_preview_add_to_favorite),
                             maxLines = 1,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
@@ -369,7 +370,7 @@ fun PhotoQuickPreview(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            stringResource(R.string.quick_preview_unhide),
+                            stringResource(CoreR.string.quick_preview_unhide),
                             maxLines = 1,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
