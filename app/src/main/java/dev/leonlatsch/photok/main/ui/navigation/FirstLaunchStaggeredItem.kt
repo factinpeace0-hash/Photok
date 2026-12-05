@@ -37,7 +37,7 @@ fun FirstLaunchStaggeredItem(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    var hasStartedEntrance by rememberSaveable(index) { mutableStateOf(!enabled) }
+    var hasStartedEntrance by rememberSaveable { mutableStateOf(!enabled) }
     var visible by rememberSaveable(index) { mutableStateOf(!enabled) }
 
     LaunchedEffect(index, enabled) {
