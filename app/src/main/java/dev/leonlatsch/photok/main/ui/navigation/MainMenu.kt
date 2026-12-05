@@ -144,6 +144,12 @@ fun MainMenu(
 
     LaunchedEffect(selectedIndex, isDragging) {
         if (!isDragging) {
+            // Pointer gesture scopes are restricted suspend scopes, so release settling lives
+            // here rather than calling Animatable.snapTo from inside awaitEachGesture.
+            dragPosition?.let { releasedPosition ->
+                indicatorPosition.snapTo(releasedPosition)
+                dragPosition = null
+            }
             indicatorPosition.animateTo(
                 targetValue = selectedIndex.toFloat(),
                 animationSpec = spring(dampingRatio = 0.56f, stiffness = 360f),
@@ -218,13 +224,10 @@ fun MainMenu(
                                 }
                             }
                         } finally {
-                            if (startedDrag) {
-                                // Carry the final finger position into the settling spring instead
-                                // of teleporting the indicator back to its last selected tab.
-                                indicatorPosition.snapTo(dragPositionState.value ?: dragValue)
-                            }
+                            // Preserve the last pointer position until LaunchedEffect can seed
+                            // the spring on its unrestricted coroutine scope.
+                            dragPosition = if (startedDrag) dragValue else null
                             liquidGlassInteractionSource.tryEmit(PressInteraction.Release(glassPress))
-                            dragPosition = null
                             isDragging = false
                             isHeld = false
                         }
