@@ -853,25 +853,31 @@ fun MediaImportPickerSheet(
     }
 }
 
-@Composable
-private fun TelegramDateFastScrollRail(
-    media: List<PickerMedia>,
-    gridState: androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState,
-    isExpanded: Boolean,
-    isDragging: Boolean,
-    onDraggingChanged: (Boolean) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    // Telegram exposes fast-scroll only for an expanded gallery with more than 30 entries.
-    if (!isExpanded || media.size + 1 <= 30) return
 
-    val scope = rememberCoroutineScope()
-    var showDateBubble by remember { mutableStateOf(false) }
-    var draggedDate by remember { mutableStateOf<String?>(null) }
-    val firstMediaIndex = (gridState.firstVisibleItemIndex - 1).coerceIn(0, media.lastIndex)
-    val currentDate = draggedDate ?: media[firstMediaIndex].displayMonthYear()
-    val scrollProgress = if (media.size <= 1) 0f else {
-        firstMediaIndex.toFloat() /            Button(onClick = onAction) { Text(action) }
+@Composable
+private fun PickerEmptyState(
+    title: String,
+    message: String,
+    modifier: Modifier = Modifier,
+    action: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = message,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.62f),
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+        if (action != null && onAction != null) {
+            Spacer(Modifier.height(14.dp))
+            Button(onClick = onAction) { Text(action) }
         }
     }
 }
