@@ -23,6 +23,7 @@ import coil.ImageLoader
 import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
+import coil.request.Priority
 import coil.request.SuccessResult
 import coil.request.videoFramePercent
 import coil.size.Precision
@@ -101,6 +102,7 @@ class ThumbnailGenerator @Inject constructor(
                         )
                     )
                     .thumbnailSize()
+                    .priority(Priority.LOW)
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
 
