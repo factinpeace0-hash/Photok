@@ -41,7 +41,7 @@ fun FirstLaunchStaggeredItem(
 
     LaunchedEffect(index, enabled) {
         if (enabled) {
-            delay(index.coerceIn(0, 16) * 18L)
+            delay(index.coerceIn(0, 32) * 12L)
             visible = true
         }
     }
