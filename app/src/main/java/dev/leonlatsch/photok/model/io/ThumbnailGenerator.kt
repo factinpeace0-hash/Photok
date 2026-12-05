@@ -178,6 +178,6 @@ class ThumbnailGenerator @Inject constructor(
             vaultCacheStorage.deleteEncryptedFile(tmpPath)
             error("Could not rename $tmpPath")
         }
-        vaultCacheStorage.trimCache()
+        // VaultCacheStorage trims as part of the successful atomic rename.
     }
 }
