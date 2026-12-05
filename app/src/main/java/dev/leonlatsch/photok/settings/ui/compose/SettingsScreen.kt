@@ -511,7 +511,7 @@ private fun SettingsPreferenceSections(
                     .padding(horizontal = Dimens.spacingMedium),
             ) {
                 Text(
-                    text = "Photok",
+                    text = "Haseeb Gondal",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
