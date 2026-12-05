@@ -204,7 +204,11 @@ class ThumbnailGenerator @Inject constructor(
             ?: error("Could not open $tmpPath")
 
         try {
-            output.use { bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it) }
+            output.use {
+                check(bitmap.compress(Bitmap.CompressFormat.JPEG, THUMBNAIL_QUALITY, it)) {
+                    "Could not compress thumbnail $uuid"
+                }
+            }
         } catch (e: Exception) {
             vaultCacheStorage.deleteEncryptedFile(tmpPath)
             throw e
