@@ -32,6 +32,8 @@ import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,7 +56,6 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -69,8 +70,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
@@ -108,11 +107,8 @@ fun MainMenu(
     val indicatorPosition = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
     var isHeld by remember { mutableStateOf(false) }
-    var wasHeldDuringGesture by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
-    val selectedTabState = rememberUpdatedState(selectedTab)
-    val dragAnimationScope = rememberCoroutineScope()
 
     // The navigation shell stays dimensionally stable during a long press.
     // Only the active glass indicator receives the liquid expansion.
@@ -157,80 +153,50 @@ fun MainMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(
-                    Modifier.pointerInput(tabWidthPx, selectedTab) {
-                        awaitEachGesture {
-                            wasHeldDuringGesture = false
-                            val down = awaitFirstDown(requireUnconsumed = false)
-                            val currentIndicatorPosition = dragPosition ?: indicatorPosition.value
-                            val indicatorLeft = currentIndicatorPosition * tabWidthPx
-                            val isPressingIndicator =
-                                down.position.x >= indicatorLeft &&
-                                    down.position.x <= indicatorLeft + tabWidthPx
+                .pointerInput(tabWidthPx, selectedTab) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        val currentIndicatorPosition = dragPosition ?: indicatorPosition.value
+                        val indicatorLeft = currentIndicatorPosition * tabWidthPx
+                        val isPressingIndicator =
+                            down.position.x >= indicatorLeft &&
+                                down.position.x <= indicatorLeft + tabWidthPx
 
-                            if (isPressingIndicator) {
-                                var dragValue = currentIndicatorPosition
-                                val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                                    isDragging = true
+                        if (isPressingIndicator) {
+                            var dragValue = currentIndicatorPosition
+                            val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                                isDragging = true
+                                change.consume()
+                                dragValue = (dragValue + overSlop / tabWidthPx)
+                                    .coerceIn(0f, (MainTabs.size - 1).toFloat())
+                                dragPosition = dragValue
+                            }
+
+                            if (dragStart != null) {
+                                val completed = drag(dragStart.id) { change ->
+                                    val deltaX = change.positionChange().x
                                     change.consume()
-                                    dragValue = (dragValue + overSlop / tabWidthPx)
+                                    dragValue = (dragValue + deltaX / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
                                     dragPosition = dragValue
                                 }
-
-                                if (dragStart != null) {
-                                    val completed = drag(dragStart.id) { change ->
-                                        val deltaX = change.positionChange().x
-                                        change.consume()
-                                        dragValue = (dragValue + deltaX / tabWidthPx)
-                                            .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                        dragPosition = dragValue
-                                    }
-
-                                    isDragging = false
-                                    if (completed) {
-                                        val targetIndex = dragValue.roundToInt()
-                                            .coerceIn(0, MainTabs.lastIndex)
-                                        dragAnimationScope.launch {
-                                            indicatorPosition.snapTo(dragValue)
-                                            dragPosition = null
-                                            indicatorPosition.animateTo(
-                                                targetValue = targetIndex.toFloat(),
-                                                animationSpec = spring(
-                                                    dampingRatio = 0.78f,
-                                                    stiffness = 500f,
-                                                ),
-                                            )
-                                            onTabClickedState.value(MainTabs[targetIndex])
-                                        }
-                                    } else {
-                                        dragAnimationScope.launch {
-                                            indicatorPosition.snapTo(dragValue)
-                                            dragPosition = null
-                                            indicatorPosition.animateTo(
-                                                targetValue = selectedTabState.value.ordinal.toFloat(),
-                                                animationSpec = spring(dampingRatio = 0.82f, stiffness = 500f),
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    isDragging = false
-                                    if (!wasHeldDuringGesture) {
-                                        onTabClickedState.value(selectedTabState.value)
-                                    }
+                                isDragging = false
+                                dragPosition = null
+                                if (completed) {
+                                    val targetIndex = dragValue.roundToInt()
+                                        .coerceIn(0, MainTabs.lastIndex)
+                                    onTabClickedState.value(MainTabs[targetIndex])
                                 }
                             } else {
-                                val tappedIndex = (down.position.x / tabWidthPx)
-                                    .toInt()
-                                    .coerceIn(0, MainTabs.lastIndex)
-                                val up = waitForUpOrCancellation()
-                                if (up != null && !wasHeldDuringGesture) {
-                                    onTabClickedState.value(MainTabs[tappedIndex])
-                                }
+                                isDragging = false
+                                dragPosition = null
                             }
+                        } else {
+                            waitForUpOrCancellation()
                         }
-                    },
-                ),
+                    }
+                },
+
         ) {
             // Match the material used by the multi-selection count pill (GlassPopupSurface).
             val navigationGlass = Glass.Regular.copy(
@@ -326,17 +292,15 @@ fun MainMenu(
                                     }
                                 }
                             }
+                            .clickable(
+                                role = Role.Tab,
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                            ) {
+                                onTabClickedState.value(tab)
+                            }
                             .semantics {
-                                role = Role.Tab
                                 selected = isSelected
-                                onClick(label = when (tab) {
-                                    MainTab.Gallery -> "All files"
-                                    MainTab.Albums -> "Albums"
-                                    MainTab.Settings -> "Settings"
-                                }) {
-                                    onTabClickedState.value(tab)
-                                    true
-                                }
                             },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,

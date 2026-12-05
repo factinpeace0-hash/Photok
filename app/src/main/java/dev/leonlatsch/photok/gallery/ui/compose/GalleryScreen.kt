@@ -53,6 +53,7 @@ import dev.leonlatsch.photok.gallery.ui.navigation.GalleryNavigator
 import dev.leonlatsch.photok.gallery.ui.navigation.PhotoActionsNavigator
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayVisible
 import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
@@ -88,6 +89,7 @@ fun GalleryScreen(
     }
     val multiSelectionState = rememberMultiSelectionState(items = photoIds)
     val onSelectionModeChanged = LocalSelectionModeChanged.current
+    val isImageViewerOverlayVisible = LocalImageViewerOverlayVisible.current
 
     LaunchedEffect(multiSelectionState.isActive.value) {
         onSelectionModeChanged(multiSelectionState.isActive.value)
@@ -112,7 +114,7 @@ fun GalleryScreen(
                 windowInsets = WindowInsets.statusBars,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    if (uiState is GalleryUiState.Content) {
+                    if (!isImageViewerOverlayVisible && uiState is GalleryUiState.Content) {
                         val sort = (uiState as GalleryUiState.Content).sort
 
                         var showSortMenu by remember { mutableStateOf(false) }

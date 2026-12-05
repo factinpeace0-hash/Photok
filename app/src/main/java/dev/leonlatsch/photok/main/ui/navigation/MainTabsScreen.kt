@@ -110,6 +110,7 @@ private val MenuBottomSpacing = 8.dp
 private const val IMAGE_VIEWER_OVERLAY_METADATA = "dev.leonlatsch.photok.imageViewerOverlay"
 
 val LocalSelectionModeChanged = compositionLocalOf<(Boolean) -> Unit> { {} }
+val LocalImageViewerOverlayVisible = compositionLocalOf { false }
 
 @Composable
 fun MainTabsScreen(homeTab: MainTab) {
@@ -221,6 +222,7 @@ fun MainTabsScreen(homeTab: MainTab) {
         LocalMainMenuPadding provides reservedMenuSpace,
         LocalScrollToTopRequests provides scrollToTopRequests,
         LocalSelectionModeChanged provides { active -> isMediaSelectionActive = active },
+        LocalImageViewerOverlayVisible provides (currentRoute is AppRoute.ImageViewer),
     ) {
         Box(
             modifier = Modifier

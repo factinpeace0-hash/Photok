@@ -108,19 +108,26 @@ class ImageViewerViewModel @AssistedInject constructor(
 ) : ObservableViewModel(app) {
 
     private val inputs = MutableStateFlow(ImageViewerUiState.Inputs())
+    private val selectedPhotoFallback = MutableStateFlow<Photo?>(null)
 
-    private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow().map { photos ->
-        photos.map { photo ->
-            if (photo.type.isVideo) {
-                ImageViewerItem.Video(
-                    photo = photo,
-                    mediaItem = createMediaItem(photo)
-                )
+    private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow()
+        .combine(selectedPhotoFallback) { photos, fallback ->
+            val availablePhotos = if (fallback != null && photos.none { it.uuid == fallback.uuid }) {
+                photos + fallback
             } else {
-                ImageViewerItem.Image(photo)
+                photos
+            }
+            availablePhotos.map { photo ->
+                if (photo.type.isVideo) {
+                    ImageViewerItem.Video(
+                        photo = photo,
+                        mediaItem = createMediaItem(photo)
+                    )
+                } else {
+                    ImageViewerItem.Image(photo)
+                }
             }
         }
-    }
 
     val uiState = combine(
         itemsFlow,
@@ -186,6 +193,18 @@ class ImageViewerViewModel @AssistedInject constructor(
 
             is ImageViewerUiEvent.UpdateVideoPlaybackSpeed -> viewModelScope.launch {
                 config.imageViewerPlaybackSpeed = event.newValue
+            }
+        }
+    }
+
+    fun ensurePhotoAvailable(photoUuid: String) {
+        if (albumUuid != null || uiState.value.items.any { it.photo.uuid == photoUuid }) return
+
+        viewModelScope.launch {
+            if (uiState.value.items.any { it.photo.uuid == photoUuid }) return@launch
+            val photo = runCatching { photoRepository.get(photoUuid) }.getOrNull() ?: return@launch
+            if (uiState.value.items.none { it.photo.uuid == photoUuid }) {
+                selectedPhotoFallback.value = photo
             }
         }
     }

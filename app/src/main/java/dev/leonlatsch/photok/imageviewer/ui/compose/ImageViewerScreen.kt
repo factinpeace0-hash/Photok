@@ -19,9 +19,13 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.snap
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -29,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -41,15 +46,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -70,12 +79,14 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerViewModel
 import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.navigation.LocalNavigator
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.ui.findWindow
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
-import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -102,6 +113,7 @@ fun ImageViewerScreen(
         val handleUiEvent = viewModel::handleUiEvent
 
         val context = LocalContext.current
+        val density = LocalDensity.current
 
         val player = remember {
             ExoPlayer.Builder(context)
@@ -169,81 +181,50 @@ fun ImageViewerScreen(
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
-        var dismissProgress by remember(photoUuid) { mutableStateOf(0f) }
+        val transitionProgress = remember(photoUuid) { Animatable(0f) }
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
-        val onBackFromViewer = remember(navigator, photoUuid) {
-            {
-                PhotoViewerTransitionBounds.clear(photoUuid)
-                navigator.goBack()
+
+        val onBackFromViewer: () -> Unit = {
+            if (!dismissingViewer) {
+                dismissingViewer = true
+                viewerScope.launch {
+                    transitionProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 210, easing = FastOutSlowInEasing),
+                    )
+                    PhotoViewerTransitionBounds.clear(photoUuid)
+                    navigator.goBack()
+                }
             }
         }
 
         BackHandler(enabled = uiState.inputs.currentDialog == null) {
-            if (!dismissingViewer) {
-                onBackFromViewer()
-            }
+            onBackFromViewer()
         }
-        val rootBounds = viewerBounds
-        val validSourceBounds = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
-        val targetScale = if (validSourceBounds != null && rootBounds != null) {
-            min(
-                validSourceBounds.width / rootBounds.width.coerceAtLeast(1f),
-                validSourceBounds.height / rootBounds.height.coerceAtLeast(1f),
-            ).coerceIn(0.08f, 0.45f)
-        } else 0.12f
-        val targetTranslationX = if (validSourceBounds != null && rootBounds != null) {
-            validSourceBounds.center.x - rootBounds.center.x
-        } else 0f
-        val targetTranslationY = if (validSourceBounds != null && rootBounds != null) {
-            validSourceBounds.center.y - rootBounds.center.y
-        } else (rootBounds?.height ?: 1200f) * 0.34f
 
-        val settleAnimationSpec = androidx.compose.animation.core.tween<Float>(
-            durationMillis = if (dismissingViewer) 220 else 180,
-            easing = androidx.compose.animation.core.FastOutSlowInEasing,
-        )
-        val animatedDismissProgress by animateFloatAsState(
-            targetValue = dismissProgress,
-            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
-            label = "viewer-grid-dismiss-progress",
-        )
-        val animatedViewerTranslationX by animateFloatAsState(
-            targetValue = if (dismissingViewer) targetTranslationX else 0f,
-            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
-            label = "viewer-grid-dismiss-translation-x",
-        )
-        val animatedViewerTranslationY by animateFloatAsState(
-            targetValue = when {
-                isDraggingViewer -> dragOffsetY
-                dismissingViewer -> targetTranslationY
-                else -> 0f
-            },
-            animationSpec = if (isDraggingViewer) snap() else settleAnimationSpec,
-            label = "viewer-grid-dismiss-translation-y",
-        )
-        LaunchedEffect(dismissingViewer) {
-            if (dismissingViewer) {
-                delay(240L)
-                PhotoViewerTransitionBounds.clear(photoUuid)
-                navigator.goBack()
+        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid) {
+            if (
+                viewerBounds != null &&
+                currentItem?.photo?.uuid == photoUuid &&
+                !dismissingViewer &&
+                transitionProgress.value < 1f
+            ) {
+                transitionProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = tween(durationMillis = 270, easing = FastOutSlowInEasing),
+                )
             }
         }
-        var viewerEntered by remember(photoUuid) { mutableStateOf(false) }
-        LaunchedEffect(photoUuid) {
-            delay(16L)
-            viewerEntered = true
-        }
-        val viewerEnterScale by animateFloatAsState(
-            targetValue = if (viewerEntered) 1f else 0.965f,
-            animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
-            label = "viewer-enter-scale",
-        )
-        val viewerEnterAlpha by animateFloatAsState(
-            targetValue = if (viewerEntered) 1f else 0f,
-            animationSpec = androidx.compose.animation.core.tween(durationMillis = 180),
-            label = "viewer-enter-alpha",
+
+        val animatedDragOffsetY by animateFloatAsState(
+            targetValue = dragOffsetY,
+            animationSpec = if (isDraggingViewer) snap() else tween(
+                durationMillis = 180,
+                easing = FastOutSlowInEasing,
+            ),
+            label = "viewer-picker-drag-offset",
         )
         val viewerContentScale by animateFloatAsState(
             targetValue = if (detailsSheetVisible) 0.94f else 1f,
@@ -415,72 +396,100 @@ fun ImageViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 1f - animatedDismissProgress))
+                .background(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
                 .onGloballyPositioned { viewerBounds = it.boundsInWindow() }
                 .pointerInput(photoUuid, dismissingViewer) {
-                    var gestureStartedInDismissZone = false
+                    var gestureStarted = false
                     detectVerticalDragGestures(
-                        onDragStart = { offset ->
-                            gestureStartedInDismissZone = offset.y <= size.height * 0.40f && !dismissingViewer
-                            if (gestureStartedInDismissZone) {
+                        onDragStart = {
+                            gestureStarted = !dismissingViewer
+                            if (gestureStarted) {
                                 dragOffsetY = 0f
-                                dismissProgress = 0f
+                                isDraggingViewer = true
                             }
-                            isDraggingViewer = gestureStartedInDismissZone
                         },
                         onVerticalDrag = { change, dragAmount ->
-                            if (gestureStartedInDismissZone && !dismissingViewer) {
+                            if (gestureStarted && !dismissingViewer) {
                                 change.consume()
                                 dragOffsetY = (dragOffsetY + dragAmount).coerceAtLeast(0f)
-                                dismissProgress = (dragOffsetY / (size.height * 0.72f)).coerceIn(0f, 1f)
                             }
                         },
                         onDragEnd = {
-                            if (gestureStartedInDismissZone) {
+                            if (gestureStarted) {
                                 isDraggingViewer = false
-                                if (dismissProgress >= 0.18f) {
-                                    dismissingViewer = true
-                                    dismissProgress = 1f
+                                if (dragOffsetY > size.height * 0.12f) {
+                                    onBackFromViewer()
                                 } else {
-                                    dismissProgress = 0f
                                     dragOffsetY = 0f
                                 }
                             }
-                            gestureStartedInDismissZone = false
+                            gestureStarted = false
                         },
                         onDragCancel = {
-                            if (gestureStartedInDismissZone && !dismissingViewer) {
+                            if (gestureStarted && !dismissingViewer) {
                                 isDraggingViewer = false
-                                dismissProgress = 0f
                                 dragOffsetY = 0f
                             }
-                            gestureStartedInDismissZone = false
+                            gestureStarted = false
                         },
                     )
+                }
+                .graphicsLayer {
+                    translationY = animatedDragOffsetY
+                    val dragProgress = (animatedDragOffsetY / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                    val scale = 1f - dragProgress * 0.12f
+                    scaleX = scale
+                    scaleY = scale
                 },
         ) {
+            val root = viewerBounds
+            val source = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
+            val rootWidthPx = root?.width?.coerceAtLeast(1f) ?: 1f
+            val rootHeightPx = root?.height?.coerceAtLeast(1f) ?: 1f
+            val sourceWidthScale = ((source?.width ?: rootWidthPx * 0.12f) / rootWidthPx).coerceIn(0.01f, 1f)
+            val sourceHeightScale = ((source?.height ?: rootHeightPx * 0.12f) / rootHeightPx).coerceIn(0.01f, 1f)
+            val sourceCenterX = source?.center?.x?.minus(root?.left ?: 0f) ?: rootWidthPx / 2f
+            val sourceCenterY = source?.center?.y?.minus(root?.top ?: 0f) ?: rootHeightPx / 2f
+            val morph = transitionProgress.value
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val progress = animatedDismissProgress
-                        val baseScale = viewerContentScale * viewerEnterScale
-                        val dismissScale = 1f + (targetScale - 1f) * progress
-                        scaleX = baseScale * dismissScale
-                        scaleY = baseScale * dismissScale
-                        translationX = animatedViewerTranslationX
-                        translationY = animatedViewerTranslationY
-                        alpha = if (isCurrentVideo) 1f else viewerEnterAlpha
-                        shape = RoundedCornerShape(28.dp)
-                        clip = detailsSheetVisible || progress > 0f
+                        val scaleXFromTile = sourceWidthScale + (1f - sourceWidthScale) * morph
+                        val scaleYFromTile = sourceHeightScale + (1f - sourceHeightScale) * morph
+                        scaleX = viewerContentScale * scaleXFromTile
+                        scaleY = viewerContentScale * scaleYFromTile
+                        translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - morph)
+                        translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - morph)
+                        shape = RoundedCornerShape((10f * (1f - morph)).dp)
+                        clip = true
                     },
             ) {
+                currentItem?.let { item ->
+                    Image(
+                        painter = rememberEncryptedImagePainter(
+                            data = EncryptedImageRequestData.Thumbnail(
+                                uuid = item.photo.uuid,
+                                type = item.photo.type,
+                            ),
+                            placeholder = android.R.color.black,
+                        ),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize().graphicsLayer {
+                            alpha = 1f - morph
+                        },
+                        contentScale = ContentScale.Crop,
+                    )
+                }
+
                 HorizontalPager(
                     state = pagerState,
+                    modifier = Modifier.graphicsLayer { alpha = morph },
                     key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
                     beyondViewportPageCount = 1,
                 ) { pageIndex ->
-                    val item = uiState.items[pageIndex]
+                    val item = uiState.items.getOrNull(pageIndex) ?: return@HorizontalPager
 
                     Box {
                         when (item) {
@@ -503,36 +512,42 @@ fun ImageViewerScreen(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .graphicsLayer {
-                            alpha = (1f - animatedDismissProgress / 0.16f).coerceIn(0f, 1f)
-                        },
-                ) {
-                    ImageViewerControls(
-                        showControls = uiState.inputs.showControls,
-                        currentItem = currentItem,
-                        items = uiState.items,
-                        currentPageIndex = currentPageIndex,
-                        onSelectPage = { index ->
-                            viewerScope.launch {
-                                pagerState.animateScrollToPage(index)
-                            }
-                        },
-                        onScrubPage = { index ->
-                            viewerScope.launch {
-                                pagerState.scrollToPage(index)
-                            }
-                        },
-                        videoPosition = exoPlayerState.position,
-                        videoDuration = exoPlayerState.duration,
-                        onSeekVideo = player::seekTo,
-                        handleUiEvent = handleUiEvent,
-                        uiState = uiState,
-                        onBack = onBackFromViewer,
+                if (currentItem != null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { alpha = morph },
+                    ) {
+                        ImageViewerControls(
+                            showControls = uiState.inputs.showControls,
+                            currentItem = currentItem,
+                            items = uiState.items,
+                            currentPageIndex = currentPageIndex,
+                            onSelectPage = { index ->
+                                viewerScope.launch {
+                                    pagerState.animateScrollToPage(index)
+                                }
+                            },
+                            onScrubPage = { index ->
+                                viewerScope.launch {
+                                    pagerState.scrollToPage(index)
+                                }
+                            },
+                            videoPosition = exoPlayerState.position,
+                            videoDuration = exoPlayerState.duration,
+                            onSeekVideo = player::seekTo,
+                            handleUiEvent = handleUiEvent,
+                            uiState = uiState,
+                            onBack = onBackFromViewer,
+                        )
+                    }
+                } else {
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        color = Color.White,
                     )
                 }
+
             }
 
             currentItem?.let { item ->
@@ -546,8 +561,8 @@ fun ImageViewerScreen(
             }
         }
 
-        StatusBarBackground(Color.Black.copy(alpha = 1f - animatedDismissProgress))
-        NavigationBarBackground(Color.Black.copy(alpha = 1f - animatedDismissProgress))
+        StatusBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
+        NavigationBarBackground(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
         ImageViewerSystemBarsVisibility(visible = uiState.inputs.showControls)
     }
 }
