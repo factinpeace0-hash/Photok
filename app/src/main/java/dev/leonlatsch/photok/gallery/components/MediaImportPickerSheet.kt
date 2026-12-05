@@ -1093,6 +1093,7 @@ private fun MediaPreviewOverlay(
     val scope = rememberCoroutineScope()
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
     var dismissing by remember { mutableStateOf(false) }
+    var handledBackRequest by remember { mutableStateOf(backRequest) }
     val density = LocalDensity.current
     val current = media.getOrNull(pagerState.currentPage) ?: media.first()
     val selected = selectedUris.contains(current.uri)
@@ -1121,7 +1122,10 @@ private fun MediaPreviewOverlay(
     }
 
     LaunchedEffect(backRequest) {
-        if (backRequest > 0) closeAnimated()
+        if (backRequest != handledBackRequest) {
+            handledBackRequest = backRequest
+            closeAnimated()
+        }
     }
 
     Dialog(
