@@ -261,7 +261,7 @@ class AesCbcRandomAccessDataSource(
         while (buffer.hasRemaining()) {
             val count = channel.read(buffer)
             if (count < 0) throw IOException("Unexpected end of encrypted media file")
-            if (count == 0) continue
+            if (count == 0) throw IOException("Could not make progress reading encrypted media")
         }
     }
 
