@@ -31,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -56,6 +57,7 @@ import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayVisible
 import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.sort.domain.SortConfig
@@ -64,13 +66,23 @@ import dev.leonlatsch.photok.ui.ObserveAsEvents
 import dev.leonlatsch.photok.ui.components.GlassCircleButton
 import dev.leonlatsch.photok.ui.components.SelectionModePill
 import dev.leonlatsch.photok.ui.uicomponents.AppName
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(
     viewModel: GalleryViewModel = hiltViewModel(),
 ) {
+    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    LaunchedEffect(uiState is GalleryUiState.Content) {
+        if (uiState is GalleryUiState.Content && !hasPlayedInitialEntrance) {
+            delay(900L)
+            hasPlayedInitialEntrance = true
+        }
+    }
+
     val navigator = LocalNavigator.current
     val fragmentActivity = LocalActivity.current as? FragmentActivity
     ObserveAsEvents(viewModel.eventsFlow) { event ->
@@ -104,7 +116,8 @@ fun GalleryScreen(
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
+            FirstLaunchStaggeredItem(index = 0, enabled = !hasPlayedInitialEntrance) {
+                LargeTopAppBar(
                 title = { AppName() },
                 modifier = Modifier.photokTopBarGlass(),
                 colors = TopAppBarDefaults.largeTopAppBarColors(
@@ -141,7 +154,8 @@ fun GalleryScreen(
                         )
                     }
                 }
-            )
+                )
+            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
     ) { contentPadding ->
@@ -149,10 +163,16 @@ fun GalleryScreen(
         val mainMenuPadding = LocalMainMenuPadding.current
 
         when (uiState) {
-            is GalleryUiState.Empty -> GalleryPlaceholder(
-                handleUiEvent = { viewModel.handleUiEvent(it) },
+            is GalleryUiState.Empty -> FirstLaunchStaggeredItem(
+                index = 1,
+                enabled = !hasPlayedInitialEntrance,
                 modifier = modifier.padding(mainMenuPadding),
-            )
+            ) {
+                GalleryPlaceholder(
+                    handleUiEvent = { viewModel.handleUiEvent(it) },
+                    modifier = Modifier,
+                )
+            }
 
             is GalleryUiState.Content -> {
                 val contentUiState = uiState as GalleryUiState.Content
@@ -166,6 +186,7 @@ fun GalleryScreen(
                     modifier = modifier,
                     contentPadding = mainMenuPadding,
                     gridState = gridState,
+                    animateInitialItems = !hasPlayedInitialEntrance,
                 )
 
                 AlbumPickerDialog(
