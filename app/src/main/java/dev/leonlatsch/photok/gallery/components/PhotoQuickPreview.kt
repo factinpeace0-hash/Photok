@@ -389,12 +389,16 @@ fun PhotoQuickPreview(
                             .height(mediaHeight)
                             .graphicsLayer {
                                 if (!isCompact) {
-                                    val scaleX = startScaleX + (1f - startScaleX) * progress
-                                    val scaleY = startScaleY + (1f - startScaleY) * progress
-                                    scaleX = scaleX
-                                    scaleY = scaleY
+                                    val scaleXValue = startScaleX + (1f - startScaleX) * progress
+                                    val scaleYValue = startScaleY + (1f - startScaleY) * progress
+                                    this.scaleX = scaleXValue
+                                    this.scaleY = scaleYValue
                                     translationX = (sourceCenterX - rootWidth / 2f) * (1f - progress)
-                                    translationY = (sourceCenterY - rootHeight / 2f) * (1f - progress)
+                                    val frameCenterOffsetY = with(LocalDensity.current) {
+                                        ((normalActionPopupHeight + 12.dp) / 2f).toPx()
+                                    }
+                                    val targetFrameCenterY = rootHeight / 2f - frameCenterOffsetY
+                                    translationY = (sourceCenterY - targetFrameCenterY) * (1f - progress)
                                 }
                             }
                             .clip(RoundedCornerShape(27.dp))
