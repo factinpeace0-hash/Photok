@@ -23,7 +23,6 @@ import coil.ImageLoader
 import coil.request.CachePolicy
 import coil.request.ErrorResult
 import coil.request.ImageRequest
-import coil.request.Priority
 import coil.request.SuccessResult
 import coil.request.videoFramePercent
 import coil.size.Precision
@@ -35,6 +34,7 @@ import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.model.database.entity.internalFileName
 import dev.leonlatsch.photok.model.database.entity.internalVideoPreviewFileName
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.di.EncryptedImageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -99,10 +99,10 @@ class ThumbnailGenerator @Inject constructor(
                         EncryptedImageRequestData.VaultFile(
                             internalFileName = sourceFileName,
                             mimeType = type.mimeType,
+                            priority = EncryptedImageLoadPriority.LOW,
                         )
                     )
                     .thumbnailSize()
-                    .priority(Priority.LOW)
                     .memoryCachePolicy(CachePolicy.DISABLED)
                     .build()
 
@@ -178,6 +178,6 @@ class ThumbnailGenerator @Inject constructor(
             vaultCacheStorage.deleteEncryptedFile(tmpPath)
             error("Could not rename $tmpPath")
         }
-        vaultCacheStorage.trimCache()
+        // VaultCacheStorage trims as part of the successful atomic rename.
     }
 }
