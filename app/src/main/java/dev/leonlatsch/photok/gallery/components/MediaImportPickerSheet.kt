@@ -1525,6 +1525,7 @@ private fun CameraCaptureOverlay(
                     previewView = previewView,
                     imageCapture = imageCapture,
                     cameraError = cameraError,
+                    onCameraError = { cameraError = it },
                     onClose = { closeAnimated() },
                     onCaptured = { uri ->
                         closeAnimated { onCaptured(uri) }
@@ -1541,6 +1542,7 @@ private fun CameraCapturePanel(
     previewView: PreviewView,
     imageCapture: ImageCapture?,
     cameraError: String?,
+    onCameraError: (String) -> Unit,
     onClose: () -> Unit,
     onCaptured: (Uri) -> Unit,
 ) {
@@ -1615,7 +1617,7 @@ private fun CameraCapturePanel(
                                     val uri = output.savedUri
                                     if (uri == null) {
                                         isCapturing = false
-                                        cameraError = "The photo couldn't be saved."
+                                        onCameraError("The photo couldn't be saved.")
                                         return
                                     }
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -1628,7 +1630,7 @@ private fun CameraCapturePanel(
 
                                 override fun onError(exception: ImageCaptureException) {
                                     isCapturing = false
-                                    cameraError = "Photo capture failed. Try again."
+                                    onCameraError("Photo capture failed. Try again.")
                                 }
                             },
                         )
