@@ -486,4 +486,7 @@
     <string name="recovery_phrase_copied_description">Bu telefonun dışında güvenli bir yere yapıştır</string>
     <string name="recovery_phrase_screenshot_title">Ekran görüntüsü alındı</string>
     <string name="recovery_phrase_screenshot_description">Ekran görüntüleri albümünde bulabilirsin</string>
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">Favorilere ekle</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">Görünür yap</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
