@@ -905,27 +905,29 @@ private fun CameraPreviewTile(
             var active = true
             var provider: ProcessCameraProvider? = null
             var previewUseCase: Preview? = null
-            val future = ProcessCameraProvider.getInstance(context)
-            future.addListener(
-                {
-                    if (active) {
-                        runCatching {
-                            val cameraProvider = future.get()
-                            val preview = Preview.Builder().build().also {
-                                it.setSurfaceProvider(previewView.surfaceProvider)
+            runCatching { ProcessCameraProvider.getInstance(context) }
+                .onSuccess { future ->
+                    future.addListener(
+                        {
+                            if (active) {
+                                runCatching {
+                                    val cameraProvider = future.get()
+                                    val preview = Preview.Builder().build().also {
+                                        it.setSurfaceProvider(previewView.surfaceProvider)
+                                    }
+                                    cameraProvider.bindToLifecycle(
+                                        lifecycleOwner,
+                                        CameraSelector.DEFAULT_BACK_CAMERA,
+                                        preview,
+                                    )
+                                    provider = cameraProvider
+                                    previewUseCase = preview
+                                }
                             }
-                            cameraProvider.bindToLifecycle(
-                                lifecycleOwner,
-                                CameraSelector.DEFAULT_BACK_CAMERA,
-                                preview,
-                            )
-                            provider = cameraProvider
-                            previewUseCase = preview
-                        }
-                    }
-                },
-                mainExecutor,
-            )
+                        },
+                        mainExecutor,
+                    )
+                }
             onDispose {
                 active = false
                 previewUseCase?.let { useCase -> runCatching { provider?.unbind(useCase) } }
@@ -1529,17 +1531,20 @@ private fun CameraCapturePanel(
 
     DisposableEffect(context) {
         var active = true
-        val future = ProcessCameraProvider.getInstance(context)
-        future.addListener(
-            {
-                if (active) {
-                    runCatching { future.get() }
-                        .onSuccess { provider = it }
-                        .onFailure { cameraError = "Camera couldn't be opened." }
-                }
-            },
-            mainExecutor,
-        )
+        runCatching { ProcessCameraProvider.getInstance(context) }
+            .onSuccess { future ->
+                future.addListener(
+                    {
+                        if (active) {
+                            runCatching { future.get() }
+                                .onSuccess { provider = it }
+                                .onFailure { cameraError = "Camera couldn't be opened." }
+                        }
+                    },
+                    mainExecutor,
+                )
+            }
+            .onFailure { cameraError = "Camera couldn't be opened." }
         onDispose {
             active = false
             boundUseCases?.let { uses -> runCatching { provider?.unbind(uses.first, uses.second) } }
@@ -1548,16 +1553,27 @@ private fun CameraCapturePanel(
 
     LaunchedEffect(provider, previewView, lifecycleOwner) {
         val cameraProvider = provider ?: return@LaunchedEffect
-        val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-        val capture = ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .build()
         try {
-            cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+            // The gallery tile may have had a preview use case bound moments earlier.
+            // Release any remaining picker camera use cases before starting capture.
+            cameraProvider.unbindAll()
+            val preview = Preview.Builder().build().also {
+                it.setSurfaceProvider(previewView.surfaceProvider)
+            }
+            val capture = ImageCapture.Builder()
+                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                .build()
+            cameraProvider.bindToLifecycle(
+                lifecycleOwner,
+                CameraSelector.DEFAULT_BACK_CAMERA,
+                preview,
+                capture,
+            )
             boundUseCases = preview to capture
             imageCapture = capture
             cameraError = null
         } catch (_: Exception) {
+            imageCapture = null
             cameraError = "Camera couldn't be started."
         }
     }
