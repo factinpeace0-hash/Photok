@@ -55,10 +55,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -86,7 +84,6 @@ import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -110,10 +107,13 @@ fun ImageViewerScreen(
             )
 
         val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+        LaunchedEffect(photoUuid) {
+            viewModel.ensurePhotoAvailable(photoUuid)
+        }
         val handleUiEvent = viewModel::handleUiEvent
 
         val context = LocalContext.current
-        val density = LocalDensity.current
 
         val player = remember {
             ExoPlayer.Builder(context)
