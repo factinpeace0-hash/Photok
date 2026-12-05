@@ -114,6 +114,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -642,7 +643,7 @@ fun MediaImportPickerSheet(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .onGloballyPositioned { gridBounds = it.boundsInWindow() }
-                                .pointerInput(visibleMedia.size) {
+                                .pointerInput(visibleMedia) {
                                     detectDragGesturesAfterLongPress(
                                         onDragStart = { localPosition ->
                                             val absolute = Offset(
@@ -717,7 +718,7 @@ fun MediaImportPickerSheet(
                                         item = item,
                                         selected = selected,
                                         selectedOrder = order,
-                                        onBoundsChanged = { bounds -> tileBounds[item.id] = bounds },
+                                        onBoundsChanged = { id, bounds -> if (bounds == null) tileBounds.remove(id) else tileBounds[id] = bounds },
                                         onPreview = { bounds ->
                                             if (selectedUris.isNotEmpty()) {
                                                 toggleSelection(item)
@@ -806,6 +807,7 @@ fun MediaImportPickerSheet(
             initialMediaId = previewMediaId!!,
             sourceBounds = previewSourceBounds,
             selectedUris = selectedUris.toList(),
+            tileBounds = tileBounds.toMap(),
             onToggleSelection = { item -> toggleSelection(item) },
             onImport = { onImport(it) },
             onDismiss = {
@@ -937,11 +939,14 @@ private fun MediaGridTile(
     item: PickerMedia,
     selected: Boolean,
     selectedOrder: Int,
-    onBoundsChanged: (Rect) -> Unit,
+    onBoundsChanged: (Long, Rect?) -> Unit,
     onPreview: (Rect) -> Unit,
     onToggleSelection: () -> Unit,
 ) {
     var tileBounds by remember(item.id) { mutableStateOf(Rect.Zero) }
+    DisposableEffect(item.id) {
+        onDispose { onBoundsChanged(item.id, null) }
+    }
     val scale by animateFloatAsState(
         targetValue = if (selected) 0.94f else 1f,
         animationSpec = tween(150),
@@ -958,7 +963,7 @@ private fun MediaGridTile(
             .aspectRatio(1f)
             .onGloballyPositioned {
                 tileBounds = it.boundsInWindow()
-                onBoundsChanged(tileBounds)
+                onBoundsChanged(item.id, tileBounds)
             }
             .graphicsLayer {
                 scaleX = scale
@@ -1039,6 +1044,9 @@ private fun DateFastScrollRail(
     var progress by remember { mutableFloatStateOf(0f) }
     var isDragging by remember { mutableStateOf(false) }
     val currentDate = media.getOrNull(currentIndex.coerceIn(media.indices))?.displayDate().orEmpty()
+    LaunchedEffect(currentIndex, isDragging, media.size) {
+        if (!isDragging) progress = currentIndex.toFloat() / media.lastIndex.coerceAtLeast(1)
+    }
 
     BoxWithConstraints(
         modifier = modifier
@@ -1111,6 +1119,7 @@ private fun MediaPreviewOverlay(
     initialMediaId: Long,
     sourceBounds: Rect?,
     selectedUris: List<Uri>,
+    tileBounds: Map<Long, Rect>,
     onToggleSelection: (PickerMedia) -> Unit,
     onImport: (List<Uri>) -> Unit,
     onDismiss: () -> Unit,
@@ -1122,6 +1131,7 @@ private fun MediaPreviewOverlay(
         pageCount = { media.size },
     )
     val progress = remember { Animatable(0f) }
+    val dragOffset = remember { Animatable(0f) }
     val scope = rememberCoroutineScope()
     var rootBounds by remember { mutableStateOf(Rect.Zero) }
     var dismissing by remember { mutableStateOf(false) }
@@ -1129,6 +1139,7 @@ private fun MediaPreviewOverlay(
     val current = media.getOrNull(pagerState.currentPage) ?: media.first()
     val selected = selectedUris.contains(current.uri)
     val selectedOrder = selectedUris.indexOf(current.uri) + 1
+    val activeSourceBounds = tileBounds[current.id] ?: sourceBounds
 
     LaunchedEffect(rootBounds) {
         if (!rootBounds.isEmpty && progress.value == 0f && !dismissing) {
@@ -1163,7 +1174,7 @@ private fun MediaPreviewOverlay(
         ),
     ) {
         val p = progress.value
-        val safeSource = sourceBounds ?: Rect(
+        val safeSource = activeSourceBounds ?: Rect(
             left = rootBounds.center.x - 1f,
             top = rootBounds.center.y - 1f,
             right = rootBounds.center.x + 1f,
@@ -1184,7 +1195,32 @@ private fun MediaPreviewOverlay(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = scrimAlpha))
-                .onGloballyPositioned { rootBounds = it.boundsInWindow() },
+                .onGloballyPositioned { rootBounds = it.boundsInWindow() }
+                .pointerInput(rootBounds.height) {
+                    detectVerticalDragGestures(
+                        onDragStart = { scope.launch { dragOffset.snapTo(0f) } },
+                        onVerticalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                dragOffset.snapTo((dragOffset.value + dragAmount).coerceAtLeast(0f))
+                            }
+                        },
+                        onDragEnd = {
+                            if (dragOffset.value > rootBounds.height * 0.12f) {
+                                closeAnimated()
+                            } else {
+                                scope.launch { dragOffset.animateTo(0f, tween(180)) }
+                            }
+                        },
+                        onDragCancel = { scope.launch { dragOffset.animateTo(0f, tween(180)) } },
+                    )
+                }
+                .graphicsLayer {
+                    translationY = dragOffset.value
+                    val scale = 1f - (dragOffset.value / rootBounds.height.coerceAtLeast(1f)) * 0.12f
+                    scaleX = scale
+                    scaleY = scale
+                },
         ) {
             Box(
                 modifier = Modifier
@@ -1194,6 +1230,12 @@ private fun MediaPreviewOverlay(
                     .clip(RoundedCornerShape(corner))
                     .background(Color.Black),
             ) {
+                AsyncImage(
+                    model = current.uri,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { alpha = 1f - p },
+                )
                 Column(Modifier.fillMaxSize()) {
                     Row(
                         modifier = Modifier
