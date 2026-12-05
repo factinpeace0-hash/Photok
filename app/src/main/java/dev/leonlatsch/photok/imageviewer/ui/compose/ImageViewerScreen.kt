@@ -502,7 +502,10 @@ fun ImageViewerScreen(
                         translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - morph)
                         translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - morph)
                         shape = RoundedCornerShape((10f * (1f - morph)).dp)
-                        clip = true
+                        // Clip only during the tile-to-viewer morph. Keeping an offscreen
+                        // clipped graphics layer around live media can detach/invalidate the
+                        // underlying image and TextureView video content after the transition.
+                        clip = morph < 1f
                     },
             ) {
                 currentItem?.let { item ->
