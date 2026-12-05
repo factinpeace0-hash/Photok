@@ -559,9 +559,7 @@ fun PhotoQuickPreview(
                 }
             }
 
-            if (showHeartBurst) {
-                HeartBurst(visible = true)
-            }
+            HeartBurst(visible = showHeartBurst)
         }
     }
 }
@@ -674,8 +672,6 @@ private fun PreviewActionRow(
 
 @Composable
 private fun HeartBurst(visible: Boolean) {
-    if (!visible) return
-
     val xFractions = listOf(
         -0.42f, -0.34f, -0.26f, -0.18f, -0.10f, -0.02f, 0.06f, 0.14f,
         0.22f, 0.30f, 0.38f, -0.37f, -0.20f, -0.03f, 0.17f, 0.35f,
@@ -690,7 +686,7 @@ private fun HeartBurst(visible: Boolean) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         xFractions.indices.forEach { index ->
             val rise by animateFloatAsState(
-                targetValue = 1f,
+                targetValue = if (visible) 1f else 0f,
                 animationSpec = tween(durationMillis = 1_080, delayMillis = index * 34),
                 label = "favorite-heart-rise-$index",
             )
