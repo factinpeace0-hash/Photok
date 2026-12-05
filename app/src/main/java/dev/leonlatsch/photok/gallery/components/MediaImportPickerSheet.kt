@@ -37,6 +37,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.util.Log
 import android.util.Size
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -417,6 +418,64 @@ fun MediaImportPickerSheet(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    val cameraPreviewView = remember(context) {
+        PreviewView(context).apply {
+            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+            scaleType = PreviewView.ScaleType.FILL_CENTER
+        }
+    }
+    val cameraMainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
+    var cameraProvider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
+    var cameraImageCapture by remember { mutableStateOf<ImageCapture?>(null) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+
+    // One persistent CameraX session is shared by the tile and expanded capture view.
+    DisposableEffect(context, lifecycleOwner, hasCameraAccess, cameraPreviewView) {
+        if (!hasCameraAccess) {
+            onDispose { }
+        } else {
+            var active = true
+            var boundProvider: ProcessCameraProvider? = null
+            var boundPreview: Preview? = null
+            var boundCapture: ImageCapture? = null
+            runCatching { ProcessCameraProvider.getInstance(context) }
+                .onSuccess { future ->
+                    future.addListener({
+                        if (active) {
+                            runCatching {
+                                val provider = future.get()
+                                val preview = Preview.Builder().build().also {
+                                    it.setSurfaceProvider(cameraPreviewView.surfaceProvider)
+                                }
+                                val capture = ImageCapture.Builder()
+                                    .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
+                                    .build()
+                                provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
+                                boundProvider = provider
+                                boundPreview = preview
+                                boundCapture = capture
+                                cameraProvider = provider
+                                cameraImageCapture = capture
+                                cameraError = null
+                            }.onFailure {
+                                cameraImageCapture = null
+                                cameraError = "Camera couldn't be started."
+                            }
+                        }
+                    }, cameraMainExecutor)
+                }
+                .onFailure { cameraError = "Camera couldn't be opened." }
+            onDispose {
+                active = false
+                val provider = boundProvider
+                val preview = boundPreview
+                val capture = boundCapture
+                if (provider != null && preview != null && capture != null) runCatching { provider.unbind(preview, capture) }
+                if (cameraProvider === provider) cameraProvider = null
+                cameraImageCapture = null
+            }
+        }
+    }
     var cameraTileBounds by remember { mutableStateOf<Rect?>(null) }
     var cameraSourceBounds by remember { mutableStateOf<Rect?>(null) }
     var previewMediaId by remember { mutableStateOf<Long?>(null) }
@@ -724,6 +783,7 @@ fun MediaImportPickerSheet(
                                     CameraPreviewTile(
                                         hasCameraPermission = hasCameraAccess,
                                         previewActive = !showCamera,
+                                        previewView = cameraPreviewView,
                                         onBoundsChanged = { cameraTileBounds = it },
                                         onClick = {
                                             cameraSourceBounds = cameraTileBounds
@@ -824,6 +884,9 @@ fun MediaImportPickerSheet(
     if (showCamera) {
         CameraCaptureOverlay(
             sourceBounds = cameraSourceBounds,
+            previewView = cameraPreviewView,
+            imageCapture = cameraImageCapture,
+            cameraError = cameraError,
             onDismiss = {
                 showCamera = false
                 cameraSourceBounds = null
@@ -886,54 +949,12 @@ private fun PickerEmptyState(
 private fun CameraPreviewTile(
     hasCameraPermission: Boolean,
     previewActive: Boolean,
+    previewView: PreviewView,
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember(context) {
-        PreviewView(context).apply {
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
-    }
-    val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-
     if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
-        DisposableEffect(lifecycleOwner, previewView, previewActive) {
-            var active = true
-            var provider: ProcessCameraProvider? = null
-            var previewUseCase: Preview? = null
-            runCatching { ProcessCameraProvider.getInstance(context) }
-                .onSuccess { future ->
-                    future.addListener(
-                        {
-                            if (active) {
-                                runCatching {
-                                    val cameraProvider = future.get()
-                                    val preview = Preview.Builder().build().also {
-                                        it.setSurfaceProvider(previewView.surfaceProvider)
-                                    }
-                                    cameraProvider.bindToLifecycle(
-                                        lifecycleOwner,
-                                        CameraSelector.DEFAULT_BACK_CAMERA,
-                                        preview,
-                                    )
-                                    provider = cameraProvider
-                                    previewUseCase = preview
-                                }
-                            }
-                        },
-                        mainExecutor,
-                    )
-                }
-            onDispose {
-                active = false
-                previewUseCase?.let { useCase -> runCatching { provider?.unbind(useCase) } }
-            }
-        }
-    }
 
     Box(
         modifier = modifier
@@ -944,7 +965,10 @@ private fun CameraPreviewTile(
     ) {
         if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
             AndroidView(
-                factory = { previewView },
+                factory = {
+                    (previewView.parent as? ViewGroup)?.removeView(previewView)
+                    previewView
+                },
                 modifier = Modifier.fillMaxSize(),
                 update = { it.scaleType = PreviewView.ScaleType.FILL_CENTER },
             )
@@ -1422,6 +1446,9 @@ private val CameraMorphEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
 @Composable
 private fun CameraCaptureOverlay(
     sourceBounds: Rect?,
+    previewView: PreviewView,
+    imageCapture: ImageCapture?,
+    cameraError: String?,
     onDismiss: () -> Unit,
     onCaptured: (Uri) -> Unit,
 ) {
@@ -1497,6 +1524,9 @@ private fun CameraCaptureOverlay(
             ) {
                 CameraCapturePanel(
                     modifier = Modifier.fillMaxSize(),
+                    previewView = previewView,
+                    imageCapture = imageCapture,
+                    cameraError = cameraError,
                     onClose = { closeAnimated() },
                     onCaptured = { uri ->
                         closeAnimated { onCaptured(uri) }
@@ -1510,76 +1540,24 @@ private fun CameraCaptureOverlay(
 @Composable
 private fun CameraCapturePanel(
     modifier: Modifier = Modifier,
+    previewView: PreviewView,
+    imageCapture: ImageCapture?,
+    cameraError: String?,
     onClose: () -> Unit,
     onCaptured: (Uri) -> Unit,
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val mainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
-    val previewView = remember(context) {
-        PreviewView(context).apply {
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
-    }
-
-    var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }
-    var imageCapture by remember { mutableStateOf<ImageCapture?>(null) }
     var isCapturing by remember { mutableStateOf(false) }
-    var cameraError by remember { mutableStateOf<String?>(null) }
-    var boundUseCases by remember { mutableStateOf<Pair<Preview, ImageCapture>?>(null) }
-
-    DisposableEffect(context) {
-        var active = true
-        runCatching { ProcessCameraProvider.getInstance(context) }
-            .onSuccess { future ->
-                future.addListener(
-                    {
-                        if (active) {
-                            runCatching { future.get() }
-                                .onSuccess { provider = it }
-                                .onFailure { cameraError = "Camera couldn't be opened." }
-                        }
-                    },
-                    mainExecutor,
-                )
-            }
-            .onFailure { cameraError = "Camera couldn't be opened." }
-        onDispose {
-            active = false
-            boundUseCases?.let { uses -> runCatching { provider?.unbind(uses.first, uses.second) } }
-        }
-    }
-
-    LaunchedEffect(provider, previewView, lifecycleOwner) {
-        val cameraProvider = provider ?: return@LaunchedEffect
-        try {
-            // The gallery tile may have had a preview use case bound moments earlier.
-            // Release any remaining picker camera use cases before starting capture.
-            cameraProvider.unbindAll()
-            val preview = Preview.Builder().build().also {
-                it.setSurfaceProvider(previewView.surfaceProvider)
-            }
-            val capture = ImageCapture.Builder()
-                .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-                .build()
-            cameraProvider.bindToLifecycle(
-                lifecycleOwner,
-                CameraSelector.DEFAULT_BACK_CAMERA,
-                preview,
-                capture,
-            )
-            boundUseCases = preview to capture
-            imageCapture = capture
-            cameraError = null
-        } catch (_: Exception) {
-            imageCapture = null
-            cameraError = "Camera couldn't be started."
-        }
-    }
 
     Box(modifier = modifier.fillMaxWidth()) {
-        AndroidView(factory = { previewView }, modifier = Modifier.fillMaxSize())
+        AndroidView(
+            factory = {
+                (previewView.parent as? ViewGroup)?.removeView(previewView)
+                previewView
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
         Text(
             text = "×",
             color = Color.White,
