@@ -107,6 +107,7 @@ fun MainMenu(
     var isDragging by remember { mutableStateOf(false) }
     var isHeld by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableStateOf<Float?>(null) }
+    val dragPositionState = rememberUpdatedState(dragPosition)
     val onTabClickedState = rememberUpdatedState(onTabClicked)
 
     // The navigation shell stays dimensionally stable during a long press.
@@ -152,10 +153,10 @@ fun MainMenu(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(tabWidthPx, selectedTab) {
+                .pointerInput(tabWidthPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val currentIndicatorPosition = dragPosition ?: indicatorPosition.value
+                        val currentIndicatorPosition = dragPositionState.value ?: indicatorPosition.value
                         val indicatorLeft = currentIndicatorPosition * tabWidthPx
                         val isPressingIndicator =
                             down.position.x >= indicatorLeft &&
@@ -191,7 +192,9 @@ fun MainMenu(
                                 dragPosition = null
                             }
                         } else {
-                            waitForUpOrCancellation()
+                            // Ordinary taps belong to the tab clickables below. Do not keep a
+                            // second gesture recognizer waiting on the same pointer sequence.
+                            return@awaitEachGesture
                         }
                     }
                 },
