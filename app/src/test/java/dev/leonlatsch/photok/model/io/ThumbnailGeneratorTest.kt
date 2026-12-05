@@ -158,6 +158,7 @@ class ThumbnailGeneratorTest {
             encryptedImageLoader = { mockk() },
             imageLoader = loader,
             vaultCacheStorage = storageWithoutSession,
+            loadCoordinator = EncryptedImageLoadCoordinator(app),
         )
 
         val result = generatorWithoutSession.createFromImport(
