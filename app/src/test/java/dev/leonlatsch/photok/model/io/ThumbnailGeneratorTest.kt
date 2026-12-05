@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.model.io
 import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.BitmapDrawable
 import coil.ImageLoader
 import coil.decode.DataSource
 import coil.request.ErrorResult
@@ -101,6 +102,36 @@ class ThumbnailGeneratorTest {
 
         assertEquals(CreatedThumbnail.Existing, result)
         coVerify(exactly = 0) { encryptedImageLoader.execute(any()) }
+    }
+
+    @Test
+    fun `bitmap is recycled when encrypted thumbnail cache write fails`() = runTest {
+        val bitmap = Bitmap.createBitmap(10, 10, Bitmap.Config.ARGB_8888)
+        val loader = mockk<ImageLoader> {
+            coEvery { execute(any()) } coAnswers {
+                SuccessResult(
+                    drawable = BitmapDrawable(app.resources, bitmap),
+                    request = firstArg<ImageRequest>(),
+                    dataSource = DataSource.MEMORY,
+                )
+            }
+        }
+        val storageWithoutSession = VaultCacheStorage(
+            sessionRepository = mockk { every { get() } returns null },
+            cryptoEngine = CbcCryptoEngine(),
+            app = app,
+        )
+        val generatorWithoutSession = ThumbnailGenerator(
+            context = app,
+            encryptedImageLoader = { loader },
+            imageLoader = mockk(),
+            vaultCacheStorage = storageWithoutSession,
+        )
+
+        val result = generatorWithoutSession.createFromVault("write-failure", PhotoType.JPEG)
+
+        assertTrue(result.isFailure)
+        assertTrue(bitmap.isRecycled)
     }
 
     @Test
