@@ -456,7 +456,7 @@ private fun SettingsPreferenceSections(
             item(key = "pro_settings_banner") {
                 FirstLaunchStaggeredItem(index = 1, enabled = animateInitialItems) {
                     ProSettingsBanner(
-                        modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
+                        modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
                     )
                 }
             }
@@ -473,64 +473,65 @@ private fun SettingsPreferenceSections(
             ) {
                 PreferenceSectionView(section = section) {
                     Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    tonalElevation = 0.dp,
-                ) {
-                    Column {
-                        section.preferences.forEachIndexed { index, preference ->
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 56.dp, end = 14.dp),
-                                    thickness = 0.55.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
-                                )
-                            }
-
-                            FirstLaunchStaggeredItem(
-                                index = sectionAnimationIndex + index + 1,
-                                enabled = animateInitialItems,
-                            ) {
-                                when (preference) {
-                                is Preference.Simple -> {
-                                    PreferenceView(
-                                        icon = painterResource(preference.icon),
-                                        title = stringResource(preference.title),
-                                        summary = stringResource(preference.summary),
-                                        paywallSource = preference.paywallSource,
-                                        showProBadge = preference.showProBadge,
-                                        badgeCount = if (preference.key == SettingsActionKeys.KEY_ACTION_INTRUDER_WARNINGS) {
-                                            intruderWarningCount
-                                        } else {
-                                            0
-                                        },
-                                        onClick = {
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, null))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Column {
+                            section.preferences.forEachIndexed { index, preference ->
+                                if (index > 0) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(start = 56.dp, end = 14.dp),
+                                        thickness = 0.55.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.18f),
                                     )
                                 }
 
-                                is Preference.Switch -> {
-                                    PreferenceSwitchView(
-                                        preference = preference,
-                                        onSwitchChange = { value ->
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
-                                    )
-                                }
+                                FirstLaunchStaggeredItem(
+                                    index = sectionAnimationIndex + index + 1,
+                                    enabled = animateInitialItems,
+                                ) {
+                                    when (preference) {
+                                        is Preference.Simple -> {
+                                            PreferenceView(
+                                                icon = painterResource(preference.icon),
+                                                title = stringResource(preference.title),
+                                                summary = stringResource(preference.summary),
+                                                paywallSource = preference.paywallSource,
+                                                showProBadge = preference.showProBadge,
+                                                badgeCount = if (preference.key == SettingsActionKeys.KEY_ACTION_INTRUDER_WARNINGS) {
+                                                    intruderWarningCount
+                                                } else {
+                                                    0
+                                                },
+                                                onClick = {
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, null))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
 
-                                is Preference.Enum<*> -> {
-                                    PreferenceEnumView(
-                                        preference = preference,
-                                        onItemSelected = { value ->
-                                            handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
-                                        },
-                                        proFeaturesActive = proFeaturesActive,
-                                    )
-                                }
+                                        is Preference.Switch -> {
+                                            PreferenceSwitchView(
+                                                preference = preference,
+                                                onSwitchChange = { value ->
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
+
+                                        is Preference.Enum<*> -> {
+                                            PreferenceEnumView(
+                                                preference = preference,
+                                                onItemSelected = { value ->
+                                                    handleUiEvent(SettingsUiEvent.OnPreferenceClick(preference, value))
+                                                },
+                                                proFeaturesActive = proFeaturesActive,
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -545,20 +546,20 @@ private fun SettingsPreferenceSections(
                 enabled = animateInitialItems,
             ) {
                 Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 0.dp,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = Dimens.spacingMedium),
-            ) {
-                Text(
-                    text = "Haseeb Gondal",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    tonalElevation = 0.dp,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Dimens.spacingMedium),
+                ) {
+                    Text(
+                        text = "Haseeb Gondal",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
                 }
             }
         }
