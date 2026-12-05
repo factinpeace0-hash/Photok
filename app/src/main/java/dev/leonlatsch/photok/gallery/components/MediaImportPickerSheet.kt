@@ -155,7 +155,6 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -919,38 +918,7 @@ private fun TelegramDateFastScrollRail(
         val thumbOffset = (maxHeight - 56.dp).coerceAtLeast(0.dp) * scrollProgress
         val currentThumbOffset = rememberUpdatedState(thumbOffset)
         val density = LocalDensity.current
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(media) {
-                    var draggingThumb = false
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            val thumbCenter = with(density) { currentThumbOffset.value.toPx() + 28.dp.toPx() }
-                            draggingThumb = abs(offset.y - thumbCenter) <= with(density) { 36.dp.toPx() }
-                            if (draggingThumb) {
-                                onDraggingChanged(true)
-                                scrollToFraction(offset.y / size.height.toFloat())
-                            }
-                        },
-                        onDrag = { change, _ ->
-                            if (draggingThumb) {
-                                change.consume()
-                                scrollToFraction(change.position.y / size.height.toFloat())
-                            }
-                        },
-                        onDragEnd = {
-                            if (draggingThumb) onDraggingChanged(false)
-                            draggingThumb = false
-                        },
-                        onDragCancel = {
-                            if (draggingThumb) onDraggingChanged(false)
-                            draggingThumb = false
-                        },
-                    )
-                },
-        )
+        val trackHeightPx = with(density) { maxHeight.toPx() }
 
         Box(
             modifier = Modifier
@@ -998,7 +966,26 @@ private fun TelegramDateFastScrollRail(
                 .size(56.dp)
                 .clip(CircleShape)
                 .background(Color(0xD92A2D35))
-                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape),
+                .border(1.dp, Color.White.copy(alpha = 0.24f), CircleShape)
+                .pointerInput(media) {
+                    var dragPosition = 0f
+                    detectDragGestures(
+                        onDragStart = {
+                            dragPosition = with(density) {
+                                currentThumbOffset.value.toPx() + 28.dp.toPx()
+                            }
+                            onDraggingChanged(true)
+                            scrollToFraction(dragPosition / trackHeightPx.coerceAtLeast(1f))
+                        },
+                        onDrag = { change, dragAmount ->
+                            change.consume()
+                            dragPosition = (dragPosition + dragAmount.y).coerceIn(0f, trackHeightPx)
+                            scrollToFraction(dragPosition / trackHeightPx.coerceAtLeast(1f))
+                        },
+                        onDragEnd = { onDraggingChanged(false) },
+                        onDragCancel = { onDraggingChanged(false) },
+                    )
+                },
             contentAlignment = Alignment.Center,
         ) {
             Column(
