@@ -81,7 +81,7 @@ class EncryptedImageLoadCoordinatorTest {
         val releaseLow = CompletableDeferred<Unit>()
 
         val lowPriority = launch {
-            coordinator.execute(Priority.LOW) {
+            coordinator.executeLowPriority {
                 lowStarted.complete(Unit)
                 releaseLow.await()
             }
