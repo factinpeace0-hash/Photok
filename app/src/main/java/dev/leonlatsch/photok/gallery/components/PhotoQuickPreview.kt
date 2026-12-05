@@ -92,8 +92,6 @@ import androidx.media3.ui.compose.ContentFrame
 import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
-import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
-import dev.leonlatsch.photok.imageviewer.ui.ImageViewerViewModel
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
@@ -115,15 +113,8 @@ fun PhotoQuickPreview(
     val previewViewModel: PhotoQuickPreviewViewModel = hiltViewModel()
     val favoriteIds by previewViewModel.favoritePhotoIds.collectAsStateWithLifecycle()
     val unhideProgress by previewViewModel.unhideProgress.collectAsStateWithLifecycle()
-    val viewerViewModel = hiltViewModel<ImageViewerViewModel, ImageViewerViewModel.Factory>(
-        creationCallback = { factory -> factory.create(null) },
-    )
-    val viewerState by viewerViewModel.uiState.collectAsStateWithLifecycle()
-    val currentItem = remember(viewerState.items, photoTile.uuid) {
-        viewerState.items.firstOrNull { it.photo.uuid == photoTile.uuid }
-    }
-    val videoItem = currentItem as? ImageViewerItem.Video
-    val photo = currentItem?.photo
+    val photo by previewViewModel.currentPhoto.collectAsStateWithLifecycle()
+    val videoItem = photo?.takeIf { it.type.isVideo }
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
@@ -135,16 +126,19 @@ fun PhotoQuickPreview(
         progressState.failed.not()
 
     LaunchedEffect(photoTile.uuid) {
-        viewerViewModel.ensurePhotoAvailable(photoTile.uuid)
+        previewViewModel.ensurePhotoAvailable(photoTile.uuid)
     }
 
     var videoAspectRatio by remember(photoTile.uuid) { mutableFloatStateOf(9f / 16f) }
-    val player = remember(videoItem?.photo?.uuid) {
-        videoItem?.let {
+    var fullResolutionPreviewReady by remember(photoTile.uuid) { mutableStateOf(false) }
+    val player = remember(photoTile.uuid, photoTile.type.isVideo) {
+        if (photoTile.type.isVideo) {
             ExoPlayer.Builder(context)
-                .setMediaSourceFactory(viewerViewModel.mediaSourceFactory)
+                .setMediaSourceFactory(previewViewModel.mediaSourceFactory)
                 .build()
                 .apply { volume = 0f }
+        } else {
+            null
         }
     }
 
@@ -166,17 +160,13 @@ fun PhotoQuickPreview(
         }
     }
 
-    LaunchedEffect(player, videoItem?.mediaItem) {
-        if (player != null && videoItem != null) {
-            player.setMediaItem(videoItem.mediaItem)
+    LaunchedEffect(player, videoItem?.internalFileName) {
+        val selectedVideo = videoItem
+        if (player != null && selectedVideo != null) {
+            player.setMediaItem(previewViewModel.createMediaItem(selectedVideo))
             player.prepare()
             player.playWhenReady = true
         }
-    }
-
-    // Keep the same video player alive and playing while the preview becomes the unhide popup.
-    LaunchedEffect(player) {
-        player?.playWhenReady = true
     }
 
     val openProgress = remember(photoTile.uuid) { Animatable(0f) }
@@ -192,6 +182,8 @@ fun PhotoQuickPreview(
                 targetValue = 1f,
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = 390f),
             )
+            delay(80L)
+            if (!isClosing) fullResolutionPreviewReady = true
         }
     }
 
@@ -423,6 +415,7 @@ fun PhotoQuickPreview(
                             player = player,
                             videoAspectRatio = videoAspectRatio,
                             isCompact = isCompact,
+                            allowFullResolution = fullResolutionPreviewReady,
                         )
                     }
 
@@ -571,6 +564,7 @@ private fun PreviewMediaContent(
     player: ExoPlayer?,
     videoAspectRatio: Float,
     isCompact: Boolean,
+    allowFullResolution: Boolean,
 ) {
     val thumbnailRequest = remember(photoTile.uuid, photoTile.type) {
         EncryptedImageRequestData.Thumbnail(photoTile.uuid, photoTile.type)
@@ -613,7 +607,7 @@ private fun PreviewMediaContent(
                         .height(mediaHeight),
                 )
             }
-        } else if (!photoTile.type.isVideo && photo != null && !isCompact) {
+        } else if (!photoTile.type.isVideo && photo != null && !isCompact && allowFullResolution) {
             Image(
                 painter = rememberEncryptedImagePainter(
                     data = EncryptedImageRequestData.VaultFile(
