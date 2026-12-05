@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.transcoding.data
 
 import android.app.Application
+import coil.request.Priority
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
@@ -53,6 +54,23 @@ class EncryptedImageLoadCoordinatorTest {
         assertEquals(requestCount.toLong(), metrics.completed)
         assertEquals(0, metrics.active)
         assertTrue(metrics.peakActive <= metrics.maxConcurrent)
+    }
+
+    @Test
+    fun `low priority prefetch leaves a slot for foreground requests`() = runTest {
+        val coordinator = EncryptedImageLoadCoordinator(app)
+        val requestCount = coordinator.snapshot().maxConcurrent * 3
+
+        (0 until requestCount).map {
+            async {
+                coordinator.execute(Priority.LOW) {
+                    delay(10)
+                }
+            }
+        }.awaitAll()
+
+        val metrics = coordinator.snapshot()
+        assertTrue(metrics.peakActive <= (metrics.maxConcurrent - 1).coerceAtLeast(1))
     }
 
     @Test
