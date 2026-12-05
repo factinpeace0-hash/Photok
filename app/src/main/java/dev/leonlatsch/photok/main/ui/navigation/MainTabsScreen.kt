@@ -345,12 +345,16 @@ private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEnt
         },
         content = {
             if (key is AppRoute.ImageViewer) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .glassBackdrop(backdrop),
-                ) {
-                    entry.Content()
+                // The viewer's glass controls must NOT sample a backdrop that is recorded from a
+                // node containing those very controls (and the viewer media). Doing so can make the
+                // whole viewer content stop drawing while the glass controls stay visible.
+                // So the viewer is not a glass source and its controls use the plain fallback.
+                CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        entry.Content()
+                    }
                 }
             } else {
                 Box(
