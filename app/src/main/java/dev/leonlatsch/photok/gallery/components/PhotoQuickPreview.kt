@@ -52,6 +52,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -98,6 +99,7 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import kotlinx.coroutines.delay
@@ -273,11 +275,14 @@ fun PhotoQuickPreview(
             decorFitsSystemWindows = false,
         ),
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .onGloballyPositioned { dialogBounds = it.boundsInWindow() },
-        ) {
+        // A Dialog is a separate Android window. Do not let Vitro sample the activity's
+        // live backdrop across windows; dialog surfaces must use their safe glass fallback.
+        CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .onGloballyPositioned { dialogBounds = it.boundsInWindow() },
+            ) {
             val root = dialogBounds
             val rootLeft = root?.left ?: 0f
             val rootTop = root?.top ?: 0f
@@ -556,6 +561,7 @@ fun PhotoQuickPreview(
             }
 
             HeartBurst(visible = showHeartBurst)
+            }
         }
     }
 }
