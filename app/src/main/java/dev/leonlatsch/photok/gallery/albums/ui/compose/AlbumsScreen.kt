@@ -69,15 +69,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
-    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-
-    LaunchedEffect(uiState is AlbumsUiState.Content) {
-        if (!hasPlayedInitialEntrance) {
-            delay(900L)
-            hasPlayedInitialEntrance = true
-        }
-    }
     val navigator = LocalNavigator.current
 
     ObserveAsEvents(viewModel.navEvent) { event ->
@@ -97,7 +89,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
 
     Scaffold(
         topBar = {
-            FirstLaunchStaggeredItem(index = 0, enabled = !hasPlayedInitialEntrance) {
+            FirstLaunchStaggeredItem(index = 0, enabled = true) {
                 LargeTopAppBar(
                     title = { Text(stringResource(R.string.gallery_albums_label)) },
                     modifier = Modifier.photokTopBarGlass(),
@@ -149,7 +141,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                 contentPadding = mainMenuPadding,
                 gridState = gridState,
                 listState = listState,
-                animateInitialItems = !hasPlayedInitialEntrance,
+                animateInitialItems = true,
             )
         }
 
