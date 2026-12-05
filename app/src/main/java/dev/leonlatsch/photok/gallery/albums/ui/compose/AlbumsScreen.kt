@@ -121,7 +121,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
         when (uiState) {
             is AlbumsUiState.Empty -> FirstLaunchStaggeredItem(
                 index = 1,
-                enabled = !hasPlayedInitialEntrance,
+                enabled = true,
                 modifier = modifier.padding(mainMenuPadding),
             ) {
                 AlbumsPlaceholder(
