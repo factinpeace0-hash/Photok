@@ -198,7 +198,7 @@ class ImageViewerViewModel @AssistedInject constructor(
     }
 
     fun ensurePhotoAvailable(photoUuid: String) {
-        if (albumUuid != null || uiState.value.items.any { it.photo.uuid == photoUuid }) return
+        if (uiState.value.items.any { it.photo.uuid == photoUuid }) return
 
         viewModelScope.launch {
             if (uiState.value.items.any { it.photo.uuid == photoUuid }) return@launch

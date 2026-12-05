@@ -89,7 +89,6 @@ import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.glassEffectContainer
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
 
 private val MainTabs = MainTab.entries
 
@@ -282,7 +281,6 @@ fun MainMenu(
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
                                     if (awaitLongPressOrCancellation(down.id) != null) {
-                                        wasHeldDuringGesture = true
                                         isHeld = true
                                         try {
                                             waitForUpOrCancellation()

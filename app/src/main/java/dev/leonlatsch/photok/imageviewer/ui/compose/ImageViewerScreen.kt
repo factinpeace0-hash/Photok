@@ -397,7 +397,9 @@ fun ImageViewerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = transitionProgress.value * 0.96f))
-                .onGloballyPositioned { viewerBounds = it.boundsInWindow() }
+                .onGloballyPositioned {
+                    if (viewerBounds == null) viewerBounds = it.boundsInWindow()
+                }
                 .pointerInput(photoUuid, dismissingViewer) {
                     var gestureStarted = false
                     detectVerticalDragGestures(
