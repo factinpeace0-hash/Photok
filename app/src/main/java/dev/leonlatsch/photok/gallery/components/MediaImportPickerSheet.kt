@@ -71,6 +71,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1556,12 +1560,17 @@ private fun CameraCapturePanel(
             text = "×",
             color = Color.White,
             fontSize = 28.sp,
-            modifier = Modifier.align(Alignment.TopEnd).padding(14.dp)
+            modifier = Modifier.align(Alignment.TopEnd)
+                .padding(
+                    top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 14.dp,
+                    end = 14.dp,
+                )
                 .clip(CircleShape).background(Color.Black.copy(alpha = 0.5f))
                 .clickable(onClick = onClose).padding(horizontal = 10.dp, vertical = 3.dp),
         )
         Column(
             modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
                 .background(Color.Black.copy(alpha = 0.45f)).padding(18.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
