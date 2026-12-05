@@ -44,7 +44,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class ThumbnailGeneratorTest {
@@ -77,7 +76,9 @@ class ThumbnailGeneratorTest {
 
     @After
     fun tearDown() {
-        File(app.cacheDir, ThumbnailFiles.DIR).deleteRecursively()
+        // Thumbnails now live under noBackupFilesDir, not cacheDir. Remove both locations
+        // through the storage abstraction so each Robolectric test starts with an empty cache.
+        vaultCacheStorage.deleteDir(ThumbnailFiles.DIR)
     }
 
     @Test
