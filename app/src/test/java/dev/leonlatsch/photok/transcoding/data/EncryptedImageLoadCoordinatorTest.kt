@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.transcoding.data
 
 import android.app.Application
 import coil.request.Priority
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancelAndJoin
@@ -25,6 +26,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -71,6 +73,29 @@ class EncryptedImageLoadCoordinatorTest {
 
         val metrics = coordinator.snapshot()
         assertTrue(metrics.peakActive <= (metrics.maxConcurrent - 1).coerceAtLeast(1))
+    }
+
+    @Test
+    fun `foreground request can start while low priority prefetch is active`() = runTest {
+        val coordinator = EncryptedImageLoadCoordinator(app)
+        val lowStarted = CompletableDeferred<Unit>()
+        val releaseLow = CompletableDeferred<Unit>()
+
+        val lowPriority = launch {
+            coordinator.execute(Priority.LOW) {
+                lowStarted.complete(Unit)
+                releaseLow.await()
+            }
+        }
+        lowStarted.await()
+
+        val foreground = async {
+            coordinator.execute(Priority.HIGH) { "foreground-loaded" }
+        }
+
+        assertEquals("foreground-loaded", withTimeout(1_000) { foreground.await() })
+        releaseLow.complete(Unit)
+        lowPriority.join()
     }
 
     @Test
