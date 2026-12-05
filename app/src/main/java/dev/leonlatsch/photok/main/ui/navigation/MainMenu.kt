@@ -161,39 +161,45 @@ fun MainMenu(
                             down.position.x >= indicatorLeft &&
                                 down.position.x <= indicatorLeft + tabWidthPx
 
-                        if (isPressingIndicator) {
-                            var dragValue = currentIndicatorPosition
-                            val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
-                                isDragging = true
-                                change.consume()
-                                dragValue = (dragValue + overSlop / tabWidthPx)
-                                    .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                dragPosition = dragValue
-                            }
+                        // A normal tap is always left to the tab's clickable. The liquid drag
+                        // only begins after a deliberate long-press, so tiny finger drift cannot
+                        // steal/cancel a user's navigation tap.
+                        val longPress = awaitLongPressOrCancellation(down.id)
+                            ?: return@awaitEachGesture
 
-                            if (dragStart != null) {
-                                val completed = drag(dragStart.id) { change ->
-                                    val deltaX = change.positionChange().x
+                        isHeld = true
+                        try {
+                            if (isPressingIndicator) {
+                                var dragValue = currentIndicatorPosition
+                                val dragStart = awaitHorizontalTouchSlopOrCancellation(longPress.id) { change, overSlop ->
+                                    isDragging = true
                                     change.consume()
-                                    dragValue = (dragValue + deltaX / tabWidthPx)
+                                    dragValue = (dragValue + overSlop / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
                                     dragPosition = dragValue
                                 }
-                                isDragging = false
-                                dragPosition = null
-                                if (completed) {
-                                    val targetIndex = dragValue.roundToInt()
-                                        .coerceIn(0, MainTabs.lastIndex)
-                                    onTabClickedState.value(MainTabs[targetIndex])
+
+                                if (dragStart != null) {
+                                    val completed = drag(dragStart.id) { change ->
+                                        val deltaX = change.positionChange().x
+                                        change.consume()
+                                        dragValue = (dragValue + deltaX / tabWidthPx)
+                                            .coerceIn(0f, (MainTabs.size - 1).toFloat())
+                                        dragPosition = dragValue
+                                    }
+                                    if (completed) {
+                                        val targetIndex = dragValue.roundToInt()
+                                            .coerceIn(0, MainTabs.lastIndex)
+                                        onTabClickedState.value(MainTabs[targetIndex])
+                                    }
                                 }
                             } else {
-                                isDragging = false
-                                dragPosition = null
+                                waitForUpOrCancellation()
                             }
-                        } else {
-                            // Ordinary taps belong to the tab clickables below. Do not keep a
-                            // second gesture recognizer waiting on the same pointer sequence.
-                            return@awaitEachGesture
+                        } finally {
+                            isDragging = false
+                            dragPosition = null
+                            isHeld = false
                         }
                     }
                 },
@@ -279,19 +285,6 @@ fun MainMenu(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .pointerInput(tab) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    if (awaitLongPressOrCancellation(down.id) != null) {
-                                        isHeld = true
-                                        try {
-                                            waitForUpOrCancellation()
-                                        } finally {
-                                            isHeld = false
-                                        }
-                                    }
-                                }
-                            }
                             .clickable(
                                 role = Role.Tab,
                                 interactionSource = remember { MutableInteractionSource() },
