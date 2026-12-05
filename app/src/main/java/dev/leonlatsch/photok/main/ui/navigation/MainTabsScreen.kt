@@ -24,9 +24,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
@@ -370,15 +368,12 @@ private fun tabIdentity(scene: Scene<NavKey>): String? =
 
 private fun tabTransition(from: Scene<NavKey>, to: Scene<NavKey>) =
     if (tabIdentity(from) != null && tabIdentity(to) != null && tabIdentity(from) != tabIdentity(to)) {
-        (fadeIn(tween(190)) + scaleIn(
-            initialScale = 0.985f,
-            animationSpec = spring(dampingRatio = 0.92f, stiffness = 520f),
-        )) togetherWith (fadeOut(tween(150)) + scaleOut(
-            targetScale = 0.995f,
-            animationSpec = tween(150),
-        ))
+        // Tab roots can contain large encrypted-media grids and glass layers. Remove the old
+        // scene immediately and fade in only the new scene, avoiding two expensive pages being
+        // composited and scaled at the same time.
+        fadeIn(tween(105)) togetherWith ExitTransition.None
     } else {
-        fadeIn(tween(150)).togetherWith(fadeOut(tween(125)))
+        fadeIn(tween(125)).togetherWith(fadeOut(tween(100)))
     }
 
 private val tabEntryProvider = entryProvider<NavKey> {
