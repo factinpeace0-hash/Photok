@@ -196,7 +196,7 @@ class EncryptedImageLoadCoordinatorTest {
         assertEquals(1L, coordinator.snapshot().cancelled)
         assertEquals(0, coordinator.snapshot().queued)
         coordinator.execute { }
-        assertEquals(1L, coordinator.snapshot().completed)
+        assertEquals(activeCount.toLong() + 1L, coordinator.snapshot().completed)
     }
 
     @Test
