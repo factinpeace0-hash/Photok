@@ -94,6 +94,7 @@ import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.pro.paywall.ui.components.ProGalleryBanner
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
@@ -545,6 +546,7 @@ private fun GalleryPhotoTile(
                 painter = rememberEncryptedImagePainter(
                     data = requestData,
                     sizeResolver = sizeResolver,
+                    priority = EncryptedImageLoadPriority.NORMAL,
                 ),
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
