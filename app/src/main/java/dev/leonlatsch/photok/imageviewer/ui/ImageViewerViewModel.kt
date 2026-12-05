@@ -137,7 +137,7 @@ class ImageViewerViewModel @AssistedInject constructor(
         itemsFlow,
         createPinnedPhotoIdsFlow().onStart { emit(emptySet()) },
         albumRepository.observeFavoritePhotoUUIDs().onStart { emit(emptySet()) },
-        config.valuesFlow.onStart { emit(emptyMap()) },
+        config.valuesFlow.onStart { emit(emptyMap<String, Any>()) },
         inputs,
     ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs ->
         ImageViewerUiState(
