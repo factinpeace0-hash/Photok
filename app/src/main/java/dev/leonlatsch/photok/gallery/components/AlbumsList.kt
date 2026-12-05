@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -35,6 +35,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumItem
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
@@ -48,6 +49,7 @@ fun AlbumsList(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     listState: LazyListState = rememberLazyListState(),
+    animateInitialItems: Boolean = false,
 ) {
     LazyColumn(
         state = listState,
@@ -58,16 +60,18 @@ fun AlbumsList(
             .padding(horizontal = Dimens.spacingLarge)
 
     ) {
-        items(
+        itemsIndexed(
             items = albums,
-            key = { it.id },
-            contentType = { "album_list_item" },
-        ) { album ->
-            AlbumListItem(
-                album = album,
-                onAlbumClicked = onAlbumClicked,
-                modifier = Modifier.animateItem(),
-            )
+            key = { _, album -> album.id },
+            contentType = { _, _ -> "album_list_item" },
+        ) { index, album ->
+            FirstLaunchStaggeredItem(index = index, enabled = animateInitialItems) {
+                AlbumListItem(
+                    album = album,
+                    onAlbumClicked = onAlbumClicked,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }

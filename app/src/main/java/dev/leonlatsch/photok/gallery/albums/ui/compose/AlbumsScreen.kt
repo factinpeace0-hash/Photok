@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,6 +55,7 @@ import dev.leonlatsch.photok.gallery.albums.ui.navigation.AlbumsNavigator
 import dev.leonlatsch.photok.gallery.components.ImportSharedDialog
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
@@ -83,31 +85,33 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
 
     Scaffold(
         topBar = {
-            LargeTopAppBar(
-                title = { Text(stringResource(R.string.gallery_albums_label)) },
-                modifier = Modifier.photokTopBarGlass(),
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-                windowInsets = WindowInsets.statusBars,
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    val content = uiState as? AlbumsUiState.Content
+            FirstLaunchStaggeredItem(index = 0, enabled = true) {
+                LargeTopAppBar(
+                    title = { Text(stringResource(R.string.gallery_albums_label)) },
+                    modifier = Modifier.photokTopBarGlass(),
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                    windowInsets = WindowInsets.statusBars,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        val content = uiState as? AlbumsUiState.Content
 
-                    CreateAlbumPill(
-                        onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
-                    )
-                    if (content != null) {
-                        DisplayModeIconButton(
-                            displayMode = content.displayMode,
-                            onDisplayModeSelected = { displayMode ->
-                                viewModel.handleUiEvent(AlbumsUiEvent.SetDisplayMode(displayMode))
-                            },
+                        CreateAlbumPill(
+                            onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
                         )
-                    }
-                },
-            )
+                        if (content != null) {
+                            DisplayModeIconButton(
+                                displayMode = content.displayMode,
+                                onDisplayModeSelected = { displayMode ->
+                                    viewModel.handleUiEvent(AlbumsUiEvent.SetDisplayMode(displayMode))
+                                },
+                            )
+                        }
+                    },
+                )
+            }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) { contentPadding ->
@@ -115,10 +119,16 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
         val mainMenuPadding = LocalMainMenuPadding.current
 
         when (uiState) {
-            is AlbumsUiState.Empty -> AlbumsPlaceholder(
-                handleUiEvent = { viewModel.handleUiEvent(it) },
+            is AlbumsUiState.Empty -> FirstLaunchStaggeredItem(
+                index = 1,
+                enabled = !hasPlayedInitialEntrance,
                 modifier = modifier.padding(mainMenuPadding),
-            )
+            ) {
+                AlbumsPlaceholder(
+                    handleUiEvent = { viewModel.handleUiEvent(it) },
+                    modifier = Modifier,
+                )
+            }
 
             is AlbumsUiState.Content -> AlbumsContent(
                 content = uiState as AlbumsUiState.Content,
@@ -127,6 +137,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                 contentPadding = mainMenuPadding,
                 gridState = gridState,
                 listState = listState,
+                animateInitialItems = true,
             )
         }
 

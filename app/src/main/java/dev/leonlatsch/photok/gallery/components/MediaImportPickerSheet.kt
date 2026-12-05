@@ -22,6 +22,7 @@ package dev.leonlatsch.photok.gallery.components
 
 import android.Manifest
 import android.content.ContentUris
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -31,11 +32,12 @@ import android.database.ContentObserver
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
-import android.util.Log
+import android.util.LruCache
 import android.util.Size
 import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
@@ -63,13 +65,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -109,13 +109,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -158,10 +157,15 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import timber.log.Timber
 
 private data class PickerMedia(
     val id: Long,
@@ -174,6 +178,54 @@ private data class PickerMedia(
     val dateAdded: Long,
     val durationMs: Long,
 )
+
+private object DeviceMediaThumbnailCache {
+    private val cachedKeys = mutableStateMapOf<String, Unit>()
+    private val thumbnails = object : LruCache<String, Bitmap>(4 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int =
+            (value.byteCount / 1024).coerceAtLeast(1)
+
+        override fun entryRemoved(
+            evicted: Boolean,
+            key: String,
+            oldValue: Bitmap,
+            newValue: Bitmap?,
+        ) {
+            if (evicted && newValue == null) cachedKeys.remove(key)
+        }
+    }
+
+    @Volatile
+    var latestSetWarmed = false
+        private set
+
+    fun get(uri: Uri): Bitmap? {
+        val key = uri.toString()
+        if (cachedKeys[key] == null) return null
+        return thumbnails.get(key)?.takeUnless { it.isRecycled }
+    }
+
+    fun put(uri: Uri, bitmap: Bitmap) {
+        if (bitmap.isRecycled) return
+        val key = uri.toString()
+        thumbnails.put(key, bitmap)
+        if (thumbnails.get(key) === bitmap) {
+            cachedKeys[key] = Unit
+        } else {
+            cachedKeys.remove(key)
+        }
+    }
+
+    fun markLatestSetWarmed() {
+        latestSetWarmed = true
+    }
+
+    fun clear() {
+        thumbnails.evictAll()
+        cachedKeys.clear()
+        latestSetWarmed = false
+    }
+}
 
 private object DeviceMediaRepository {
     private const val MEDIA_SELECTION =
@@ -192,7 +244,13 @@ private object DeviceMediaRepository {
         cachedItems = null
         databaseState = null
         generation = 0L
+        DeviceMediaThumbnailCache.clear()
     }
+
+    suspend fun loadLatest(context: Context, limit: Int): List<PickerMedia> =
+        withContext(Dispatchers.IO) {
+            queryMedia(context, limit = limit)
+        }
 
     suspend fun load(context: Context): List<PickerMedia> =
         kotlinx.coroutines.withContext(Dispatchers.IO) {
@@ -292,6 +350,7 @@ private object DeviceMediaRepository {
         context: Context,
         additionalSelection: String? = null,
         extraArgs: Array<String> = emptyArray(),
+        limit: Int? = null,
     ): List<PickerMedia> {
         val resolver = context.contentResolver
         val collection = MediaStore.Files.getContentUri("external")
@@ -313,7 +372,18 @@ private object DeviceMediaRepository {
         val args = MEDIA_ARGS + extraArgs
         val order = MediaStore.MediaColumns.DATE_ADDED + " DESC, " + MediaStore.MediaColumns._ID + " DESC"
         val result = ArrayList<PickerMedia>()
-        resolver.query(collection, projection, selection, args, order)?.use { cursor ->
+        val cursor = if (limit == null) {
+            resolver.query(collection, projection, selection, args, order)
+        } else {
+            val queryArguments = Bundle().apply {
+                putString(ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+                putStringArray(ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+                putString(ContentResolver.QUERY_ARG_SQL_SORT_ORDER, order)
+                putInt(ContentResolver.QUERY_ARG_LIMIT, limit.coerceAtLeast(1))
+            }
+            resolver.query(collection, projection, queryArguments, null)
+        }
+        cursor?.use { cursor ->
             val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
             val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
             val mimeCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.MIME_TYPE)
@@ -361,6 +431,100 @@ private fun Context.hasPhotokMediaAccess(): Boolean {
     }
 }
 
+private suspend fun loadDeviceMediaThumbnail(context: Context, item: PickerMedia): Bitmap? =
+    withContext(Dispatchers.IO) {
+        var thumbnail: Bitmap? = null
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                thumbnail = context.contentResolver.loadThumbnail(
+                    item.uri,
+                    Size(320, 320),
+                    CancellationSignal(),
+                )
+            } else if (item.isVideo) {
+                thumbnail = MediaStore.Video.Thumbnails.getThumbnail(
+                    context.contentResolver,
+                    item.id,
+                    MediaStore.Video.Thumbnails.MINI_KIND,
+                    null,
+                )
+            } else {
+                thumbnail = MediaStore.Images.Thumbnails.getThumbnail(
+                    context.contentResolver,
+                    item.id,
+                    MediaStore.Images.Thumbnails.MINI_KIND,
+                    null,
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Fall back to a decoded video frame when the media provider has no thumbnail.
+        }
+
+        if (thumbnail == null && item.isVideo) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, item.uri)
+                thumbnail = retriever.getFrameAtTime(
+                    1_000_000L,
+                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                thumbnail = null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+
+        thumbnail
+    }
+
+private val mediaPickerPrefetchMutex = Mutex()
+
+suspend fun prefetchLatestMediaPickerThumbnails(context: Context) {
+    if (!context.hasPhotokMediaAccess()) return
+
+    mediaPickerPrefetchMutex.withLock {
+        if (DeviceMediaThumbnailCache.latestSetWarmed) return@withLock
+
+        val latestItems = try {
+            DeviceMediaRepository.loadLatest(context, limit = 8)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Timber.w(failure, "Unable to query the latest device media for thumbnail warm-up")
+            return@withLock
+        }
+
+        var allThumbnailsHandled = true
+        for (item in latestItems) {
+            currentCoroutineContext().ensureActive()
+            if (DeviceMediaThumbnailCache.get(item.uri) != null) continue
+
+            try {
+                val thumbnail = loadDeviceMediaThumbnail(context, item)
+                if (thumbnail != null) {
+                    DeviceMediaThumbnailCache.put(item.uri, thumbnail)
+                } else {
+                    allThumbnailsHandled = false
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                allThumbnailsHandled = false
+                Timber.w(failure, "Unable to warm device media thumbnail for ${item.uri}")
+            }
+        }
+
+        if (allThumbnailsHandled) {
+            DeviceMediaThumbnailCache.markLatestSetWarmed()
+        }
+    }
+}
+
 private fun mediaPermissionsToRequest(): Array<String> = when {
     Build.VERSION.SDK_INT >= 34 -> arrayOf(
         Manifest.permission.READ_MEDIA_IMAGES,
@@ -404,7 +568,7 @@ fun MediaImportPickerSheet(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyStaggeredGridState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedUris = remember { mutableStateListOf<Uri>() }
     // Keep layout coordinates outside snapshot state: scrolling must not recompose the picker on every frame.
     val tileBounds = remember { mutableMapOf<Long, Rect>() }
@@ -418,6 +582,12 @@ fun MediaImportPickerSheet(
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    LaunchedEffect(hasMediaAccess) {
+        if (hasMediaAccess) {
+            prefetchLatestMediaPickerThumbnails(context)
+        }
+    }
+
     val cameraPreviewView = remember(context) {
         PreviewView(context).apply {
             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
@@ -546,7 +716,7 @@ fun MediaImportPickerSheet(
             }
             mediaError = !loaded
             if (!loaded) {
-                Log.e("PhotokMediaPicker", "MediaStore failed after automatic retries", lastFailure)
+                Timber.e(lastFailure, "MediaStore failed after automatic retries")
             }
         } finally {
             isLoading = false
@@ -1008,6 +1178,7 @@ private fun MediaGridTile(
     onToggleSelection: () -> Unit,
 ) {
     var tileBounds by remember(item.id) { mutableStateOf(Rect.Zero) }
+    val cachedThumbnail = DeviceMediaThumbnailCache.get(item.uri)
     DisposableEffect(item.id) {
         onDispose { onBoundsChanged(item.id, null) }
     }
@@ -1044,6 +1215,13 @@ private fun MediaGridTile(
     ) {
         if (item.isVideo) {
             VideoThumbnailImage(item = item, modifier = Modifier.fillMaxSize())
+        } else if (cachedThumbnail != null && !cachedThumbnail.isRecycled) {
+            Image(
+                bitmap = cachedThumbnail.asImageBitmap(),
+                contentDescription = item.name,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
         } else {
             AsyncImage(
                 model = item.uri,
@@ -1333,53 +1511,16 @@ private fun VideoThumbnailImage(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val bitmap by produceState<Bitmap?>(initialValue = null, item.uri) {
-        value = withContext(Dispatchers.IO) {
-            var thumbnail: Bitmap? = null
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                try {
-                    thumbnail = context.contentResolver.loadThumbnail(
-                        item.uri,
-                        Size(640, 640),
-                        CancellationSignal(),
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Fall through to a decoded frame if the media provider has no cached thumbnail.
-                }
-            } else {
-                try {
-                    thumbnail = MediaStore.Video.Thumbnails.getThumbnail(
-                        context.contentResolver,
-                        item.id,
-                        MediaStore.Video.Thumbnails.MINI_KIND,
-                        null,
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    // Use MediaMetadataRetriever below on providers without thumbnail rows.
-                }
+    val cachedThumbnail = DeviceMediaThumbnailCache.get(item.uri)
+    val bitmap by produceState<Bitmap?>(
+        initialValue = cachedThumbnail,
+        item.uri,
+        cachedThumbnail,
+    ) {
+        if (value == null) {
+            value = loadDeviceMediaThumbnail(context, item)?.also { thumbnail ->
+                DeviceMediaThumbnailCache.put(item.uri, thumbnail)
             }
-
-            if (thumbnail == null) {
-                val retriever = MediaMetadataRetriever()
-                try {
-                    retriever.setDataSource(context, item.uri)
-                    thumbnail = retriever.getFrameAtTime(
-                        1_000_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    )
-                } catch (cancelled: CancellationException) {
-                    throw cancelled
-                } catch (_: Exception) {
-                    thumbnail = null
-                } finally {
-                    runCatching { retriever.release() }
-                }
-            }
-            thumbnail
         }
     }
 
