@@ -479,7 +479,7 @@ private fun SettingsPreferenceSections(
                                 }
 
                                 FirstLaunchStaggeredItem(
-                                    index = sectionAnimationIndex + index + 1,
+                                    index = index + 1,
                                     enabled = animateInitialItems,
                                 ) {
                                     when (preference) {
