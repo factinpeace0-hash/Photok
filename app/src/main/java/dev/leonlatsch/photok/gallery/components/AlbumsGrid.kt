@@ -30,7 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -52,6 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumItem
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
@@ -64,6 +65,7 @@ fun AlbumsGrid(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
+    animateInitialItems: Boolean = false,
 ) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
@@ -71,16 +73,18 @@ fun AlbumsGrid(
         state = gridState,
         contentPadding = contentPadding,
     ) {
-        items(
+        itemsIndexed(
             items = albums,
-            key = { it.id },
-            contentType = { "album_tile" },
-        ) { album ->
-            AlbumTile(
-                album = album,
-                onAlbumClicked = onAlbumClicked,
-                modifier = Modifier.animateItem(),
-            )
+            key = { _, album -> album.id },
+            contentType = { _, _ -> "album_tile" },
+        ) { index, album ->
+            FirstLaunchStaggeredItem(index = index, enabled = animateInitialItems) {
+                AlbumTile(
+                    album = album,
+                    onAlbumClicked = onAlbumClicked,
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
     }
 }
