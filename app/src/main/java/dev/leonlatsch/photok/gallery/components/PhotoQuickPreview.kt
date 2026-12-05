@@ -345,6 +345,10 @@ fun PhotoQuickPreview(
 
             val sourceCenterX = sourceBounds?.center?.x?.minus(rootLeft) ?: rootWidth / 2f
             val sourceCenterY = sourceBounds?.center?.y?.minus(rootTop) ?: rootHeight / 2f
+            val frameCenterOffsetY = with(LocalDensity.current) {
+                ((normalActionPopupHeight + 12.dp) / 2f).toPx()
+            }
+            val targetFrameCenterY = rootHeight / 2f - frameCenterOffsetY
             val destinationWidth = with(LocalDensity.current) { portraitFrameWidth.toPx() }.coerceAtLeast(1f)
             val destinationHeight = with(LocalDensity.current) { portraitFrameHeight.toPx() }.coerceAtLeast(1f)
             val startScaleX = if (sourceWidth > 0f) {
@@ -394,10 +398,6 @@ fun PhotoQuickPreview(
                                     this.scaleX = scaleXValue
                                     this.scaleY = scaleYValue
                                     translationX = (sourceCenterX - rootWidth / 2f) * (1f - progress)
-                                    val frameCenterOffsetY = with(LocalDensity.current) {
-                                        ((normalActionPopupHeight + 12.dp) / 2f).toPx()
-                                    }
-                                    val targetFrameCenterY = rootHeight / 2f - frameCenterOffsetY
                                     translationY = (sourceCenterY - targetFrameCenterY) * (1f - progress)
                                 }
                             }
