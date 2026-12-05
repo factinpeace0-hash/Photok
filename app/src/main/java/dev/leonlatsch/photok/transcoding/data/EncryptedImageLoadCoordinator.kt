@@ -19,7 +19,6 @@ package dev.leonlatsch.photok.transcoding.data
 import android.app.ActivityManager
 import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
-import coil.request.Priority
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -71,27 +70,22 @@ class EncryptedImageLoadCoordinator @Inject constructor(
         companion object Key : CoroutineContext.Key<CoordinatorContext>
     }
 
-    suspend fun <T> execute(
-        priority: Priority = Priority.NORMAL,
-        block: suspend () -> T,
-    ): T {
-        // ThumbnailFetcher can synchronously trigger a nested encrypted load when its cache entry
-        // is missing. That nested request is part of the outer load and must not acquire a second
-        // permit, otherwise concurrent cache misses can occupy every permit and deadlock.
+    suspend fun <T> execute(block: suspend () -> T): T {
+        // Nested thumbnail loads are part of the outer encrypted load and must not acquire
+        // another permit, otherwise concurrent cache misses can occupy every permit and deadlock.
         if (coroutineContext[CoordinatorContext]?.coordinator === this) return block()
+        return permits.withPermit { executeInContext(block) }
+    }
 
-        suspend fun executeWithContext(): T = withContext(CoordinatorContext(this)) {
-            executeBlock(block)
-        }
-
-        return if (priority == Priority.LOW) {
-            lowPriorityPermits.withPermit {
-                permits.withPermit { executeWithContext() }
-            }
-        } else {
-            permits.withPermit { executeWithContext() }
+    suspend fun <T> executeLowPriority(block: suspend () -> T): T {
+        if (coroutineContext[CoordinatorContext]?.coordinator === this) return block()
+        return lowPriorityPermits.withPermit {
+            permits.withPermit { executeInContext(block) }
         }
     }
+
+    private suspend fun <T> executeInContext(block: suspend () -> T): T =
+        withContext(CoordinatorContext(this)) { executeBlock(block) }
 
     private suspend fun <T> executeBlock(block: suspend () -> T): T {
         val currentActive = active.incrementAndGet()
