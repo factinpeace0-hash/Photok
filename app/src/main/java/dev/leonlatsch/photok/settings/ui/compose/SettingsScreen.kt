@@ -336,14 +336,6 @@ fun SettingsCallbacks(
 
 @Composable
 fun SettingsScreen() {
-    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!hasPlayedInitialEntrance) {
-            delay(900L)
-            hasPlayedInitialEntrance = true
-        }
-    }
-
     val viewModel = hiltViewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
@@ -359,7 +351,7 @@ fun SettingsScreen() {
             intruderWarningCount = intruderWarningCount,
             handleUiEvent = viewModel::handleUiEvent,
             onOpenDevSettings = { navigator.navigate(AppRoute.DevSettings) },
-            animateInitialItems = !hasPlayedInitialEntrance,
+            animateInitialItems = true,
         )
         SettingsCallbacks(viewModel, biometricUnlockViewModel)
     }
