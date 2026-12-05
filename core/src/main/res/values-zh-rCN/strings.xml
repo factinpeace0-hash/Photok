@@ -485,4 +485,7 @@
     <string name="recovery_phrase_copied_description">把它粘贴到这部手机以外的安全之处</string> <!-- TODO: machine translated | EN: Paste it somewhere safe outside this phone -->
     <string name="recovery_phrase_screenshot_title">已截屏</string> <!-- TODO: machine translated | EN: Screenshot taken -->
     <string name="recovery_phrase_screenshot_description">在你的“截屏”相簿中查找</string> <!-- TODO: machine translated | EN: Look for it in your Screenshots album -->
+    <!-- Quick media preview -->
+    <string name="quick_preview_add_to_favorite">添加到收藏夹</string> <!-- TODO: machine translated | EN: Add to Favorite -->
+    <string name="quick_preview_unhide">取消隐藏</string> <!-- TODO: machine translated | EN: Unhide -->
 </resources>
