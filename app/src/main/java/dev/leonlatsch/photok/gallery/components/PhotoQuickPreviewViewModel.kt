@@ -65,7 +65,7 @@ class PhotoQuickPreviewViewModel @Inject constructor(
     }
 
     fun createMediaItem(photo: Photo): MediaItem {
-        val uri = Uri.fromFile(app.getFileStreamPath(photo.internalFileName))
+        val uri = Uri.fromFile(app.getFileStreamPath(photo.internalFileName).canonicalFile)
         return MediaItem.Builder()
             .setMimeType(photo.type.mimeType)
             .setUri(uri)
