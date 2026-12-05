@@ -36,6 +36,7 @@ import dev.leonlatsch.photok.model.database.entity.internalVideoPreviewFileName
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.di.EncryptedImageLoader
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
@@ -107,16 +108,24 @@ class ThumbnailGenerator @Inject constructor(
                     .build()
 
                 val decoded = decode(encryptedImageLoader.get(), request)
-                decoded.mapCatching { bitmap ->
-                    try {
-                        write(uuid, bitmap)
-                        CreatedThumbnail.New(bitmap)
-                    } catch (error: Throwable) {
-                        if (!bitmap.isRecycled) bitmap.recycle()
-                        throw error
-                    }
-                }.onFailure {
+                if (decoded.isFailure) {
+                    val error = decoded.exceptionOrNull() ?: IllegalStateException("Could not decode thumbnail")
+                    if (error is CancellationException) throw error
                     failedUuids += uuid
+                    return@withPermit Result.failure(error)
+                }
+
+                val bitmap = decoded.getOrThrow()
+                try {
+                    write(uuid, bitmap)
+                    Result.success(CreatedThumbnail.New(bitmap))
+                } catch (error: CancellationException) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    throw error
+                } catch (error: Throwable) {
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                    failedUuids += uuid
+                    Result.failure(error)
                 }
             }
         }
@@ -138,12 +147,23 @@ class ThumbnailGenerator @Inject constructor(
                 .apply { if (isVideo) videoFramePercent(0.5) }
                 .build()
 
-            decode(imageLoader, request).mapCatching { bitmap ->
-                try {
-                    write(uuid, bitmap)
-                } finally {
-                    if (!bitmap.isRecycled) bitmap.recycle()
-                }
+            val decoded = decode(imageLoader, request)
+            if (decoded.isFailure) {
+                val error = decoded.exceptionOrNull() ?: IllegalStateException("Could not decode imported thumbnail")
+                if (error is CancellationException) throw error
+                return@withLock Result.failure(error)
+            }
+
+            val bitmap = decoded.getOrThrow()
+            try {
+                write(uuid, bitmap)
+                Result.success(Unit)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Throwable) {
+                Result.failure(error)
+            } finally {
+                if (!bitmap.isRecycled) bitmap.recycle()
             }
         }
 
