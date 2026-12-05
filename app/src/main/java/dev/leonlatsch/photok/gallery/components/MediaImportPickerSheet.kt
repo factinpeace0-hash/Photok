@@ -42,11 +42,13 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -600,7 +602,22 @@ fun MediaImportPickerSheet(
                 )
             }
 
-            if (showCamera) {
+            AnimatedContent(
+                targetState = showCamera,
+                transitionSpec = {
+                    if (targetState) {
+                        (fadeIn(tween(350, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.96f, animationSpec = tween(350, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(180)) + scaleOut(targetScale = 0.98f, animationSpec = tween(180)))
+                    } else {
+                        (fadeIn(tween(220, easing = FastOutSlowInEasing)) +
+                            scaleIn(initialScale = 0.98f, animationSpec = tween(220, easing = FastOutSlowInEasing))) togetherWith
+                            (fadeOut(tween(220)) + scaleOut(targetScale = 0.96f, animationSpec = tween(220)))
+                    }
+                },
+                label = "picker-camera-transition",
+            ) { cameraVisible ->
+                if (cameraVisible) {
                 CameraCapturePanel(
                     modifier = Modifier.weight(1f),
                     onClose = { showCamera = false },
@@ -796,6 +813,7 @@ fun MediaImportPickerSheet(
                             )
                         }
                     }
+                }
                 }
             }
         }
