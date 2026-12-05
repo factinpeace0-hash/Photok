@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
@@ -126,6 +127,9 @@ fun PhotoGallery(
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var previewPhoto by remember { mutableStateOf<PhotoTile?>(null) }
+    var previewSourceBounds by remember { mutableStateOf<Rect?>(null) }
+    var galleryBounds by remember { mutableStateOf<Rect?>(null) }
 
     // Hide magic fab menu when multi selection active
     LaunchedEffect(multiSelectionState.isActive.value) {
@@ -134,11 +138,22 @@ fun PhotoGallery(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { galleryBounds = it.boundsInWindow() },
+    ) {
         PhotoGrid(
+            modifier = Modifier
+                .fillMaxWidth()
+                .blur(if (previewPhoto != null) 10.dp else 0.dp),
             photos = photos,
             multiSelectionState = multiSelectionState,
             openPhoto = onOpenPhoto,
+            onPreviewPhoto = { tile, bounds ->
+                previewPhoto = tile
+                previewSourceBounds = bounds
+            },
             contentPadding = contentPadding,
             gridState = gridState,
             allFiles = albumName == null,
@@ -268,6 +283,24 @@ fun PhotoGallery(
 
             additionalMultiSelectionActions()
         }
+
+        previewPhoto?.let { tile ->
+            PhotoQuickPreview(
+                photoTile = tile,
+                sourceBounds = previewSourceBounds,
+                rootBounds = galleryBounds,
+                onDismiss = {
+                    previewPhoto = null
+                    previewSourceBounds = null
+                },
+                onOpenFullScreen = { selectedTile, source ->
+                    source?.let { PhotoViewerTransitionBounds.capture(selectedTile.uuid, it) }
+                    previewPhoto = null
+                    previewSourceBounds = null
+                    onOpenPhoto(selectedTile)
+                },
+            )
+        }
     }
 }
 
@@ -276,6 +309,7 @@ private fun PhotoGrid(
     photos: List<PhotoTile>,
     multiSelectionState: MultiSelectionState,
     openPhoto: (PhotoTile) -> Unit,
+    onPreviewPhoto: (PhotoTile, Rect?) -> Unit,
     contentPadding: PaddingValues,
     gridState: LazyGridState,
     allFiles: Boolean,
@@ -356,6 +390,7 @@ private fun PhotoGrid(
                     photos = dayPhotos,
                     multiSelectionState = multiSelectionState,
                     openPhoto = openPhoto,
+                    onPreviewPhoto = onPreviewPhoto,
                     haptic = haptic,
                 )
             }
@@ -364,6 +399,7 @@ private fun PhotoGrid(
                 photos = photos,
                 multiSelectionState = multiSelectionState,
                 openPhoto = openPhoto,
+                onPreviewPhoto = onPreviewPhoto,
                 haptic = haptic,
             )
         }
@@ -375,6 +411,7 @@ private fun LazyGridScope.addGalleryPhotoItems(
     photos: List<PhotoTile>,
     multiSelectionState: MultiSelectionState,
     openPhoto: (PhotoTile) -> Unit,
+    onPreviewPhoto: (PhotoTile, Rect?) -> Unit,
     haptic: HapticFeedback,
 ) {
     items(
@@ -399,11 +436,9 @@ private fun LazyGridScope.addGalleryPhotoItems(
                 bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
                 openPhoto(tile)
             },
-            onLongPress = {
-                if (multiSelectionState.isActive.value.not()) {
-                    multiSelectionState.selectItem(photoTile.uuid)
-                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                }
+            onLongPress = { bounds ->
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                onPreviewPhoto(photoTile, bounds)
             },
         )
     }
@@ -441,7 +476,7 @@ private fun GalleryPhotoTile(
     selected: Boolean,
     onClicked: () -> Unit,
     onOpenPhoto: (PhotoTile, Rect?) -> Unit,
-    onLongPress: () -> Unit,
+    onLongPress: (Rect?) -> Unit,
 ) {
     var tileBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     Box(
@@ -453,7 +488,7 @@ private fun GalleryPhotoTile(
                 onClick = {
                     if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds)
                 },
-                onLongClick = onLongPress,
+                onLongClick = { onLongPress(tileBounds) },
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             )
