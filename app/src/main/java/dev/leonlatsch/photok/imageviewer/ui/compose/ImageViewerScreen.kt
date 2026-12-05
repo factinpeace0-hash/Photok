@@ -57,6 +57,8 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -591,6 +593,24 @@ fun ImageViewerScreen(
 
         // Keep native system bars stable. Tying them to the controls invokes Android's
         // slide-in/slide-out animation and changes the insets under the controls.
+        // TEMP DEBUG STATE STRIP: take a screenshot when the bug happens. Remove after diagnosing.
+        Box(modifier = Modifier.fillMaxSize()) {
+            androidx.compose.material3.Text(
+                text = "DBG items=${uiState.items.size} cur=${currentItem?.photo?.uuid?.take(4)} " +
+                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\\n" +
+                    "page=${pagerState.currentPage}/${pagerState.settledPage} init=$pagerInitialized " +
+                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\\n" +
+                    "player=${exoPlayerState.playbackState} playing=${exoPlayerState.isPlaying} " +
+                    "video=$isCurrentVideo",
+                color = Color.Yellow,
+                fontSize = 9.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 48.dp, start = 4.dp)
+                    .background(Color.Black.copy(alpha = 0.6f)),
+            )
+        }
+
         StatusBarBackground(Color.Black)
         NavigationBarBackground(Color.Black)
         ImageViewerSystemBarsVisibility(visible = true)
