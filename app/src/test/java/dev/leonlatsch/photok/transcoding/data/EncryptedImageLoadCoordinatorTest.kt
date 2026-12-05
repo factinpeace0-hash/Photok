@@ -17,7 +17,6 @@
 package dev.leonlatsch.photok.transcoding.data
 
 import android.app.Application
-import coil.request.Priority
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -65,7 +64,7 @@ class EncryptedImageLoadCoordinatorTest {
 
         (0 until requestCount).map {
             async {
-                coordinator.execute(Priority.LOW) {
+                coordinator.executeLowPriority {
                     delay(10)
                 }
             }
@@ -90,7 +89,7 @@ class EncryptedImageLoadCoordinatorTest {
         lowStarted.await()
 
         val foreground = async {
-            coordinator.execute(Priority.HIGH) { "foreground-loaded" }
+            coordinator.execute { "foreground-loaded" }
         }
 
         assertEquals("foreground-loaded", withTimeout(1_000) { foreground.await() })
