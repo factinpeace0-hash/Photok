@@ -68,7 +68,7 @@ class EncryptedImageFetcher(
             DrawableResult(
                 drawable = drawable,
                 isSampled = true,
-                dataSource = DataSource.MEMORY,
+                dataSource = DataSource.DISK,
             )
         } else {
             SourceResult(
