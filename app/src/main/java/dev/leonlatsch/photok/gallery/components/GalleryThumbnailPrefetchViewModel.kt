@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.gallery.components
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.leonlatsch.photok.model.io.CreatedThumbnail
 import dev.leonlatsch.photok.model.io.ThumbnailGenerator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
@@ -45,7 +46,12 @@ class GalleryThumbnailPrefetchViewModel @Inject constructor(
         prefetchJob = viewModelScope.launch {
             for (photo in photos) {
                 if (!isActive) break
-                thumbnailGenerator.createFromVault(photo.uuid, photo.type)
+                val result = thumbnailGenerator.createFromVault(photo.uuid, photo.type)
+                // Prefetch only warms the encrypted thumbnail cache; unlike Coil's fetch path,
+                // it has no drawable consumer to own a newly generated bitmap.
+                (result.getOrNull() as? CreatedThumbnail.New)?.bitmap?.let { bitmap ->
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
             }
         }
     }
