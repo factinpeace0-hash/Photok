@@ -46,6 +46,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -111,6 +112,9 @@ class ImageViewerViewModel @AssistedInject constructor(
     private val selectedPhotoFallback = MutableStateFlow<Photo?>(null)
 
     private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow()
+        // Emit immediately so the selected-photo fallback can render before Room finishes
+        // enumerating the entire gallery. The full list arrives in the background for paging.
+        .onStart { emit(emptyList()) }
         .combine(selectedPhotoFallback) { photos, fallback ->
             val availablePhotos = if (fallback != null && photos.none { it.uuid == fallback.uuid }) {
                 photos + fallback
@@ -131,9 +135,9 @@ class ImageViewerViewModel @AssistedInject constructor(
 
     val uiState = combine(
         itemsFlow,
-        createPinnedPhotoIdsFlow(),
-        albumRepository.observeFavoritePhotoUUIDs(),
-        config.valuesFlow,
+        createPinnedPhotoIdsFlow().onStart { emit(emptySet()) },
+        albumRepository.observeFavoritePhotoUUIDs().onStart { emit(emptySet()) },
+        config.valuesFlow.onStart { emit(emptyMap()) },
         inputs,
     ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs ->
         ImageViewerUiState(
@@ -146,7 +150,7 @@ class ImageViewerViewModel @AssistedInject constructor(
             videoPlaybackSpeed = configValues.getOrDefault(Config.IMAGE_VIEWER_PLAYBACK_SPEED, 1f) as Float,
             inputs = inputs,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ImageViewerUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImageViewerUiState())
 
     fun handleUiEvent(event: ImageViewerUiEvent) {
         when (event) {
