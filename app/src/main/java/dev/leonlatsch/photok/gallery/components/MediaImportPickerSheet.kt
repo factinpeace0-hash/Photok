@@ -49,6 +49,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -1402,6 +1403,8 @@ private fun PreviewMediaPage(item: PickerMedia, isActive: Boolean) {
     }
 }
 
+private val CameraMorphEasing = CubicBezierEasing(0.25f, 0.1f, 0.25f, 1f)
+
 @Composable
 private fun CameraCaptureOverlay(
     sourceBounds: Rect?,
@@ -1420,7 +1423,7 @@ private fun CameraCaptureOverlay(
         scope.launch {
             progress.animateTo(
                 0f,
-                animationSpec = tween(240, easing = FastOutSlowInEasing),
+                animationSpec = tween(220, easing = CameraMorphEasing),
             )
             afterClose?.invoke()
             onDismiss()
@@ -1431,7 +1434,7 @@ private fun CameraCaptureOverlay(
         if (!rootBounds.isEmpty && progress.value == 0f && !closing) {
             progress.animateTo(
                 1f,
-                animationSpec = tween(350, easing = FastOutSlowInEasing),
+                animationSpec = tween(350, easing = CameraMorphEasing),
             )
         }
     }
