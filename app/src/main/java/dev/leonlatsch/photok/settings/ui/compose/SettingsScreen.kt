@@ -41,7 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
@@ -84,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +98,7 @@ import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
+import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
@@ -334,6 +336,14 @@ fun SettingsCallbacks(
 
 @Composable
 fun SettingsScreen() {
+    var hasPlayedInitialEntrance by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!hasPlayedInitialEntrance) {
+            delay(900L)
+            hasPlayedInitialEntrance = true
+        }
+    }
+
     val viewModel = hiltViewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
@@ -349,6 +359,7 @@ fun SettingsScreen() {
             intruderWarningCount = intruderWarningCount,
             handleUiEvent = viewModel::handleUiEvent,
             onOpenDevSettings = { navigator.navigate(AppRoute.DevSettings) },
+            animateInitialItems = !hasPlayedInitialEntrance,
         )
         SettingsCallbacks(viewModel, biometricUnlockViewModel)
     }
@@ -362,6 +373,7 @@ fun SettingsContent(
     intruderWarningCount: Int,
     handleUiEvent: (SettingsUiEvent) -> Unit,
     onOpenDevSettings: () -> Unit,
+    animateInitialItems: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val listState = rememberLazyListState()
@@ -372,7 +384,8 @@ fun SettingsContent(
 
     Scaffold(
         topBar = {
-            MediumTopAppBar(
+            FirstLaunchStaggeredItem(index = 0, enabled = animateInitialItems) {
+                MediumTopAppBar(
                 title = { Text(stringResource(R.string.settings_title)) },
                 modifier = Modifier.photokTopBarGlass(),
                 colors = TopAppBarDefaults.mediumTopAppBarColors(
@@ -391,7 +404,8 @@ fun SettingsContent(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-            )
+                )
+            }
         },
     ) { contentPadding ->
         SettingsPreferenceSections(
@@ -405,6 +419,7 @@ fun SettingsContent(
                 top = contentPadding.calculateTopPadding(),
                 bottom = LocalMainMenuPadding.current.calculateBottomPadding(),
             ),
+            animateInitialItems = animateInitialItems,
         )
     }
 }
@@ -419,7 +434,18 @@ private fun SettingsPreferenceSections(
     scrollBehavior: TopAppBarScrollBehavior,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    animateInitialItems: Boolean,
 ) {
+    val sectionStartIndexes = remember(sections, proFeaturesActive) {
+        var nextIndex = if (proFeaturesActive) 1 else 2
+        sections.map { section ->
+            nextIndex.also { nextIndex += section.preferences.size + 1 }
+        }
+    }
+    val footerAnimationIndex = sectionStartIndexes.lastOrNull()?.let { lastIndex ->
+        lastIndex + sections.last().preferences.size + 1
+    } ?: if (proFeaturesActive) 1 else 2
+
     LazyColumn(
         state = listState,
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -428,18 +454,25 @@ private fun SettingsPreferenceSections(
     ) {
         if (!proFeaturesActive) {
             item(key = "pro_settings_banner") {
-                ProSettingsBanner(
-                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
-                )
+                FirstLaunchStaggeredItem(index = 1, enabled = animateInitialItems) {
+                    ProSettingsBanner(
+                        modifier = Modifier.padding(horizontal = Dimens.spacingMedium)
+                    )
+                }
             }
         }
 
-        items(
+        itemsIndexed(
             items = sections,
-            key = { it.title },
-        ) { section ->
-            PreferenceSectionView(section = section) {
-                Surface(
+            key = { _, section -> section.title },
+        ) { sectionIndex, section ->
+            val sectionAnimationIndex = sectionStartIndexes[sectionIndex]
+            FirstLaunchStaggeredItem(
+                index = sectionAnimationIndex,
+                enabled = animateInitialItems,
+            ) {
+                PreferenceSectionView(section = section) {
+                    Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -455,7 +488,11 @@ private fun SettingsPreferenceSections(
                                 )
                             }
 
-                            when (preference) {
+                            FirstLaunchStaggeredItem(
+                                index = sectionAnimationIndex + index + 1,
+                                enabled = animateInitialItems,
+                            ) {
+                                when (preference) {
                                 is Preference.Simple -> {
                                     PreferenceView(
                                         icon = painterResource(preference.icon),
@@ -494,6 +531,7 @@ private fun SettingsPreferenceSections(
                                         proFeaturesActive = proFeaturesActive,
                                     )
                                 }
+                                }
                             }
                         }
                     }
@@ -502,7 +540,11 @@ private fun SettingsPreferenceSections(
         }
 
         item(key = "settings_footer") {
-            Surface(
+            FirstLaunchStaggeredItem(
+                index = footerAnimationIndex,
+                enabled = animateInitialItems,
+            ) {
+                Surface(
                 shape = RoundedCornerShape(16.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
                 tonalElevation = 0.dp,
@@ -517,6 +559,7 @@ private fun SettingsPreferenceSections(
                     modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                 )
+                }
             }
         }
     }
