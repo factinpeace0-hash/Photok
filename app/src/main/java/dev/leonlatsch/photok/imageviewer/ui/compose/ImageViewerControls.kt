@@ -36,8 +36,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.Icons
@@ -172,16 +170,8 @@ fun ImageViewerControls(
         Box(modifier = modifier.fillMaxSize()) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = fadeIn(animationSpec = tween(180)) +
-                    slideInVertically(
-                        initialOffsetY = { -it / 8 },
-                        animationSpec = tween(180),
-                    ),
-                exit = fadeOut(animationSpec = tween(100)) +
-                    slideOutVertically(
-                        targetOffsetY = { -it / 10 },
-                        animationSpec = tween(100),
-                    ),
+                enter = fadeIn(animationSpec = tween(140)),
+                exit = fadeOut(animationSpec = tween(120)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -355,16 +345,8 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showFilmstrip,
-                enter = fadeIn(animationSpec = tween(180)) +
-                    slideInVertically(
-                        initialOffsetY = { it / 8 },
-                        animationSpec = tween(180),
-                    ),
-                exit = fadeOut(animationSpec = tween(100)) +
-                    slideOutVertically(
-                        targetOffsetY = { it / 10 },
-                        animationSpec = tween(100),
-                    ),
+                enter = fadeIn(animationSpec = tween(140)),
+                exit = fadeOut(animationSpec = tween(120)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
@@ -385,16 +367,8 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showButtons,
-                enter = fadeIn(animationSpec = tween(180)) +
-                    slideInVertically(
-                        initialOffsetY = { it / 8 },
-                        animationSpec = tween(180),
-                    ),
-                exit = fadeOut(animationSpec = tween(100)) +
-                    slideOutVertically(
-                        targetOffsetY = { it / 10 },
-                        animationSpec = tween(100),
-                    ),
+                enter = fadeIn(animationSpec = tween(140)),
+                exit = fadeOut(animationSpec = tween(120)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 Row(
