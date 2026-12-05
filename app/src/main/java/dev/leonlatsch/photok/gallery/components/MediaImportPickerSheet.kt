@@ -154,6 +154,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -912,23 +913,42 @@ private fun TelegramDateFastScrollRail(
     BoxWithConstraints(
         modifier = modifier
             .width(60.dp)
-            .fillMaxHeight()
-            .pointerInput(media) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        onDraggingChanged(true)
-                        scrollToFraction(offset.y / size.height.toFloat())
-                    },
-                    onDrag = { change, _ ->
-                        change.consume()
-                        scrollToFraction(change.position.y / size.height.toFloat())
-                    },
-                    onDragEnd = { onDraggingChanged(false) },
-                    onDragCancel = { onDraggingChanged(false) },
-                )
-            },
+            .fillMaxHeight(),
     ) {
         val thumbOffset = (maxHeight - 56.dp).coerceAtLeast(0.dp) * scrollProgress
+        val density = LocalDensity.current
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(media, thumbOffset) {
+                    var draggingThumb = false
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            val thumbCenter = with(density) { thumbOffset.toPx() + 28.dp.toPx() }
+                            draggingThumb = abs(offset.y - thumbCenter) <= with(density) { 36.dp.toPx() }
+                            if (draggingThumb) {
+                                onDraggingChanged(true)
+                                scrollToFraction(offset.y / size.height.toFloat())
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            if (draggingThumb) {
+                                change.consume()
+                                scrollToFraction(change.position.y / size.height.toFloat())
+                            }
+                        },
+                        onDragEnd = {
+                            if (draggingThumb) onDraggingChanged(false)
+                            draggingThumb = false
+                        },
+                        onDragCancel = {
+                            if (draggingThumb) onDraggingChanged(false)
+                            draggingThumb = false
+                        },
+                    )
+                },
+        )
 
         Box(
             modifier = Modifier
