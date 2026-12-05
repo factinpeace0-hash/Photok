@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LocalContentColor
@@ -54,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -86,6 +88,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @OptIn(UnstableApi::class)
 @Composable
@@ -283,6 +286,7 @@ fun ImageViewerScreen(
             if (!playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
                 // Prepare only after the viewer is open, never during the shared-element morph.
                 delay(100L)
+                if (playerReleased.get()) return@LaunchedEffect
                 player.apply {
                     setMediaItem(item.mediaItem)
                     prepare()
@@ -319,7 +323,7 @@ fun ImageViewerScreen(
             val listener = object : Player.Listener {
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
-                    exoPlayerState.isPlaying = isPlaying
+                    if (!playerReleased.get()) exoPlayerState.isPlaying = isPlaying
                 }
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
@@ -473,13 +477,19 @@ fun ImageViewerScreen(
                         },
                     )
                 }
-                .graphicsLayer {
-                    translationY = animatedDragOffsetY
-                    val dragProgress = (animatedDragOffsetY / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
-                    val scale = 1f - dragProgress * 0.12f
-                    scaleX = scale
-                    scaleY = scale
-                },
+                .offset { IntOffset(0, animatedDragOffsetY.roundToInt()) }
+                .then(
+                    if (!isCurrentVideo && animatedDragOffsetY > 0f) {
+                        Modifier.graphicsLayer {
+                            val dragProgress = (animatedDragOffsetY / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val scale = 1f - dragProgress * 0.12f
+                            scaleX = scale
+                            scaleY = scale
+                        }
+                    } else {
+                        Modifier
+                    }
+                ),
         ) {
             val root = viewerBounds
             val source = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
@@ -491,43 +501,51 @@ fun ImageViewerScreen(
             val sourceCenterY = source?.center?.y?.minus(root?.top ?: 0f) ?: rootHeightPx / 2f
             val morph = transitionProgress.value
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        val scaleXFromTile = sourceWidthScale + (1f - sourceWidthScale) * morph
-                        val scaleYFromTile = sourceHeightScale + (1f - sourceHeightScale) * morph
-                        scaleX = viewerContentScale * scaleXFromTile
-                        scaleY = viewerContentScale * scaleYFromTile
-                        translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - morph)
-                        translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - morph)
-                        shape = RoundedCornerShape((10f * (1f - morph)).dp)
-                        // Clip only during the tile-to-viewer morph. Keeping an offscreen
-                        // clipped graphics layer around live media can detach/invalidate the
-                        // underlying image and TextureView video content after the transition.
-                        clip = morph < 1f
-                    },
-            ) {
-                currentItem?.let { item ->
-                    Image(
-                        painter = rememberEncryptedImagePainter(
-                            data = EncryptedImageRequestData.Thumbnail(
-                                uuid = item.photo.uuid,
-                                type = item.photo.type,
+            // Keep live media pages out of the morph graphics layer. Only the lightweight
+            // thumbnail animates from the gallery tile; the pager is revealed underneath it.
+            // TextureView video surfaces must not remain inside transformed Compose layers.
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (!isCurrentVideo && morph < 1f) {
+                    currentItem?.let { item ->
+                        Image(
+                            painter = rememberEncryptedImagePainter(
+                                data = EncryptedImageRequestData.Thumbnail(
+                                    uuid = item.photo.uuid,
+                                    type = item.photo.type,
+                                ),
+                                placeholder = android.R.color.black,
                             ),
-                            placeholder = android.R.color.black,
-                        ),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize().graphicsLayer {
-                            alpha = 1f - morph
-                        },
-                        contentScale = ContentScale.Crop,
-                    )
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize().graphicsLayer {
+                                val scaleXFromTile = sourceWidthScale + (1f - sourceWidthScale) * morph
+                                val scaleYFromTile = sourceHeightScale + (1f - sourceHeightScale) * morph
+                                scaleX = scaleXFromTile
+                                scaleY = scaleYFromTile
+                                translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - morph)
+                                translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - morph)
+                                shape = RoundedCornerShape((10f * (1f - morph)).dp)
+                                clip = true
+                                alpha = 1f - morph
+                            },
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                }
+
+                val detailsScaleModifier = if (detailsSheetVisible && !isCurrentVideo) {
+                    Modifier.graphicsLayer {
+                        scaleX = viewerContentScale
+                        scaleY = viewerContentScale
+                    }
+                } else {
+                    Modifier
                 }
 
                 HorizontalPager(
                     state = pagerState,
-                    modifier = Modifier.graphicsLayer { alpha = morph },
+                    modifier = Modifier
+                        .then(if (!isCurrentVideo && morph < 1f) Modifier.graphicsLayer { alpha = morph } else Modifier)
+                        .then(detailsScaleModifier),
                     key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
                     beyondViewportPageCount = 1,
                 ) { pageIndex ->
@@ -558,7 +576,8 @@ fun ImageViewerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = morph },
+                            .then(if (!isCurrentVideo && morph < 1f) Modifier.graphicsLayer { alpha = morph } else Modifier)
+                            .then(detailsScaleModifier),
                     ) {
                         ImageViewerControls(
                             showControls = controlsVisible,
