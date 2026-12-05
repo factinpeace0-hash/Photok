@@ -28,6 +28,7 @@ import dev.leonlatsch.photok.encryption.domain.crypto.CbcCryptoEngine
 import dev.leonlatsch.photok.encryption.domain.crypto.KeyGen
 import dev.leonlatsch.photok.encryption.domain.models.VaultSession
 import dev.leonlatsch.photok.io.VaultCacheStorage
+import dev.leonlatsch.photok.transcoding.data.EncryptedImageLoadCoordinator
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import io.mockk.coEvery
 import io.mockk.coVerify
@@ -72,6 +73,7 @@ class ThumbnailGeneratorTest {
         encryptedImageLoader = { encryptedImageLoader },
         imageLoader = mockk(),
         vaultCacheStorage = vaultCacheStorage,
+        loadCoordinator = EncryptedImageLoadCoordinator(app),
     )
 
     @After
@@ -125,6 +127,7 @@ class ThumbnailGeneratorTest {
             encryptedImageLoader = { loader },
             imageLoader = mockk(),
             vaultCacheStorage = storageWithoutSession,
+            loadCoordinator = EncryptedImageLoadCoordinator(app),
         )
 
         val result = generatorWithoutSession.createFromVault("write-failure", PhotoType.JPEG)
