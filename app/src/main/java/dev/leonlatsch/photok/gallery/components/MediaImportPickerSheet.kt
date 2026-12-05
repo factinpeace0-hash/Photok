@@ -921,7 +921,7 @@ private fun TelegramDateFastScrollRail(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(media, thumbOffset) {
+                .pointerInput(media) {
                     var draggingThumb = false
                     detectDragGestures(
                         onDragStart = { offset ->
