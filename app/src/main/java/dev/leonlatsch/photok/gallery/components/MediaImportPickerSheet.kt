@@ -202,7 +202,7 @@ private object DeviceMediaThumbnailCache {
     fun get(uri: Uri): Bitmap? {
         val key = uri.toString()
         if (cachedKeys[key] == null) return null
-        return thumbnails.get(key)?.takeUnless(Bitmap::isRecycled)
+        return thumbnails.get(key)?.takeUnless { it.isRecycled }
     }
 
     fun put(uri: Uri, bitmap: Bitmap) {
