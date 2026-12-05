@@ -196,7 +196,8 @@ fun ImageViewerScreen(
 
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
-            !isDraggingViewer
+            !isDraggingViewer &&
+            (!dismissingViewer || currentItem is ImageViewerItem.Video)
         val viewerUiState = remember(uiState, controlsVisible) {
             uiState.copy(inputs = uiState.inputs.copy(showControls = controlsVisible))
         }
