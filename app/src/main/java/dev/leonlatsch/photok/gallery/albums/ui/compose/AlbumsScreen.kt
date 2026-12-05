@@ -99,29 +99,29 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
         topBar = {
             FirstLaunchStaggeredItem(index = 0, enabled = !hasPlayedInitialEntrance) {
                 LargeTopAppBar(
-                title = { Text(stringResource(R.string.gallery_albums_label)) },
-                modifier = Modifier.photokTopBarGlass(),
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-                windowInsets = WindowInsets.statusBars,
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    val content = uiState as? AlbumsUiState.Content
+                    title = { Text(stringResource(R.string.gallery_albums_label)) },
+                    modifier = Modifier.photokTopBarGlass(),
+                    colors = TopAppBarDefaults.largeTopAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                    windowInsets = WindowInsets.statusBars,
+                    scrollBehavior = scrollBehavior,
+                    actions = {
+                        val content = uiState as? AlbumsUiState.Content
 
-                    CreateAlbumPill(
-                        onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
-                    )
-                    if (content != null) {
-                        DisplayModeIconButton(
-                            displayMode = content.displayMode,
-                            onDisplayModeSelected = { displayMode ->
-                                viewModel.handleUiEvent(AlbumsUiEvent.SetDisplayMode(displayMode))
-                            },
+                        CreateAlbumPill(
+                            onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
                         )
-                    }
-                },
+                        if (content != null) {
+                            DisplayModeIconButton(
+                                displayMode = content.displayMode,
+                                onDisplayModeSelected = { displayMode ->
+                                    viewModel.handleUiEvent(AlbumsUiEvent.SetDisplayMode(displayMode))
+                                },
+                            )
+                        }
+                    },
                 )
             }
         },
