@@ -68,18 +68,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -135,6 +137,19 @@ fun MainMenu(
     val releaseVelocity = remember { mutableStateOf(0f) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
     val gestureScope = rememberCoroutineScope()
+    val tabRowGraphicsLayer = rememberGraphicsLayer()
+    val tabRowRefractionShader = remember {
+        if (GLASS_ENABLED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            RuntimeShader(TAB_ROW_REFRACTION_SHADER)
+        } else {
+            null
+        }
+    }
+    val tabRowRefractionEffect = remember(tabRowRefractionShader) {
+        tabRowRefractionShader?.let { shader ->
+            AndroidRenderEffect.createRuntimeShaderEffect(shader, "content").asComposeRenderEffect()
+        }
+    }
 
     // The navigation shell stays dimensionally stable during a long press.
     // Only the active glass indicator receives the liquid expansion.
@@ -361,7 +376,73 @@ fun MainMenu(
             }
 
             Row(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawWithContent {
+                        val shader = tabRowRefractionShader
+                        val effect = tabRowRefractionEffect
+                        if (!GLASS_ENABLED || backdrop == null || shader == null || effect == null) {
+                            drawContent()
+                        } else {
+                            tabRowGraphicsLayer.renderEffect = null
+                            tabRowGraphicsLayer.record {
+                                this@drawWithContent.drawContent()
+                            }
+                            drawLayer(tabRowGraphicsLayer)
+
+                            val livePosition = dragPosition.value ?: indicatorPosition.value
+                            val scale = glassState?.scale
+                            val lensWidth = tabWidthPx * (scale?.scaleX ?: 1f)
+                            val lensHeight = indicatorHeightPx * (scale?.scaleY ?: 1f)
+                            val lensCenter = Offset(
+                                x = tabWidthPx * (livePosition + 0.5f),
+                                y = barHeightPx / 2f,
+                            )
+                            val lensLeft = lensCenter.x - lensWidth / 2f
+                            val lensTop = lensCenter.y - lensHeight / 2f
+                            val lensRight = lensCenter.x + lensWidth / 2f
+                            val lensBottom = lensCenter.y + lensHeight / 2f
+                            val lensRadius = minOf(
+                                with(density) { 28.dp.toPx() },
+                                lensHeight / 2f,
+                            )
+
+                            if (lensWidth > 0f && lensHeight > 0f) {
+                                shader.setFloatUniform("size", size.width, size.height)
+                                shader.setFloatUniform("lensCenter", lensCenter.x, lensCenter.y)
+                                shader.setFloatUniform("lensHalfSize", lensWidth / 2f, lensHeight / 2f)
+                                shader.setFloatUniform("lensRadius", lensRadius)
+                                shader.setFloatUniform("edgeWidth", lensHeight * 0.30f)
+                                shader.setFloatUniform("strength", lensHeight * 0.18f)
+                                shader.setFloatUniform("magnification", 1.10f)
+
+                                val corner = CornerRadius(lensRadius, lensRadius)
+                                val lensPath = Path().apply {
+                                    addRoundRect(
+                                        RoundRect(
+                                            left = lensLeft,
+                                            top = lensTop,
+                                            right = lensRight,
+                                            bottom = lensBottom,
+                                            topLeftCornerRadius = corner,
+                                            topRightCornerRadius = corner,
+                                            bottomRightCornerRadius = corner,
+                                            bottomLeftCornerRadius = corner,
+                                        ),
+                                    )
+                                }
+
+                                tabRowGraphicsLayer.renderEffect = effect
+                                try {
+                                    clipPath(lensPath) {
+                                        drawLayer(tabRowGraphicsLayer)
+                                    }
+                                } finally {
+                                    tabRowGraphicsLayer.renderEffect = null
+                                }
+                            }
+                        }
+                    },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 MainTabs.forEach { tab ->
@@ -397,20 +478,9 @@ fun MainMenu(
                         bottom = (minOf(dropBottom, iconTop + iconSizePx) - iconTop).coerceIn(0f, iconSizePx),
                         radius = with(density) { 1.dp.toPx() },
                     )
-                    val refractionBounds = IndicatorBounds(
-                        left = dropLeft - iconLeft,
-                        top = dropTop - iconTop,
-                        right = dropRight - iconLeft,
-                        bottom = dropBottom - iconTop,
-                        radius = with(density) { 28.dp.toPx() },
-                    )
                     val overlapShape = remember(overlapBounds) {
                         IndicatorOverlapShape { overlapBounds }
                     }
-                    val edgeRefractionActive =
-                        (dropLeft > iconLeft && dropLeft < iconLeft + iconSizePx ||
-                            dropRight > iconLeft && dropRight < iconLeft + iconSizePx) &&
-                            dropBottom > iconTop && dropTop < iconTop + iconSizePx
 
                     Column(
                         modifier = Modifier
@@ -443,8 +513,6 @@ fun MainMenu(
                                 baseTint = iconColor,
                                 highlightTint = MaterialTheme.colorScheme.primary,
                                 clipShape = overlapShape,
-                                applyEdgeRefraction = edgeRefractionActive,
-                                refractionBounds = refractionBounds,
                                 modifier = iconModifier,
                             )
 
@@ -453,8 +521,6 @@ fun MainMenu(
                                 baseTint = iconColor,
                                 highlightTint = MaterialTheme.colorScheme.primary,
                                 clipShape = overlapShape,
-                                applyEdgeRefraction = edgeRefractionActive,
-                                refractionBounds = refractionBounds,
                                 modifier = iconModifier,
                             )
 
@@ -470,8 +536,6 @@ fun MainMenu(
                                     baseTint = iconColor,
                                     highlightTint = MaterialTheme.colorScheme.primary,
                                     clipShape = overlapShape,
-                                    applyEdgeRefraction = edgeRefractionActive,
-                                    refractionBounds = refractionBounds,
                                     modifier = iconModifier,
                                 )
                             }
@@ -514,42 +578,9 @@ private fun LiquidHighlightedIcon(
     baseTint: Color,
     highlightTint: Color,
     clipShape: Shape,
-    applyEdgeRefraction: Boolean,
-    refractionBounds: IndicatorBounds,
     modifier: Modifier = Modifier,
 ) {
-    val runtimeShader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            RuntimeShader(ICON_EDGE_REFRACTION_SHADER)
-        } else {
-            null
-        }
-    }
-    val refractionEffect = remember(runtimeShader) {
-        runtimeShader?.let {
-            AndroidRenderEffect.createRuntimeShaderEffect(it, "content").asComposeRenderEffect()
-        }
-    }
-
-    Box(
-        modifier = modifier.graphicsLayer {
-            if (applyEdgeRefraction && runtimeShader != null && refractionEffect != null) {
-                runtimeShader.setFloatUniform("size", size.width, size.height)
-                runtimeShader.setFloatUniform(
-                    "lensBounds",
-                    refractionBounds.left,
-                    refractionBounds.top,
-                    refractionBounds.right,
-                    refractionBounds.bottom,
-                )
-                runtimeShader.setFloatUniform("lensRadius", refractionBounds.radius)
-                renderEffect = refractionEffect
-                compositingStrategy = CompositingStrategy.Offscreen
-            } else {
-                renderEffect = null
-            }
-        },
-    ) {
+    Box(modifier = modifier) {
         Icon(
             painter = painter,
             contentDescription = null,
@@ -567,39 +598,56 @@ private fun LiquidHighlightedIcon(
     }
 }
 
-private const val ICON_EDGE_REFRACTION_SHADER = """
+private const val TAB_ROW_REFRACTION_SHADER = """
     uniform shader content;
     uniform float2 size;
-    uniform float4 lensBounds;
+    uniform float2 lensCenter;
+    uniform float2 lensHalfSize;
     uniform float lensRadius;
+    uniform float edgeWidth;
+    uniform float strength;
+    uniform float magnification;
 
     half4 main(float2 p) {
-        float2 safeSize = max(size, float2(1.0, 1.0));
-        float2 lensCenter = (lensBounds.xy + lensBounds.zw) * 0.5;
-        float2 halfSize = max((lensBounds.zw - lensBounds.xy) * 0.5, float2(0.5, 0.5));
-        float radius = min(lensRadius, min(halfSize.x, halfSize.y));
+        float2 local = p - lensCenter;
+        float2 q = abs(local) - lensHalfSize + lensRadius;
+        float2 outside = max(q, float2(0.0, 0.0));
+        float outsideLength = length(outside);
+        float signedDistance = outsideLength + min(max(q.x, q.y), 0.0) - lensRadius;
 
-        float2 q = abs(p - lensCenter) - halfSize + radius;
-        float signedDistance = length(max(q, float2(0.0, 0.0))) +
-            min(max(q.x, q.y), 0.0) - radius;
+        float2 normal;
+        if (outsideLength > 0.001) {
+            normal = sign(local) * outside / outsideLength;
+        } else if (q.x > q.y) {
+            normal = float2(sign(local.x), 0.0);
+        } else {
+            normal = float2(0.0, sign(local.y));
+        }
 
-        float2 radial = p - lensCenter;
-        float2 normal = radial / max(length(radial), 0.001);
-        float edgeWeight = exp(-abs(signedDistance) / 3.4);
-        float side = signedDistance < 0.0 ? 1.0 : -1.0;
-        float displacement = edgeWeight * 3.2 * side;
-        float2 samplePoint = clamp(p + normal * displacement, float2(0.0, 0.0), safeSize);
+        float d = clamp(-signedDistance / max(edgeWidth, 1.0), 0.0, 1.0);
+        float edgePull = (1.0 - d) * (1.0 - d);
+        float centerMagnification = mix(1.0, magnification, d);
+        float2 magnifiedPosition = lensCenter + local / centerMagnification;
+        float2 samplePosition = clamp(
+            magnifiedPosition - normal * strength * edgePull,
+            float2(0.0, 0.0),
+            size
+        );
 
-        half4 original = content.eval(p);
-        half4 redSample = content.eval(clamp(samplePoint + normal * 1.15, float2(0.0, 0.0), safeSize));
-        half4 greenSample = content.eval(samplePoint);
-        half4 blueSample = content.eval(clamp(samplePoint - normal * 1.15, float2(0.0, 0.0), safeSize));
-        half4 refracted = half4(redSample.r, greenSample.g, blueSample.b, greenSample.a);
-        half4 result = mix(original, refracted, edgeWeight * 0.78);
+        float2 dispersion = normal * (0.45 * edgePull);
+        half4 redSample = content.eval(clamp(
+            samplePosition + dispersion,
+            float2(0.0, 0.0),
+            size
+        ));
+        half4 greenSample = content.eval(samplePosition);
+        half4 blueSample = content.eval(clamp(
+            samplePosition - dispersion,
+            float2(0.0, 0.0),
+            size
+        ));
 
-        float spectralRim = exp(-abs(signedDistance) / 0.95);
-        result.rgb = mix(result.rgb, half3(0.88, 0.94, 1.0), spectralRim * 0.24);
-        return result;
+        return half4(redSample.r, greenSample.g, blueSample.b, greenSample.a);
     }
 """
 
