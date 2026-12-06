@@ -91,7 +91,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create the temporary backup directory.")
         }
-        val archive = File(directory, "photok_backup_${System.currentTimeMillis()}.zip")
+        val archive = File(directory, GoogleDriveResumableUploader.BACKUP_FILE_NAME)
 
         try {
             ZipOutputStream(archive.outputStream().buffered(128 * 1024)).use { zip ->
