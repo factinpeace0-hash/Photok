@@ -68,6 +68,8 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -92,6 +94,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -201,6 +204,9 @@ fun BoxScope.ImageViewerImagePage(
 }
 
 
+private val LocalVideoAmbientTint = compositionLocalOf { Color.Transparent }
+
+@Composable
 internal fun Modifier.videoOpticalGlassSurface(
     shape: Shape,
     elevation: androidx.compose.ui.unit.Dp,
@@ -217,6 +223,7 @@ internal fun Modifier.videoOpticalGlassSurface(
         ),
     )
     .drawWithCache {
+        val ambientTint = LocalVideoAmbientTint.current
         val inset = 1.dp.toPx()
         val innerSize = Size(
             width = (size.width - inset * 2f).coerceAtLeast(0f),
@@ -257,6 +264,7 @@ internal fun Modifier.videoOpticalGlassSurface(
             if (index % 2 == 0) lightGrain.addOval(dot) else darkGrain.addOval(dot)
         }
         onDrawBehind {
+            if (ambientTint.alpha > 0f) drawRect(ambientTint.copy(alpha = 0.12f))
             drawRect(topSheen)
             drawPath(lightGrain, Color.White.copy(alpha = 0.025f))
             drawPath(darkGrain, Color.Black.copy(alpha = 0.02f))
@@ -341,6 +349,50 @@ fun BoxScope.ImageViewerVideoPage(
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val photo = item.photo
+    val previewRequest = remember(photo.uuid, photo.type) {
+        EncryptedImageRequestData.Thumbnail(uuid = photo.uuid, type = photo.type)
+    }
+    val previewPainter = rememberEncryptedImagePainter(
+        data = previewRequest,
+        placeholder = android.R.color.black,
+        placeholderMemoryCacheKey = (previewRequest as? EncryptedImageRequestData.Thumbnail)?.memoryCacheKey,
+        priority = EncryptedImageLoadPriority.HIGH,
+    )
+    var ambientTint by remember(photo.uuid) { mutableStateOf(Color.Transparent) }
+
+    LaunchedEffect(photo.uuid, previewPainter.state) {
+        val success = previewPainter.state as? AsyncImagePainter.State.Success ?: return@LaunchedEffect
+        val bitmapPainter = success.painter as? BitmapPainter ?: return@LaunchedEffect
+        val pixels = bitmapPainter.image.toPixelMap()
+        if (pixels.width == 0 || pixels.height == 0) return@LaunchedEffect
+        var red = 0.0
+        var green = 0.0
+        var blue = 0.0
+        var samples = 0
+        // Only sample the existing decoded thumbnail, never the live video surface.
+        for (row in 0 until 12) {
+            for (column in 0 until 12) {
+                val x = ((column + 0.5f) * pixels.width / 12f).toInt().coerceIn(0, pixels.width - 1)
+                val y = ((row + 0.5f) * pixels.height / 12f).toInt().coerceIn(0, pixels.height - 1)
+                val color = pixels[x, y]
+                if (color.alpha > 0.15f) {
+                    red += color.red
+                    green += color.green
+                    blue += color.blue
+                    samples++
+                }
+            }
+        }
+        if (samples > 0) {
+            ambientTint = Color(
+                red = (red / samples).toFloat(),
+                green = (green / samples).toFloat(),
+                blue = (blue / samples).toFloat(),
+            )
+        }
+    }
+
     ContentFrame(
         player = if (isCurrentItem) player else null,
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
@@ -351,24 +403,9 @@ fun BoxScope.ImageViewerVideoPage(
                     .background(Color.Black) // Important! Otherwise last frame is background
                     .fillMaxSize()
             ) {
-                val photo = item.photo
-
-                // Keep the already-generated encrypted gallery thumbnail as the shutter.
-                // A missing or stale standalone video-preview file must not leave the viewer black
-                // while the full video source is preparing or after a recoverable playback error.
-                val previewRequest = remember(photo.uuid, photo.type) {
-                    EncryptedImageRequestData.Thumbnail(
-                        uuid = photo.uuid,
-                        type = photo.type,
-                    )
-                }
-
+                // Reuse the already-loaded encrypted thumbnail for the shutter and ambient tint.
                 Image(
-                    painter = rememberEncryptedImagePainter(
-                        data = previewRequest,
-                        placeholder = android.R.color.black,
-                        placeholderMemoryCacheKey = (previewRequest as? EncryptedImageRequestData.Thumbnail)?.memoryCacheKey,
-                    ),
+                    painter = previewPainter,
                     contentDescription = photo.fileName,
                     modifier = modifier.fillMaxSize()
                 )
@@ -398,6 +435,7 @@ fun BoxScope.ImageViewerVideoPage(
         else -> 110.dp
     }
 
+    CompositionLocalProvider(LocalVideoAmbientTint provides ambientTint) {
     AnimatedVisibility(
         visible = uiState.inputs.showControls,
         enter = fadeIn(animationSpec = tween(140)) + scaleIn(
@@ -529,6 +567,7 @@ fun BoxScope.ImageViewerVideoPage(
             }
         }
 
+    }
     }
 
 }
