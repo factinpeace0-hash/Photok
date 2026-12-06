@@ -69,6 +69,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +79,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -187,6 +189,34 @@ fun BoxScope.ImageViewerImagePage(
 
 
 @androidx.annotation.OptIn(UnstableApi::class)
+private fun Modifier.videoRimSurface(
+    shape: Shape,
+    elevation: androidx.compose.ui.unit.Dp,
+): Modifier = this
+    .shadow(elevation = elevation, shape = shape, clip = false)
+    .clip(shape)
+    .background(
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.12f),
+                Color(0xFF141414).copy(alpha = 0.76f),
+                Color.Black.copy(alpha = 0.48f),
+            ),
+        ),
+    )
+    .border(
+        width = 1.dp,
+        brush = Brush.linearGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.26f),
+                Color.White.copy(alpha = 0.07f),
+                Color.White.copy(alpha = 0.19f),
+                Color.White.copy(alpha = 0.08f),
+            ),
+        ),
+        shape = shape,
+    )
+
 @Composable
 fun BoxScope.ImageViewerVideoPage(
     item: ImageViewerItem.Video,
@@ -312,27 +342,7 @@ fun BoxScope.ImageViewerVideoPage(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .height(48.dp)
-                .clip(CircleShape)
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.23f),
-                            Color.White.copy(alpha = 0.15f),
-                            Color.White.copy(alpha = 0.19f),
-                        ),
-                    ),
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            Color.White.copy(alpha = 0.46f),
-                            Color.White.copy(alpha = 0.13f),
-                            Color.White.copy(alpha = 0.25f),
-                        ),
-                    ),
-                    shape = CircleShape,
-                ),
+                .videoRimSurface(shape = CircleShape, elevation = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -410,7 +420,7 @@ private fun VideoTransportIconButton(
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -446,7 +456,7 @@ private fun VideoTransportVolumeButton(
     Canvas(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -521,7 +531,7 @@ private fun VideoTransportSpeedButton(
     Box(
         modifier = Modifier
             .size(40.dp)
-            .clip(CircleShape)
+            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
