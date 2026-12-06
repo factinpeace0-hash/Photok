@@ -59,7 +59,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
 
     suspend fun findExistingBackupFileId(accessToken: String): String? =
         withContext(Dispatchers.IO) {
-            val query = "name = '$BACKUP_FILE_NAME' and trashed = false"
+            val query = "name = '$BACKUP_FILE_NAME' and appProperties has { key = 'photokBackup' and value = 'true' } and trashed = false"
             val endpoint = "$DRIVE_FILES_URL?q=${URLEncoder.encode(query, "UTF-8")}" +
                 "&spaces=drive&pageSize=1&orderBy=modifiedTime%20desc&fields=files(id,name)"
             val connection = URL(endpoint).openConnection() as HttpURLConnection
@@ -106,8 +106,9 @@ class GoogleDriveResumableUploader @Inject constructor() {
             connection.setRequestProperty("X-Upload-Content-Length", archive.length().toString())
 
             val metadata = JSONObject()
-                .put("name", archive.name)
+                .put("name", BACKUP_FILE_NAME)
                 .put("mimeType", ARCHIVE_MIME_TYPE)
+                .put("appProperties", JSONObject().put("photokBackup", "true"))
             val metadataBytes = metadata.toString().toByteArray(Charsets.UTF_8)
             connection.setFixedLengthStreamingMode(metadataBytes.size)
             connection.outputStream.use { it.write(metadataBytes) }
@@ -290,7 +291,10 @@ class GoogleDriveResumableUploader @Inject constructor() {
         val parsed = runCatching { URL(uri) }.getOrElse {
             throw IOException("Invalid Google Drive upload session.", it)
         }
-        require(parsed.protocol == "https" && parsed.host.endsWith("googleapis.com")) {
+        require(
+            parsed.protocol == "https" &&
+                (parsed.host == "googleapis.com" || parsed.host.endsWith(".googleapis.com")),
+        ) {
             "Unexpected Google Drive upload session host."
         }
     }
