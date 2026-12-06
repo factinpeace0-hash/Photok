@@ -521,7 +521,6 @@ fun ImageViewerControls(
 }
 
 @Composable
-@Composable
 private fun VideoTimePill(position: () -> Long, duration: Long) {
     val currentPosition = position().coerceIn(0L, duration.coerceAtLeast(0L))
     Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
