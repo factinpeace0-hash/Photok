@@ -46,18 +46,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
@@ -90,6 +97,7 @@ import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
@@ -203,7 +211,7 @@ fun ImageViewerScreen(
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
-        val transitionProgress = remember(photoUuid) { Animatable(1f) } // morph removed: always fully visible
+        val transitionProgress = remember(photoUuid) { Animatable(0f) }
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
@@ -215,7 +223,7 @@ fun ImageViewerScreen(
             controlsReady &&
             !isFilmstripInteractionActive &&
             !isDraggingViewer &&
-            (!dismissingViewer || currentItem is ImageViewerItem.Image)
+            !dismissingViewer
         val viewerUiState = remember(uiState, controlsVisible) {
             uiState.copy(inputs = uiState.inputs.copy(showControls = controlsVisible))
         }
@@ -227,8 +235,14 @@ fun ImageViewerScreen(
         val onBackFromViewer: () -> Unit = {
             if (!dismissingViewer) {
                 dismissingViewer = true
-                PhotoViewerTransitionBounds.clear(photoUuid)
-                navigator.goBack()
+                viewerScope.launch {
+                    transitionProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 520f),
+                    )
+                    PhotoViewerTransitionBounds.clear(photoUuid)
+                    navigator.goBack()
+                }
             }
         }
 
@@ -236,8 +250,9 @@ fun ImageViewerScreen(
         // reset the flag so the viewer can never stay stuck in a "dismissing" state.
         LaunchedEffect(dismissingViewer) {
             if (dismissingViewer) {
-                delay(800L)
+                delay(1200L)
                 dismissingViewer = false
+                transitionProgress.snapTo(1f)
             }
         }
 
@@ -245,16 +260,41 @@ fun ImageViewerScreen(
             onBackFromViewer()
         }
 
-        LaunchedEffect(currentItem?.photo?.uuid) {
-            if (currentItem != null) entryTransitionCompleted = true
+        // Entry morph: tile -> full screen with a critically damped spring (no overshoot).
+        // Controls start fading in while the image is still settling (at 80% progress).
+        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid) {
+            if (
+                viewerBounds != null &&
+                currentItem?.photo?.uuid == photoUuid &&
+                !dismissingViewer &&
+                !entryTransitionCompleted &&
+                transitionProgress.value < 1f
+            ) {
+                kotlinx.coroutines.coroutineScope {
+                    launch {
+                        snapshotFlow { transitionProgress.value }.first { it >= 0.8f }
+                        controlsReady = true
+                    }
+                    transitionProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                    )
+                }
+                entryTransitionCompleted = true
+            }
         }
 
-        // Keep the filmstrip and action controls out of the entry frame budget.
-        LaunchedEffect(entryTransitionCompleted, photoUuid) {
-            if (entryTransitionCompleted) {
-                delay(300L)
-                controlsReady = true
+        // Safety net: the viewer can never stay invisible if the morph could not start.
+        LaunchedEffect(photoUuid) {
+            delay(1000L)
+            if (!entryTransitionCompleted) {
+                transitionProgress.snapTo(1f)
+                entryTransitionCompleted = true
             }
+        }
+
+        LaunchedEffect(entryTransitionCompleted, photoUuid) {
+            if (entryTransitionCompleted) controlsReady = true
         }
 
         val animatedDragOffsetY by animateFloatAsState(
@@ -271,6 +311,7 @@ fun ImageViewerScreen(
             label = "viewer-content-details-scale",
         )
         val isCurrentVideo = currentItem is ImageViewerItem.Video
+        val morphEligible = !isCurrentVideo || MORPH_FOR_VIDEOS
 
         // Keep low-resolution thumbnails visible while the user is moving quickly.
         // Full-resolution decryption/decoding starts only after the selected page settles.
@@ -514,6 +555,66 @@ fun ImageViewerScreen(
             // thumbnail animates from the gallery tile; the pager is revealed underneath it.
             // TextureView video surfaces must not remain inside transformed Compose layers.
             Box(modifier = Modifier.fillMaxSize()) {
+                if (morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
+                    currentItem?.let { item ->
+                        // The square thumbnail is drawn once at full size (side = longest root edge)
+                        // and morphed with ONE uniform scale + a clip window, so it never stretches.
+                        val squareSide = with(LocalDensity.current) { maxOf(rootWidthPx, rootHeightPx).toDp() }
+                        val coverScale = maxOf(sourceWidthScale, sourceHeightScale)
+                        Image(
+                            painter = rememberEncryptedImagePainter(
+                                data = EncryptedImageRequestData.Thumbnail(
+                                    uuid = item.photo.uuid,
+                                    type = item.photo.type,
+                                ),
+                                placeholder = android.R.color.black,
+                            ),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .wrapContentSize(Alignment.Center, unbounded = true)
+                                .size(squareSide)
+                                .graphicsLayer {
+                                    val p = transitionProgress.value.coerceIn(0f, 1f)
+                                    val side = maxOf(rootWidthPx, rootHeightPx)
+                                    val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
+                                    val s = s0 + (1f - s0) * p
+                                    scaleX = s
+                                    scaleY = s
+                                    translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - p)
+                                    translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - p)
+                                    alpha = 1f - morphPagerAlpha(p)
+                                }
+                                .drawWithContent {
+                                    val p = transitionProgress.value.coerceIn(0f, 1f)
+                                    val side = maxOf(rootWidthPx, rootHeightPx)
+                                    val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
+                                    val s = s0 + (1f - s0) * p
+                                    val tileW = sourceWidthScale * rootWidthPx
+                                    val tileH = sourceHeightScale * rootHeightPx
+                                    val winW = (tileW + (rootWidthPx - tileW) * p) / s
+                                    val winH = (tileH + (rootHeightPx - tileH) * p) / s
+                                    val radius = 10.dp.toPx() * (1f - p) / s
+                                    val left = (size.width - winW) / 2f
+                                    val top = (size.height - winH) / 2f
+                                    val path = androidx.compose.ui.graphics.Path().apply {
+                                        addRoundRect(
+                                            RoundRect(
+                                                left = left,
+                                                top = top,
+                                                right = left + winW,
+                                                bottom = top + winH,
+                                                radiusX = radius,
+                                                radiusY = radius,
+                                            )
+                                        )
+                                    }
+                                    clipPath(path) { this@drawWithContent.drawContent() }
+                                },
+                            contentScale = ContentScale.Crop,
+                        )
+                    }
+                }
+
                 val detailsScaleModifier = if (detailsSheetVisible && !isCurrentVideo) {
                     Modifier.graphicsLayer {
                         scaleX = viewerContentScale
@@ -532,12 +633,23 @@ fun ImageViewerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(Color.Black.copy(alpha = 0.96f)),
+                            .graphicsLayer { alpha = transitionProgress.value * 0.96f }
+                            .background(Color.Black),
                     )
 
                     HorizontalPager(
                         state = pagerState,
                         modifier = Modifier
+                            .then(
+                                if (morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
+                                    // Temporary layer, only while the morph runs.
+                                    Modifier.graphicsLayer {
+                                        alpha = morphPagerAlpha(transitionProgress.value)
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .then(detailsScaleModifier),
                         key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
                         beyondViewportPageCount = 1,
@@ -616,11 +728,35 @@ fun ImageViewerScreen(
 
         // Keep native system bars stable. Tying them to the controls invokes Android's
         // slide-in/slide-out animation and changes the insets under the controls.
+        // TEMP DEBUG STATE STRIP: take a screenshot when the bug happens. Remove after diagnosing.
+        Box(modifier = Modifier.fillMaxSize()) {
+            androidx.compose.material3.Text(
+                text = "DBG items=${uiState.items.size} cur=${currentItem?.photo?.uuid?.take(4)} " +
+                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\n" +
+                    "page=${pagerState.currentPage}/${pagerState.settledPage} init=$pagerInitialized " +
+                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\n" +
+                    "player=${exoPlayerState.playbackState} playing=${exoPlayerState.isPlaying} " +
+                    "video=$isCurrentVideo",
+                color = Color.Yellow,
+                fontSize = 9.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(top = 48.dp, start = 4.dp)
+                    .background(Color.Black.copy(alpha = 0.6f)),
+            )
+        }
+
         StatusBarBackground(Color.Black)
         NavigationBarBackground(Color.Black)
         ImageViewerSystemBarsVisibility(visible = true)
     }
 }
+
+// Set to false if a video ever renders black right after the open animation.
+private const val MORPH_FOR_VIDEOS = true
+
+// The real media page fades in over the last 20% of the morph (and out over the first 20% on close).
+private fun morphPagerAlpha(progress: Float): Float = ((progress - 0.8f) / 0.2f).coerceIn(0f, 1f)
 
 @PreviewLightDark
 @Composable
