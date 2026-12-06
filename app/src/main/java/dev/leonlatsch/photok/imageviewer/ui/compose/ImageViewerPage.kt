@@ -19,6 +19,8 @@
 package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.content.Context
+import android.media.AudioManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -26,6 +28,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
@@ -57,22 +60,30 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -92,13 +103,13 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
-import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.Dimens
 import me.saket.telephoto.zoomable.EnabledZoomGestures
 import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 @Composable
 fun BoxScope.ImageViewerImagePage(
@@ -276,73 +287,111 @@ fun BoxScope.ImageViewerVideoPage(
         ]
         var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
 
-        GlassPopupSurface(
+        val context = LocalContext.current
+        val audioManager = remember(context) {
+            context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        }
+        var systemMusicVolume by remember(audioManager) {
+            mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+        }
+        var maximumMusicVolume by remember(audioManager) {
+            mutableIntStateOf(audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+        }
+        LaunchedEffect(audioManager) {
+            while (true) {
+                systemMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                maximumMusicVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+                delay(250L)
+            }
+        }
+        val isMuted = uiState.muteVideoPlayer || systemMusicVolume == 0
+        val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
+
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .height(52.dp),
-            shape = CircleShape,
+                .height(48.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.23f),
+                            Color.White.copy(alpha = 0.15f),
+                            Color.White.copy(alpha = 0.19f),
+                        ),
+                    ),
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        listOf(
+                            Color.White.copy(alpha = 0.46f),
+                            Color.White.copy(alpha = 0.13f),
+                            Color.White.copy(alpha = 0.25f),
+                        ),
+                    ),
+                    shape = CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            val isPlaying = exoPlayerState.isPlaying
-            VideoTransportIconButton(
-                icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.video_player_pause else R.string.video_player_play
-                ),
-                enabled = player != null &&
-                    exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
-                onClick = {
-                    if (isPlaying) {
-                        player?.pause()
-                    } else {
-                        if (exoPlayerState.playbackState == Player.STATE_ENDED) {
-                            player?.seekTo(0L)
+                val isPlaying = exoPlayerState.isPlaying
+                VideoTransportIconButton(
+                    icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.video_player_pause else R.string.video_player_play
+                    ),
+                    enabled = player != null &&
+                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
+                    onClick = {
+                        if (isPlaying) {
+                            player?.pause()
+                        } else {
+                            if (exoPlayerState.playbackState == Player.STATE_ENDED) {
+                                player?.seekTo(0L)
+                            }
+                            player?.play()
                         }
-                        player?.play()
-                    }
-                },
-            )
+                    },
+                )
 
-            IosVideoScrubber(
-                position = {
-                    if (isCurrentItem) exoPlayerState.position.coerceAtMost(exoPlayerState.duration) else 0L
-                },
-                duration = safeDuration,
-                enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
-                onScrubStart = {
-                    wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
-                    player?.pause()
-                    exoPlayerState.isScrubbing = true
-                },
-                onScrub = { exoPlayerState.position = it },
-                onScrubFinished = {
-                    player?.seekTo(exoPlayerState.position)
-                    if (wasPlayingWhenStartedScrubbing) player?.play()
-                    wasPlayingWhenStartedScrubbing = false
-                    exoPlayerState.isScrubbing = false
-                },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-            )
-            VideoTransportSpeedButton(
-                label = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
-                onClick = {
-                    handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(nextPlaybackSpeed))
-                },
-            )
-
-            val isMute = uiState.muteVideoPlayer
-            VideoTransportIconButton(
-                icon = if (isMute) R.drawable.ic_viewer_volume_off else R.drawable.ic_viewer_volume,
-                contentDescription = stringResource(
-                    if (isMute) R.string.video_player_unmute else R.string.video_player_mute
-                ),
-                enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
-                onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
-            )
+                IosVideoScrubber(
+                    position = {
+                        if (isCurrentItem) exoPlayerState.position.coerceIn(0L, exoPlayerState.duration.coerceAtLeast(0L)) else 0L
+                    },
+                    duration = safeDuration,
+                    enabled = player != null &&
+                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                    onScrubStart = {
+                        wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
+                        player?.pause()
+                        exoPlayerState.isScrubbing = true
+                    },
+                    onScrub = { exoPlayerState.position = it },
+                    onScrubFinished = {
+                        player?.seekTo(exoPlayerState.position)
+                        if (wasPlayingWhenStartedScrubbing) player?.play()
+                        wasPlayingWhenStartedScrubbing = false
+                        exoPlayerState.isScrubbing = false
+                    },
+                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                )
+                VideoTransportSpeedButton(
+                    label = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
+                    onClick = {
+                        handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(nextPlaybackSpeed))
+                    },
+                )
+                VideoTransportVolumeButton(
+                    isMuted = isMuted,
+                    volumeFraction = volumeFraction,
+                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
+                    onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
+                )
             }
         }
 
@@ -360,7 +409,7 @@ private fun VideoTransportIconButton(
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .clickable(
                 enabled = enabled,
@@ -380,6 +429,89 @@ private fun VideoTransportIconButton(
     }
 }
 
+
+@Composable
+private fun VideoTransportVolumeButton(
+    isMuted: Boolean,
+    volumeFraction: Float,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f)
+    val description = stringResource(
+        if (isMuted) R.string.video_player_unmute else R.string.video_player_mute,
+    )
+
+    Canvas(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            )
+            .semantics { contentDescription = description },
+    ) {
+        val unit = size.minDimension / 24f
+        val speaker = Path().apply {
+            moveTo(3f * unit, 9f * unit)
+            lineTo(7f * unit, 9f * unit)
+            lineTo(13f * unit, 4.5f * unit)
+            lineTo(13f * unit, 19.5f * unit)
+            lineTo(7f * unit, 15f * unit)
+            lineTo(3f * unit, 15f * unit)
+            close()
+        }
+        drawPath(speaker, tint)
+
+        if (isMuted || volumeFraction <= 0f) {
+            drawLine(
+                color = tint,
+                start = Offset(16f * unit, 8f * unit),
+                end = Offset(21f * unit, 16f * unit),
+                strokeWidth = 1.8f * unit,
+                cap = StrokeCap.Round,
+            )
+            drawLine(
+                color = tint,
+                start = Offset(21f * unit, 8f * unit),
+                end = Offset(16f * unit, 16f * unit),
+                strokeWidth = 1.8f * unit,
+                cap = StrokeCap.Round,
+            )
+        } else {
+            val waves = when {
+                volumeFraction < 0.28f -> 1
+                volumeFraction < 0.62f -> 2
+                else -> 3
+            }
+            for (index in 0 until waves) {
+                val startX = (15f + index * 2.2f) * unit
+                val endX = (16.6f + index * 2.5f) * unit
+                val halfHeight = (3.2f + index * 2.35f) * unit
+                val wave = Path().apply {
+                    moveTo(startX, 12f * unit - halfHeight)
+                    quadraticTo(
+                        endX + halfHeight * 0.55f,
+                        12f * unit,
+                        startX,
+                        12f * unit + halfHeight,
+                    )
+                }
+                drawPath(
+                    path = wave,
+                    color = tint,
+                    style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
+                )
+            }
+        }
+    }
+}
+
 @Composable
 private fun VideoTransportSpeedButton(
     label: String,
@@ -388,7 +520,7 @@ private fun VideoTransportSpeedButton(
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
-            .size(44.dp)
+            .size(40.dp)
             .clip(CircleShape)
             .clickable(
                 interactionSource = interactionSource,
@@ -417,52 +549,83 @@ private fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var dragging by remember { mutableStateOf(false) }
-    val currentPosition = position()
     Canvas(
         modifier = modifier
             .height(36.dp)
             .pointerInput(duration, enabled) {
                 if (!enabled || duration <= 0L) return@pointerInput
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val trackWidth = size.width.coerceAtLeast(1)
+                    val down = awaitFirstDown(requireUnconsumed = true)
+                    var horizontalDragStarted = false
+                    var releasedNormally = false
+
                     fun seekAt(x: Float) {
+                        val trackWidth = size.width.coerceAtLeast(1)
                         val fraction = (x / trackWidth.toFloat()).coerceIn(0f, 1f)
                         onScrub((duration * fraction).toLong().coerceIn(0L, duration))
                     }
-                    dragging = true
-                    onScrubStart()
-                    seekAt(down.position.x)
-                    down.consume()
+
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        seekAt(change.position.x)
-                        change.consume()
+                        if (!change.pressed) {
+                            releasedNormally = true
+                            break
+                        }
+
+                        val deltaX = change.position.x - down.position.x
+                        val deltaY = change.position.y - down.position.y
+                        if (!horizontalDragStarted &&
+                            kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
+                            kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
+                        ) {
+                            horizontalDragStarted = true
+                            onScrubStart()
+                            seekAt(down.position.x)
+                        }
+
+                        if (horizontalDragStarted) {
+                            seekAt(change.position.x)
+                            change.consume()
+                        } else if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop) {
+                            break
+                        }
                     }
-                    dragging = false
-                    onScrubFinished()
+
+                    if (horizontalDragStarted) {
+                        onScrubFinished()
+                    } else if (releasedNormally) {
+                        onScrubStart()
+                        seekAt(down.position.x)
+                        onScrubFinished()
+                    }
                 }
             },
     ) {
-        val h = 3.dp.toPx()
-        val fraction = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        // Playback position is read in the drawing phase so only this canvas is invalidated.
+        val currentPosition = position()
+        val h = 4.dp.toPx()
+        val fraction = if (duration > 0L) {
+            (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
         val top = (size.height - h) / 2f
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.36f),
+            color = Color.White.copy(alpha = 0.34f),
             topLeft = Offset.Zero.copy(y = top),
             size = Size(size.width, h),
             cornerRadius = CornerRadius(h / 2f),
         )
-        drawRoundRect(
-            color = Color.White,
-            topLeft = Offset.Zero.copy(y = top),
-            size = Size(size.width * fraction, h),
-            cornerRadius = CornerRadius(h / 2f),
-        )
-
+        val fillWidth = size.width * fraction
+        if (fillWidth > 0f) {
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset.Zero.copy(y = top),
+                size = Size(fillWidth, h),
+                cornerRadius = CornerRadius(h / 2f),
+            )
+        }
     }
 }
 

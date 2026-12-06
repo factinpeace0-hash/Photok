@@ -346,7 +346,7 @@ fun PhotoQuickPreview(
             val compactMediaWidth = minOf(76.dp, compactPanelWidth - 44.dp)
             val compactMediaHeight = compactMediaWidth * (16f / 9f)
             val compactPanelHeight = if (progressState?.failed == true || deleteState?.failed == true) 258.dp else 226.dp
-            val normalActionPopupHeight = 116.dp
+            val normalActionPopupHeight = 156.dp
 
             val panelWidth by animateDpAsState(
                 targetValue = if (isCompact) compactPanelWidth else portraitFrameWidth,

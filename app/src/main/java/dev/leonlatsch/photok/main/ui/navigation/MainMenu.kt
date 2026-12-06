@@ -366,37 +366,37 @@ fun MainMenu(
                     )
                     val iconColor = glassState?.contentColor ?: MaterialTheme.colorScheme.onSurface
                     val iconLeft = tab.ordinal * tabWidthPx + (tabWidthPx - iconSizePx) / 2f
-                    val overlapShape = remember(
-                        tabWidthPx,
-                        barHeightPx,
-                        indicatorHeightPx,
-                        iconLeft,
-                        iconTop,
-                        glassState,
-                    ) {
-                        IndicatorOverlapShape {
-                            val position = dragPosition.value ?: indicatorPosition.value
-                            val scale = glassState?.scale
-                            val scaleX = scale?.scaleX ?: 1f
-                            val scaleY = scale?.scaleY ?: 1f
-                            val dropWidth = tabWidthPx * scaleX
-                            val dropHeight = indicatorHeightPx * scaleY
-                            val centerX = tabWidthPx * (position + 0.5f)
-                            val centerY = barHeightPx / 2f
-                            // Keep the optical highlight inside the glyph, where the lens edge
-                            // actually crosses it. The outer Vitro glass dimensions stay untouched.
-                            val lensWidth = minOf(dropWidth * 0.44f, iconSizePx * 0.76f)
-                            val lensHeight = minOf(dropHeight * 0.62f, iconSizePx * 0.76f)
-                            val radius = minOf(lensWidth, lensHeight) / 2f
-                            IndicatorBounds(
-                                left = centerX - lensWidth / 2f - iconLeft,
-                                top = centerY - lensHeight / 2f - iconTop,
-                                right = centerX + lensWidth / 2f - iconLeft,
-                                bottom = centerY + lensHeight / 2f - iconTop,
-                                radius = radius,
-                            )
-                        }
+                    val liveIndicatorPosition = dragPosition.value ?: indicatorPosition.value
+                    val indicatorScale = glassState?.scale
+                    val dropWidth = tabWidthPx * (indicatorScale?.scaleX ?: 1f)
+                    val dropHeight = indicatorHeightPx * (indicatorScale?.scaleY ?: 1f)
+                    val dropCenterX = tabWidthPx * (liveIndicatorPosition + 0.5f)
+                    val dropCenterY = barHeightPx / 2f
+                    val dropLeft = dropCenterX - dropWidth / 2f
+                    val dropRight = dropCenterX + dropWidth / 2f
+                    val dropTop = dropCenterY - dropHeight / 2f
+                    val dropBottom = dropCenterY + dropHeight / 2f
+                    val overlapBounds = IndicatorBounds(
+                        left = (maxOf(dropLeft, iconLeft) - iconLeft).coerceIn(0f, iconSizePx),
+                        top = (maxOf(dropTop, iconTop) - iconTop).coerceIn(0f, iconSizePx),
+                        right = (minOf(dropRight, iconLeft + iconSizePx) - iconLeft).coerceIn(0f, iconSizePx),
+                        bottom = (minOf(dropBottom, iconTop + iconSizePx) - iconTop).coerceIn(0f, iconSizePx),
+                        radius = with(density) { 1.dp.toPx() },
+                    )
+                    val refractionBounds = IndicatorBounds(
+                        left = dropLeft - iconLeft,
+                        top = dropTop - iconTop,
+                        right = dropRight - iconLeft,
+                        bottom = dropBottom - iconTop,
+                        radius = with(density) { 28.dp.toPx() },
+                    )
+                    val overlapShape = remember(overlapBounds) {
+                        IndicatorOverlapShape { overlapBounds }
                     }
+                    val edgeRefractionActive =
+                        (dropLeft > iconLeft && dropLeft < iconLeft + iconSizePx ||
+                            dropRight > iconLeft && dropRight < iconLeft + iconSizePx) &&
+                            dropBottom > iconTop && dropTop < iconTop + iconSizePx
 
                     Column(
                         modifier = Modifier
@@ -423,11 +423,6 @@ fun MainMenu(
                                 alpha = iconAlpha.value
                             }
 
-                        val liveIndicatorPosition = dragPosition.value ?: indicatorPosition.value
-                        val iconCenterPosition = tab.ordinal.toFloat() + 0.5f
-                        val edgeRefractionActive =
-                            kotlin.math.abs(liveIndicatorPosition - iconCenterPosition) * tabWidthPx < iconSizePx
-
                         when (tab) {
                             MainTab.Gallery -> LiquidHighlightedIcon(
                                 painter = painterResource(R.drawable.ic_nav_photos),
@@ -435,6 +430,7 @@ fun MainMenu(
                                 highlightTint = MaterialTheme.colorScheme.primary,
                                 clipShape = overlapShape,
                                 applyEdgeRefraction = edgeRefractionActive,
+                                refractionBounds = refractionBounds,
                                 modifier = iconModifier,
                             )
 
@@ -444,6 +440,7 @@ fun MainMenu(
                                 highlightTint = MaterialTheme.colorScheme.primary,
                                 clipShape = overlapShape,
                                 applyEdgeRefraction = edgeRefractionActive,
+                                refractionBounds = refractionBounds,
                                 modifier = iconModifier,
                             )
 
@@ -460,6 +457,7 @@ fun MainMenu(
                                     highlightTint = MaterialTheme.colorScheme.primary,
                                     clipShape = overlapShape,
                                     applyEdgeRefraction = edgeRefractionActive,
+                                    refractionBounds = refractionBounds,
                                     modifier = iconModifier,
                                 )
                             }
@@ -503,6 +501,7 @@ private fun LiquidHighlightedIcon(
     highlightTint: Color,
     clipShape: Shape,
     applyEdgeRefraction: Boolean,
+    refractionBounds: IndicatorBounds,
     modifier: Modifier = Modifier,
 ) {
     val runtimeShader = remember {
@@ -522,6 +521,14 @@ private fun LiquidHighlightedIcon(
         modifier = modifier.graphicsLayer {
             if (applyEdgeRefraction && runtimeShader != null && refractionEffect != null) {
                 runtimeShader.setFloatUniform("size", size.width, size.height)
+                runtimeShader.setFloatUniform(
+                    "lensBounds",
+                    refractionBounds.left,
+                    refractionBounds.top,
+                    refractionBounds.right,
+                    refractionBounds.bottom,
+                )
+                runtimeShader.setFloatUniform("lensRadius", refractionBounds.radius)
                 renderEffect = refractionEffect
                 compositingStrategy = CompositingStrategy.Offscreen
             } else {
@@ -549,34 +556,35 @@ private fun LiquidHighlightedIcon(
 private const val ICON_EDGE_REFRACTION_SHADER = """
     uniform shader content;
     uniform float2 size;
+    uniform float4 lensBounds;
+    uniform float lensRadius;
 
     half4 main(float2 p) {
         float2 safeSize = max(size, float2(1.0, 1.0));
-        float2 center = safeSize * 0.5;
-        float2 halfSize = safeSize * 0.35;
-        float radius = min(halfSize.x, halfSize.y) * 0.72;
+        float2 lensCenter = (lensBounds.xy + lensBounds.zw) * 0.5;
+        float2 halfSize = max((lensBounds.zw - lensBounds.xy) * 0.5, float2(0.5, 0.5));
+        float radius = min(lensRadius, min(halfSize.x, halfSize.y));
 
-        float2 q = abs(p - center) - halfSize + radius;
+        float2 q = abs(p - lensCenter) - halfSize + radius;
         float signedDistance = length(max(q, float2(0.0, 0.0))) +
             min(max(q.x, q.y), 0.0) - radius;
 
-        float2 radial = p - center;
-        float radialLength = max(length(radial), 0.001);
-        float2 normal = radial / radialLength;
-        float edgeWeight = exp(-abs(signedDistance) / 4.2);
+        float2 radial = p - lensCenter;
+        float2 normal = radial / max(length(radial), 0.001);
+        float edgeWeight = exp(-abs(signedDistance) / 3.4);
         float side = signedDistance < 0.0 ? 1.0 : -1.0;
-        float displacement = edgeWeight * 3.0 * side;
+        float displacement = edgeWeight * 3.2 * side;
         float2 samplePoint = clamp(p + normal * displacement, float2(0.0, 0.0), safeSize);
 
         half4 original = content.eval(p);
-        half4 redSample = content.eval(clamp(samplePoint + normal * 1.1, float2(0.0, 0.0), safeSize));
+        half4 redSample = content.eval(clamp(samplePoint + normal * 1.15, float2(0.0, 0.0), safeSize));
         half4 greenSample = content.eval(samplePoint);
-        half4 blueSample = content.eval(clamp(samplePoint - normal * 1.1, float2(0.0, 0.0), safeSize));
+        half4 blueSample = content.eval(clamp(samplePoint - normal * 1.15, float2(0.0, 0.0), safeSize));
         half4 refracted = half4(redSample.r, greenSample.g, blueSample.b, greenSample.a);
-        half4 result = mix(original, refracted, edgeWeight * 0.72);
+        half4 result = mix(original, refracted, edgeWeight * 0.78);
 
-        float spectralRim = exp(-abs(signedDistance) / 0.85);
-        result.rgb = mix(result.rgb, half3(0.96, 0.98, 1.0), spectralRim * 0.22);
+        float spectralRim = exp(-abs(signedDistance) / 0.95);
+        result.rgb = mix(result.rgb, half3(0.88, 0.94, 1.0), spectralRim * 0.24);
         return result;
     }
 """

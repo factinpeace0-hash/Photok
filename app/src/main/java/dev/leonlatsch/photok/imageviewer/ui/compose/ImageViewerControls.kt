@@ -124,6 +124,8 @@ fun ImageViewerControls(
     videoPosition: () -> Long = { 0L },
     videoDuration: Long = 0L,
     onSeekVideo: (Long) -> Unit = {},
+    keepFilmstripVisible: Boolean = false,
+    onFilmstripInteractionChange: (Boolean) -> Unit = {},
 ) {
     var exportDirectoryUri by remember { mutableStateOf<Uri?>(null) }
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
@@ -151,9 +153,9 @@ fun ImageViewerControls(
             handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(ImageViewerUiState.Dialog.ConfirmExport))
         }
 
-    val showFilmstrip by remember(configuration.orientation, showControls, currentItem, items.size) {
+    val showFilmstrip by remember(configuration.orientation, showControls, keepFilmstripVisible, currentItem, items.size) {
         derivedStateOf {
-            showControls &&
+            (showControls || keepFilmstripVisible) &&
                 items.size > 1 &&
                 !(currentItem is ImageViewerItem.Video && configuration.orientation == ORIENTATION_LANDSCAPE)
         }
@@ -368,9 +370,10 @@ fun ImageViewerControls(
                 currentPageIndex = currentPageIndex,
                 onSelectPage = onSelectPage,
                 onScrubPage = onScrubPage,
-                videoPosition = videoPosition(),
+                videoPosition = videoPosition,
                 videoDuration = videoDuration,
                 onSeekVideo = onSeekVideo,
+                onInteractionChange = onFilmstripInteractionChange,
                 modifier = Modifier
                     .fillMaxWidth()
                     .align(Alignment.BottomCenter)

@@ -209,9 +209,11 @@ fun ImageViewerScreen(
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
         var entryTransitionCompleted by remember(photoUuid) { mutableStateOf(false) }
         var controlsReady by remember(photoUuid) { mutableStateOf(false) }
+        var isFilmstripInteractionActive by remember(photoUuid) { mutableStateOf(false) }
 
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
+            !isFilmstripInteractionActive &&
             !isDraggingViewer &&
             (!dismissingViewer || currentItem is ImageViewerItem.Image)
         val viewerUiState = remember(uiState, controlsVisible) {
@@ -346,12 +348,6 @@ fun ImageViewerScreen(
 
                     if (playbackState == Player.STATE_ENDED) {
                         handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
-                    }
-                }
-
-                override fun onEvents(player: Player, events: Player.Events) {
-                    if (!playerReleased.get() && !exoPlayerState.isScrubbing) {
-                        exoPlayerState.position = activePlayer.currentPosition
                     }
                 }
 
@@ -594,6 +590,10 @@ fun ImageViewerScreen(
                             videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,
                             onSeekVideo = { position -> player?.seekTo(position) },
+                            keepFilmstripVisible = isFilmstripInteractionActive,
+                            onFilmstripInteractionChange = { active ->
+                                isFilmstripInteractionActive = active
+                            },
                             handleUiEvent = handleUiEvent,
                             uiState = viewerUiState,
                             onBack = onBackFromViewer,
@@ -616,24 +616,6 @@ fun ImageViewerScreen(
 
         // Keep native system bars stable. Tying them to the controls invokes Android's
         // slide-in/slide-out animation and changes the insets under the controls.
-        // TEMP DEBUG STATE STRIP: take a screenshot when the bug happens. Remove after diagnosing.
-        Box(modifier = Modifier.fillMaxSize()) {
-            androidx.compose.material3.Text(
-                text = "DBG items=${uiState.items.size} cur=${currentItem?.photo?.uuid?.take(4)} " +
-                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\n" +
-                    "page=${pagerState.currentPage}/${pagerState.settledPage} init=$pagerInitialized " +
-                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\n" +
-                    "player=${exoPlayerState.playbackState} playing=${exoPlayerState.isPlaying} " +
-                    "video=$isCurrentVideo",
-                color = Color.Yellow,
-                fontSize = 9.sp,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 48.dp, start = 4.dp)
-                    .background(Color.Black.copy(alpha = 0.6f)),
-            )
-        }
-
         StatusBarBackground(Color.Black)
         NavigationBarBackground(Color.Black)
         ImageViewerSystemBarsVisibility(visible = true)

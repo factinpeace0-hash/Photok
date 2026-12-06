@@ -21,6 +21,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -65,6 +66,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
@@ -81,11 +85,14 @@ import dev.leonlatsch.photok.ui.performPhotokHaptic
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 private val FilmstripSlotWidth = 30.dp
 private val FilmstripSelectedSlotWidth = 38.dp
 private val FilmstripSlotHeight = 40.dp
+private val FilmstripExpandedSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 34.dp
 private val FilmstripRestingHeight = 28.dp
 private val FilmstripSpacing = 2.dp
@@ -98,40 +105,57 @@ internal fun ImageViewerFilmstrip(
     currentPageIndex: Int,
     onSelectPage: (Int) -> Unit,
     onScrubPage: (Int) -> Unit,
-    videoPosition: Long,
+    videoPosition: () -> Long,
     videoDuration: Long,
     onSeekVideo: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onInteractionChange: (Boolean) -> Unit = {},
 ) {
     val filmstripState = rememberLazyListState()
     val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
     val hapticView = LocalView.current
     var isUserScrubbing by remember { mutableStateOf(false) }
+    var isExpanded by remember { mutableStateOf(false) }
     val latestSeekVideo by rememberUpdatedState(onSeekVideo)
+    val latestInteractionCallback by rememberUpdatedState(onInteractionChange)
 
     LaunchedEffect(isDragged) {
         if (isDragged) {
             isUserScrubbing = true
             hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
+            var interactionWasAnnounced = false
+            val interactionAnnouncer = launch {
+                delay(135L)
+                isExpanded = true
+                interactionWasAnnounced = true
+                latestInteractionCallback(true)
+            }
             var lastScrubbedIndex = currentPageIndex
 
-            snapshotFlow { nearestCenteredItemIndex(filmstripState) }
-                .filterNotNull()
-                .distinctUntilChanged()
-                .collect { index ->
-                    if (index != lastScrubbedIndex) {
-                        lastScrubbedIndex = index
-                        onScrubPage(index)
-                        val effect = if (index == 0 || index == items.lastIndex) {
-                            PhotokHaptic.EDGE_REACHED
-                        } else {
-                            PhotokHaptic.SEGMENT_TICK
+            try {
+                snapshotFlow { nearestCenteredItemIndex(filmstripState) }
+                    .filterNotNull()
+                    .distinctUntilChanged()
+                    .collect { index ->
+                        if (index != lastScrubbedIndex) {
+                            lastScrubbedIndex = index
+                            onScrubPage(index)
+                            val effect = if (index == 0 || index == items.lastIndex) {
+                                PhotokHaptic.EDGE_REACHED
+                            } else {
+                                PhotokHaptic.SEGMENT_TICK
+                            }
+                            hapticView.performPhotokHaptic(effect)
                         }
-                        hapticView.performPhotokHaptic(effect)
                     }
+            } finally {
+                interactionAnnouncer.cancel()
+                if (interactionWasAnnounced) {
+                    isExpanded = false
+                    latestInteractionCallback(false)
                 }
+            }
         } else if (isUserScrubbing) {
-            // Keep following the user's fling until the center-snap has finished.
             snapshotFlow { filmstripState.isScrollInProgress }
                 .first { scrolling -> !scrolling }
 
@@ -141,7 +165,13 @@ internal fun ImageViewerFilmstrip(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
+        val expandedSlotWidth = if (isExpanded) 42.dp else FilmstripSelectedSlotWidth
+        val stripHeight by animateDpAsState(
+            targetValue = if (isExpanded) FilmstripExpandedSlotHeight else FilmstripSlotHeight,
+            animationSpec = tween(durationMillis = 180),
+            label = "filmstrip-expanded-height",
+        )
+        val edgePadding = ((maxWidth - expandedSlotWidth) / 2).coerceAtLeast(0.dp)
 
         LaunchedEffect(currentPageIndex, isUserScrubbing, visible, items.size, maxWidth) {
             if (!visible || isUserScrubbing || currentPageIndex !in items.indices) {
@@ -181,7 +211,7 @@ internal fun ImageViewerFilmstrip(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(FilmstripSlotHeight)
+                    .height(stripHeight)
                     .graphicsLayer {
                         compositingStrategy = CompositingStrategy.Offscreen
                     }
@@ -208,18 +238,32 @@ internal fun ImageViewerFilmstrip(
                     val photo = item.photo
                     val selected = index == currentPageIndex
                     val slotWidth by animateDpAsState(
-                        targetValue = if (selected && !filmstripState.isScrollInProgress) FilmstripSelectedSlotWidth else FilmstripSlotWidth,
-                        animationSpec = tween(durationMillis = 210),
+                        targetValue = when {
+                            selected && !filmstripState.isScrollInProgress -> expandedSlotWidth
+                            isExpanded -> 32.dp
+                            else -> FilmstripSlotWidth
+                        },
+                        animationSpec = tween(durationMillis = 180),
                         label = "filmstrip-selected-slot",
                     )
                     val thumbnailWidth by animateDpAsState(
-                        targetValue = if (selected) 30.dp else 23.dp,
-                        animationSpec = tween(durationMillis = 210),
+                        targetValue = when {
+                            selected && isExpanded -> 32.dp
+                            selected -> 30.dp
+                            isExpanded -> 25.dp
+                            else -> 23.dp
+                        },
+                        animationSpec = tween(durationMillis = 180),
                         label = "filmstrip-thumbnail-width",
                     )
                     val thumbnailHeight by animateDpAsState(
-                        targetValue = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight,
-                        animationSpec = tween(durationMillis = 210),
+                        targetValue = when {
+                            selected && isExpanded -> 38.dp
+                            selected -> FilmstripSelectedHeight
+                            isExpanded -> 31.dp
+                            else -> FilmstripRestingHeight
+                        },
+                        animationSpec = tween(durationMillis = 180),
                         label = "filmstrip-thumbnail-height",
                     )
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
@@ -233,7 +277,7 @@ internal fun ImageViewerFilmstrip(
                     Box(
                         modifier = Modifier
                             .width(slotWidth)
-                            .height(FilmstripSlotHeight),
+                            .height(stripHeight),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
@@ -259,13 +303,7 @@ internal fun ImageViewerFilmstrip(
 
                             if (item is ImageViewerItem.Video) {
                                 if (selected) {
-                                    val progress = if (videoDuration > 0L) {
-                                        (videoPosition.toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
-                                    } else {
-                                        0f
-                                    }
-
-                                    Box(
+                                    Canvas(
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
@@ -301,24 +339,31 @@ internal fun ImageViewerFilmstrip(
                                                     },
                                                 )
                                             },
-                                        contentAlignment = Alignment.BottomStart,
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(horizontal = 3.dp)
-                                                .height(2.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.38f)),
+                                        val progress = if (videoDuration > 0L) {
+                                            (videoPosition().toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
+                                        } else {
+                                            0f
+                                        }
+                                        val inset = 3.dp.toPx()
+                                        val trackWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+                                        val trackHeight = 2.dp.toPx()
+                                        val top = size.height - trackHeight
+                                        drawRoundRect(
+                                            color = Color.White.copy(alpha = 0.38f),
+                                            topLeft = Offset(inset, top),
+                                            size = Size(trackWidth, trackHeight),
+                                            cornerRadius = CornerRadius(trackHeight / 2f),
                                         )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth(progress)
-                                                .padding(start = 3.dp, end = 3.dp)
-                                                .height(2.dp)
-                                                .clip(CircleShape)
-                                                .background(Color.White),
-                                        )
+                                        val fillWidth = trackWidth * progress
+                                        if (fillWidth > 0f) {
+                                            drawRoundRect(
+                                                color = Color.White,
+                                                topLeft = Offset(inset, top),
+                                                size = Size(fillWidth, trackHeight),
+                                                cornerRadius = CornerRadius(trackHeight / 2f),
+                                            )
+                                        }
                                     }
                                 } else {
                                     androidx.compose.material3.Icon(

@@ -351,12 +351,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                     onRestore = importViewModel::restoreProgress,
                     onCancel = importViewModel::cancel,
                     onDismiss = importViewModel::clearImportProgress,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(
-                            end = 18.dp,
-                            bottom = navigationBarBottomInset + 88.dp,
-                        ),
+                    modifier = Modifier.align(Alignment.Center),
                 )
             }
         }
