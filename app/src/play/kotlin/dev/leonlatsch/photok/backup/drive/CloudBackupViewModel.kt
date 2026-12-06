@@ -31,6 +31,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class CloudBackupViewModel @Inject constructor(
+    private val app: Application,
     private val photoRepository: PhotoRepository,
     private val coordinator: CloudBackupCoordinator,
     private val checkpointStore: DriveBackupCheckpointStore,
@@ -43,6 +44,10 @@ class CloudBackupViewModel @Inject constructor(
     val hasRecoverableBackup: StateFlow<Boolean> = mutableHasRecoverableBackup.asStateFlow()
     private val mutableError = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = mutableError.asStateFlow()
+    private val mutableDownloadedBackup = MutableStateFlow<File?>(null)
+    val downloadedBackup: StateFlow<File?> = mutableDownloadedBackup.asStateFlow()
+    private val mutableIsDownloading = MutableStateFlow(false)
+    val isDownloading: StateFlow<Boolean> = mutableIsDownloading.asStateFlow()
     val progress: StateFlow<CloudBackupProgress> = coordinator.progress
 
     init {
@@ -83,6 +88,30 @@ class CloudBackupViewModel @Inject constructor(
                 mutableHasRecoverableBackup.value = checkpointStore.read() != null
             }
         }
+    }
+
+    fun downloadLatestBackup(accessToken: String) {
+        if (mutableIsDownloading.value) return
+        viewModelScope.launch {
+            mutableError.value = null
+            mutableIsDownloading.value = true
+            mutableDownloadedBackup.value = null
+            try {
+                val destination = File(app.cacheDir, "recovery/photok_cloud_restore.zip")
+                mutableDownloadedBackup.value = coordinator.downloadLatestBackup(accessToken, destination)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                mutableError.value = error.localizedMessage ?: "Google Drive backup could not be downloaded."
+                Timber.w(error, "Cloud backup download failed")
+            } finally {
+                mutableIsDownloading.value = false
+            }
+        }
+    }
+
+    fun clearDownloadedBackup() {
+        mutableDownloadedBackup.value = null
     }
 
     fun clearError() {
