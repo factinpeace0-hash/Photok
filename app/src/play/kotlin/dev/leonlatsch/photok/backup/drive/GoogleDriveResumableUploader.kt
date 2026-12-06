@@ -135,6 +135,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         validateSessionUri(session.uri)
         val connection = URL(session.uri).openConnection() as HttpURLConnection
         try {
+            connection.instanceFollowRedirects = false
             connection.requestMethod = "PUT"
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = CONNECT_TIMEOUT_MS
@@ -197,6 +198,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 val connection = URL(session.uri).openConnection() as HttpURLConnection
                 val responseCode: Int
                 try {
+                    connection.instanceFollowRedirects = false
                     connection.requestMethod = "PUT"
                     connection.connectTimeout = CONNECT_TIMEOUT_MS
                     connection.readTimeout = CONNECT_TIMEOUT_MS
