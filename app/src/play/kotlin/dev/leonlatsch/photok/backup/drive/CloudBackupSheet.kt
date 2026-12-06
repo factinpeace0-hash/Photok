@@ -67,6 +67,7 @@ fun CloudBackupSheet(
     val photos by viewModel.photos.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val hasRecoverableBackup by viewModel.hasRecoverableBackup.collectAsState()
+    val backupError by viewModel.error.collectAsState()
     var mode by remember { mutableStateOf(BackupMode.All) }
     var selectedIds by remember(photos) { mutableStateOf(emptySet<String>()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
@@ -240,13 +241,14 @@ fun CloudBackupSheet(
                 }
             }
 
-            authorizationError?.let {
+            (authorizationError ?: backupError)?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
 
             Button(
                 onClick = {
                     authorizationError = null
+                    viewModel.clearError()
                     val resume = hasRecoverableBackup
                     continueWithAuthorization(resume)
                 },
