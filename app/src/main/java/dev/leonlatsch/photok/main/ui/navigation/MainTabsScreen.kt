@@ -46,6 +46,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -242,26 +243,30 @@ fun MainTabsScreen(homeTab: MainTab) {
                 .background(MaterialTheme.colorScheme.background)
                 .nestedScroll(menuScrollConnection),
         ) {
-                NavDisplay(
-                    entries = selectedEntries,
-                    sceneStrategies = listOf(
-                        ImageViewerOverlaySceneStrategy(),
-                        SinglePaneSceneStrategy(),
-                    ),
-                    onBack = tabNavigator::goBack,
-                    modifier = Modifier.fillMaxSize(),
-                    // Cross-fade whole pages instead of translating two independent
-                    // Scaffold top bars through each other during navigation.
-                    transitionSpec = {
-                        tabTransition(initialState, targetState)
-                    },
-                    popTransitionSpec = {
-                        tabTransition(initialState, targetState)
-                    },
-                    predictivePopTransitionSpec = {
-                        tabTransition(initialState, targetState)
-                    },
-                )
+                // Recreate NavDisplay per tab so a stale/interrupted scene transition from one tab
+                // (observed: first click after leaving Settings) can never keep the old tab on screen.
+                key(selectedTab) {
+                    NavDisplay(
+                        entries = selectedEntries,
+                        sceneStrategies = listOf(
+                            ImageViewerOverlaySceneStrategy(),
+                            SinglePaneSceneStrategy(),
+                        ),
+                        onBack = tabNavigator::goBack,
+                        modifier = Modifier.fillMaxSize(),
+                        // Cross-fade whole pages instead of translating two independent
+                        // Scaffold top bars through each other during navigation.
+                        transitionSpec = {
+                            tabTransition(initialState, targetState)
+                        },
+                        popTransitionSpec = {
+                            tabTransition(initialState, targetState)
+                        },
+                        predictivePopTransitionSpec = {
+                            tabTransition(initialState, targetState)
+                        },
+                    )
+                }
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
                 AnimatedVisibility(
