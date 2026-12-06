@@ -141,7 +141,7 @@ internal fun ImageViewerFilmstrip(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val edgePadding = ((maxWidth - FilmstripSlotWidth) / 2).coerceAtLeast(0.dp)
+        val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
 
         LaunchedEffect(currentPageIndex, isUserScrubbing, visible, items.size, maxWidth) {
             if (!visible || isUserScrubbing || currentPageIndex !in items.indices) {
