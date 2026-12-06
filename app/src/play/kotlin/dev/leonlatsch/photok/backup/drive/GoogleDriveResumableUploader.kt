@@ -70,7 +70,10 @@ class GoogleDriveResumableUploader @Inject constructor() {
         }
         val connection = URL(endpoint).openConnection() as HttpURLConnection
         try {
-            connection.requestMethod = if (existingDriveFileId.isNullOrBlank()) "POST" else "PATCH"
+            connection.requestMethod = "POST"
+            if (!existingDriveFileId.isNullOrBlank()) {
+                connection.setRequestProperty("X-HTTP-Method-Override", "PATCH")
+            }
             connection.connectTimeout = CONNECT_TIMEOUT_MS
             connection.readTimeout = CONNECT_TIMEOUT_MS
             connection.doOutput = true
