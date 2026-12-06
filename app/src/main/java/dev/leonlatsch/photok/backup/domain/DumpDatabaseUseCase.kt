@@ -46,10 +46,13 @@ class DumpDatabaseUseCase @Inject constructor(
         val photos = photoRepository.findAllPhotosByImportDateDesc()
             .filter { selectedPhotoUuids == null || it.uuid in selectedPhotoUuids }
             .map { it.toBackup() }
-        val albums = albumRepository.getAlbums().map { it.toBackup() }
-        val albumPhotoLinks = albumRepository.getAllAlbumPhotoLinks()
+        val selectedAlbumPhotoLinks = albumRepository.getAllAlbumPhotoLinks()
             .filter { selectedPhotoUuids == null || it.photoUUID in selectedPhotoUuids }
+        val selectedAlbumUuids = selectedAlbumPhotoLinks.map { it.albumUUID }.toSet()
+        val albums = albumRepository.getAlbums()
+            .filter { selectedPhotoUuids == null || it.uuid in selectedAlbumUuids }
             .map { it.toBackup() }
+        val albumPhotoLinks = selectedAlbumPhotoLinks.map { it.toBackup() }
 
         when (version) {
             LEGACY_BACKUP_VERSION -> {
