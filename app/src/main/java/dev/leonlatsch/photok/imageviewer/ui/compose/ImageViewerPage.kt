@@ -30,6 +30,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -51,10 +53,10 @@ import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
@@ -66,6 +68,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.CornerRadius
@@ -240,7 +243,7 @@ fun BoxScope.ImageViewerVideoPage(
 
     val sliderOffset = when {
         LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE -> 20.dp
-        uiState.items.size > 1 -> 144.dp
+        uiState.items.size > 1 -> 128.dp
         else -> 110.dp
     }
 
@@ -278,13 +281,20 @@ fun BoxScope.ImageViewerVideoPage(
             }
         }
 
+        val currentPlaybackSpeed = ViewerPlaybackSpeedOptions.firstOrNull {
+            it == uiState.videoPlaybackSpeed
+        } ?: 1f
+        val currentPlaybackSpeedIndex = ViewerPlaybackSpeedOptions.indexOf(currentPlaybackSpeed)
+        val nextPlaybackSpeed = ViewerPlaybackSpeedOptions[
+            (currentPlaybackSpeedIndex + 1) % ViewerPlaybackSpeedOptions.size
+        ]
         var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
 
         GlassPopupSurface(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .height(56.dp),
+                .height(52.dp),
             shape = CircleShape,
         ) {
             Row(
@@ -296,11 +306,17 @@ fun BoxScope.ImageViewerVideoPage(
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
             ) { isPlaying ->
                 val icon = if (isPlaying) {
-                    R.drawable.media3_icon_pause
+                    R.drawable.ic_viewer_pause
                 } else {
-                    R.drawable.media3_icon_play
+                    R.drawable.ic_viewer_play
                 }
-                IconButton(
+                VideoTransportIconButton(
+                    icon = icon,
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.video_player_pause else R.string.video_player_play
+                    ),
+                    enabled = player != null &&
+                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
                     onClick = {
                         if (isPlaying) {
                             player?.pause()
@@ -311,15 +327,7 @@ fun BoxScope.ImageViewerVideoPage(
                             player?.play()
                         }
                     },
-                    enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE)
-                ) {
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = stringResource(
-                            if (isPlaying) R.string.video_player_pause else R.string.video_player_play
-                        ),
-                    )
-                }
+                )
             }
 
             IosVideoScrubber(
@@ -340,24 +348,11 @@ fun BoxScope.ImageViewerVideoPage(
                 },
                 modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
             )
-            androidx.compose.material3.Text(
-                text = when (uiState.videoPlaybackSpeed) {
-                    1f -> "1x"
-                    1.5f -> "1.5x"
-                    2f -> "2.0x"
-                    0.5f -> "0.5x"
-                    else -> "1x"
+            VideoTransportSpeedButton(
+                label = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
+                onClick = {
+                    handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(nextPlaybackSpeed))
                 },
-                fontSize = 11.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable {
-                        val speeds = listOf(1f, 1.5f, 2f, 0.5f)
-                        val index = speeds.indexOf(uiState.videoPlaybackSpeed).let { if (it < 0) 0 else it }
-                        handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(speeds[(index + 1) % speeds.size]))
-                    }
-                    .padding(horizontal = 8.dp, vertical = 10.dp),
             )
 
             AnimatedContent(
@@ -365,27 +360,81 @@ fun BoxScope.ImageViewerVideoPage(
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
             ) { isMute ->
                 val icon = if (isMute) {
-                    R.drawable.media3_icon_volume_off
+                    R.drawable.ic_viewer_volume_off
                 } else {
-                    R.drawable.media3_icon_volume_up
+                    R.drawable.ic_viewer_volume
                 }
-                IconButton(
+                VideoTransportIconButton(
+                    icon = icon,
+                    contentDescription = stringResource(
+                        if (isMute) R.string.video_player_unmute else R.string.video_player_mute
+                    ),
+                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
                     onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
-                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME)
-                ) {
-                    Icon(
-                        painter = painterResource(icon),
-                        contentDescription = stringResource(
-                            if (isMute) R.string.video_player_unmute else R.string.video_player_mute
-                        )
-                    )
-                }
+                )
             }
             }
         }
 
     }
 
+}
+
+@Composable
+private fun VideoTransportIconButton(
+    icon: Int,
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = contentDescription,
+            tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
+
+@Composable
+private fun VideoTransportSpeedButton(
+    label: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = Role.Button,
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            maxLines = 1,
+        )
+    }
 }
 
 @Composable
@@ -405,7 +454,7 @@ private fun IosVideoScrubber(
         label = "video-scrubber-track",
     )
     val thumbHeight by animateDpAsState(
-        targetValue = if (dragging) 30.dp else 0.dp,
+        targetValue = if (dragging) 30.dp else 22.dp,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "video-scrubber-thumb",
     )
@@ -452,17 +501,15 @@ private fun IosVideoScrubber(
             size = Size(size.width * fraction, h),
             cornerRadius = CornerRadius(h / 2f),
         )
-        if (dragging) {
-            val thumbWidth = 4.dp.toPx()
-            val thumbH = thumbHeight.toPx()
-            val x = (size.width * fraction - thumbWidth / 2f).coerceIn(0f, (size.width - thumbWidth).coerceAtLeast(0f))
-            drawRoundRect(
-                color = Color.White,
-                topLeft = Offset(x, (size.height - thumbH) / 2f),
-                size = Size(thumbWidth, thumbH),
-                cornerRadius = CornerRadius(thumbWidth / 2f),
-            )
-        }
+        val thumbWidth = 3.dp.toPx()
+        val thumbH = thumbHeight.toPx()
+        val x = (size.width * fraction - thumbWidth / 2f).coerceIn(0f, (size.width - thumbWidth).coerceAtLeast(0f))
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset(x, (size.height - thumbH) / 2f),
+            size = Size(thumbWidth, thumbH),
+            cornerRadius = CornerRadius(thumbWidth / 2f),
+        )
     }
 }
 

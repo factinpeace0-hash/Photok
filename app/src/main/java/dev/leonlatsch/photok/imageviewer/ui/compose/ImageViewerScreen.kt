@@ -419,9 +419,10 @@ fun ImageViewerScreen(
                 return@LaunchedEffect
             }
 
-            if (uiState.videoPlaybackSpeed > 0f) {
-                player?.setPlaybackSpeed(uiState.videoPlaybackSpeed)
-            }
+            val activePlaybackSpeed = ViewerPlaybackSpeedOptions.firstOrNull {
+                it == uiState.videoPlaybackSpeed
+            } ?: 1f
+            player?.setPlaybackSpeed(activePlaybackSpeed)
         }
 
         // Auto hide controls after 5 seconds of playing

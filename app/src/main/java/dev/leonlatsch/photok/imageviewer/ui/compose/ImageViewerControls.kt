@@ -62,7 +62,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -272,7 +271,7 @@ fun ImageViewerControls(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         ViewerGlassTextPill(
-                            text = currentItem?.photo?.size?.toViewerFileSize() ?: "0.0 MB",
+                            text = currentItem?.photo?.size?.toViewerFileSize() ?: "0 B",
                         )
 
                         Row(
@@ -312,7 +311,7 @@ fun ImageViewerControls(
                                         iconSize = 15.dp,
                                     )
                                     ViewerCapsuleIconButton(
-                                        icon = R.drawable.ic_expand_more,
+                                        icon = R.drawable.ic_viewer_chevron_down,
                                         contentDescription = stringResource(R.string.common_more),
                                         onClick = {
                                             handleUiEvent(
@@ -333,7 +332,7 @@ fun ImageViewerControls(
                                 shape = CircleShape,
                             ) {
                                 ViewerCapsuleIconButton(
-                                    icon = R.drawable.ic_image,
+                                    icon = R.drawable.ic_info,
                                     contentDescription = stringResource(R.string.view_photo_detail_title),
                                     onClick = {
                                         handleUiEvent(
@@ -343,7 +342,7 @@ fun ImageViewerControls(
                                         )
                                     },
                                     size = 34.dp,
-                                    iconSize = 14.dp,
+                                    iconSize = 18.dp,
                                 )
                             }
                         }
@@ -359,7 +358,7 @@ fun ImageViewerControls(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "${videoPosition.toVideoTime()}/${videoDuration.toVideoTime()}",
+                                        text = "${videoPosition.coerceIn(0L, videoDuration.coerceAtLeast(0L)).toVideoTime()}/${videoDuration.coerceAtLeast(0L).toVideoTime()}",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -449,7 +448,7 @@ fun ImageViewerControls(
                                 },
                             )
                             ViewerCapsuleIconButton(
-                                icon = R.drawable.ic_tune,
+                                icon = R.drawable.ic_viewer_sliders,
                                 contentDescription = stringResource(R.string.common_more),
                                 onClick = {
                                     handleUiEvent(
@@ -463,7 +462,7 @@ fun ImageViewerControls(
                     }
 
                     ViewerGlassIconButton(
-                        icon = R.drawable.ic_delete,
+                        icon = R.drawable.ic_viewer_trash,
                         contentDescription = stringResource(R.string.common_delete),
                         onClick = {
                             handleUiEvent(
@@ -543,15 +542,21 @@ private fun ViewerGlassIconButton(
         shape = CircleShape,
         interactionSource = interactionSource,
     ) {
-        IconButton(
-            onClick = onClick,
-            modifier = Modifier.size(46.dp),
-            interactionSource = interactionSource,
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(21.dp),
             )
         }
     }
@@ -640,12 +645,20 @@ private fun Long.toViewerFileSize(): String {
     }
 }
 
-private val PlaybackSpeedOptions = listOf(
+internal val ViewerViewerPlaybackSpeedOptions = listOf(
     1f,
     1.5f,
     2f,
     0.5f,
 )
+
+internal fun Float.toViewerPlaybackSpeedLabel(): String = when (this) {
+    1f -> "1x"
+    1.5f -> "1.5x"
+    2f -> "2.0x"
+    0.5f -> "0.5x"
+    else -> "1x"
+}
 
 @Composable
 private fun MoreMenu(
@@ -788,11 +801,11 @@ private fun MoreMenu(
                 expanded = showPlaybackSpeed,
                 onDismissRequest = { showPlaybackSpeed = false },
             ) {
-                for (option in PlaybackSpeedOptions) {
+                for (option in ViewerPlaybackSpeedOptions) {
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = "${option}x",
+                                text = option.toViewerPlaybackSpeedLabel(),
                             )
                         },
                         trailingIcon = {
@@ -810,7 +823,7 @@ private fun MoreMenu(
                         },
                         onClick = {
                             handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(option))
-                            Dialogs.showShortToast(context, "$playbackSpeedText ${option}x")
+                            Dialogs.showShortToast(context, "$playbackSpeedText ${option.toViewerPlaybackSpeedLabel()}")
                             showPlaybackSpeed = false
                         }
                     )
