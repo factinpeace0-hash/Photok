@@ -35,8 +35,15 @@ import javax.inject.Singleton
  * photo metadata, album definitions and album-to-photo links. For selected backups only the
  * selected photo records and their album links are included.
  */
+data class BackupSelectionSummary(
+    val photos: List<dev.leonlatsch.photok.model.database.entity.Photo>,
+    val totalBytes: Long,
+    val photoCount: Int,
+    val videoCount: Int,
+)
+
 @Singleton
-data class BackupSelectionSummary(\n    val photos: List<dev.leonlatsch.photok.model.database.entity.Photo>,\n    val totalBytes: Long,\n    val photoCount: Int,\n    val videoCount: Int,\n)\n\nclass CloudBackupArchiveBuilder @Inject constructor(
+class CloudBackupArchiveBuilder @Inject constructor(
     private val app: Application,
     private val photoRepository: PhotoRepository,
     private val backupStrategy: BackupStrategyImpl,
