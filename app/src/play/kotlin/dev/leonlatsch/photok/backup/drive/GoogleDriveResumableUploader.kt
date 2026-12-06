@@ -26,6 +26,7 @@ import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -107,7 +108,9 @@ class GoogleDriveResumableUploader @Inject constructor() {
             val metadata = JSONObject()
                 .put("name", archive.name)
                 .put("mimeType", ARCHIVE_MIME_TYPE)
-            connection.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
+            val metadataBytes = metadata.toString().toByteArray(Charsets.UTF_8)
+            connection.setFixedLengthStreamingMode(metadataBytes.size)
+            connection.outputStream.use { it.write(metadataBytes) }
 
             val code = connection.responseCode
             if (code !in 200..299) throw httpError(connection, code, "Could not start Drive upload")
@@ -137,7 +140,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
             connection.readTimeout = CONNECT_TIMEOUT_MS
             connection.doOutput = true
             connection.setRequestProperty("Authorization", "Bearer $accessToken")
-            connection.setRequestProperty("Content-Length", "0")
+            connection.setFixedLengthStreamingMode(0)
             connection.setRequestProperty("Content-Range", "bytes */${session.totalBytes}")
 
             val code = connection.responseCode
@@ -163,10 +166,24 @@ class GoogleDriveResumableUploader @Inject constructor() {
         }
         validateSessionUri(session.uri)
 
+        val expectedMd5 = archive.inputStream().use { input ->
+            val digest = MessageDigest.getInstance("MD5")
+            val digestBuffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = input.read(digestBuffer)
+                if (count < 0) break
+                digest.update(digestBuffer, 0, count)
+            }
+            digest.digest().joinToString("") { "%02x".format(it) }
+        }
         var offset = when (val status = queryStatus(session, accessToken)) {
             is Status.Incomplete -> status.nextByte
-            is Status.Complete -> return@withContext status.result
+            is Status.Complete -> {
+                verifyChecksum(expectedMd5, status.result)
+                return@withContext status.result
+            }
         }.coerceIn(0L, session.totalBytes)
+        var stagnantResponses = 0
 
         onProgress(offset, session.totalBytes)
 
@@ -186,7 +203,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
                     connection.doOutput = true
                     connection.setRequestProperty("Authorization", "Bearer $accessToken")
                     connection.setRequestProperty("Content-Type", ARCHIVE_MIME_TYPE)
-                    connection.setRequestProperty("Content-Length", count.toString())
+                    connection.setFixedLengthStreamingMode(count)
                     connection.setRequestProperty(
                         "Content-Range",
                         "bytes $offset-${offset + count - 1}/${session.totalBytes}",
@@ -197,16 +214,25 @@ class GoogleDriveResumableUploader @Inject constructor() {
                     when (responseCode) {
                         200, 201 -> {
                             val result = parseResult(connection, session)
+                            verifyChecksum(expectedMd5, result)
                             onProgress(session.totalBytes, session.totalBytes)
                             return@withContext result
                         }
                         308 -> {
                             val serverOffset = nextByte(connection.getHeaderField("Range"))
-                            if (serverOffset <= offset && serverOffset < session.totalBytes) {
-                                throw IOException("Drive did not advance the resumable upload.")
+                            if (serverOffset < offset) {
+                                throw IOException("Drive returned an upload offset older than the confirmed checkpoint.")
                             }
-                            offset = serverOffset.coerceAtMost(session.totalBytes)
-                            onProgress(offset, session.totalBytes)
+                            if (serverOffset == offset && serverOffset < session.totalBytes) {
+                                stagnantResponses++
+                                if (stagnantResponses > MAX_STAGNANT_CHUNKS) {
+                                    throw IOException("Drive did not accept the next upload chunk.")
+                                }
+                            } else {
+                                stagnantResponses = 0
+                                offset = serverOffset.coerceAtMost(session.totalBytes)
+                                onProgress(offset, session.totalBytes)
+                            }
                         }
                         404, 410 -> throw UploadSessionExpiredException()
                         else -> throw httpError(connection, responseCode, "Drive chunk upload failed")
@@ -218,8 +244,15 @@ class GoogleDriveResumableUploader @Inject constructor() {
         }
 
         when (val status = queryStatus(session, accessToken)) {
-            is Status.Complete -> status.result
+            is Status.Complete -> status.result.also { verifyChecksum(expectedMd5, it) }
             is Status.Incomplete -> throw IOException("Drive has not confirmed the complete backup.")
+        }
+    }
+
+    private fun verifyChecksum(expectedMd5: String, result: Result) {
+        val remoteMd5 = result.md5Checksum ?: return
+        if (!remoteMd5.equals(expectedMd5, ignoreCase = true)) {
+            throw IOException("Google Drive checksum verification failed.")
         }
     }
 
@@ -278,6 +311,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         const val BACKUP_FILE_NAME = "photok_cloud_backup.zip"
         private const val ARCHIVE_MIME_TYPE = "application/zip"
         private const val CHUNK_SIZE = 8 * 1024 * 1024
+        private const val MAX_STAGNANT_CHUNKS = 3
         private const val CONNECT_TIMEOUT_MS = 30_000
     }
 }
