@@ -188,7 +188,6 @@ fun BoxScope.ImageViewerImagePage(
 }
 
 
-@androidx.annotation.OptIn(UnstableApi::class)
 private fun Modifier.videoRimSurface(
     shape: Shape,
     elevation: androidx.compose.ui.unit.Dp,
@@ -217,6 +216,7 @@ private fun Modifier.videoRimSurface(
         shape = shape,
     )
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun BoxScope.ImageViewerVideoPage(
     item: ImageViewerItem.Video,
