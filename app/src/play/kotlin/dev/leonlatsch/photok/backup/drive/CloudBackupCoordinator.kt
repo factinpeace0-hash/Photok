@@ -76,6 +76,7 @@ class CloudBackupCoordinator @Inject constructor(
             }
             mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
 
+            var uncheckpointedArchive: java.io.File? = null
             try {
                 val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
                     mutableProgress.value = mutableProgress.value.copy(
@@ -84,6 +85,7 @@ class CloudBackupCoordinator @Inject constructor(
                         totalItems = total,
                     )
                 }
+                uncheckpointedArchive = archive
                 val targetDriveFileId =
                     existingDriveFileId ?: uploader.findExistingBackupFileId(accessToken)
                 val session = uploader.createSession(archive, accessToken, targetDriveFileId)
@@ -98,12 +100,14 @@ class CloudBackupCoordinator @Inject constructor(
                 )
                 return transfer(session, archive, accessToken)
             } catch (cancelled: CancellationException) {
+                if (checkpointStore.read() == null) uncheckpointedArchive?.delete()
                 mutableProgress.value = mutableProgress.value.copy(
                     stage = CloudBackupProgress.Stage.Paused,
                     message = "Backup paused. You can resume it later.",
                 )
                 throw cancelled
             } catch (error: Exception) {
+                if (checkpointStore.read() == null) uncheckpointedArchive?.delete()
                 mutableProgress.value = mutableProgress.value.copy(
                     stage = CloudBackupProgress.Stage.Paused,
                     message = error.message ?: "Backup paused. Your progress is saved.",
