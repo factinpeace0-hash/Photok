@@ -1,0 +1,306 @@
+/*
+ *   Copyright 2020–2026 Leon Latsch
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package dev.leonlatsch.photok.backup.drive
+
+import android.app.Activity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import dev.leonlatsch.photok.model.database.entity.Photo
+
+@Composable
+fun CloudBackupSheet(
+    onDismissRequest: () -> Unit,
+    viewModel: CloudBackupViewModel = hiltViewModel(),
+) {
+    val context = LocalContext.current
+    val photos by viewModel.photos.collectAsState()
+    val progress by viewModel.progress.collectAsState()
+    var mode by remember { mutableStateOf(BackupMode.All) }
+    var selectedIds by remember(photos) { mutableStateOf(photos.map { it.uuid }.toSet()) }
+    var authorizationError by remember { mutableStateOf<String?>(null) }
+
+    fun continueWithAuthorization(resume: Boolean) {
+        val activity = context as? Activity ?: run {
+            authorizationError = "Could not open Google account selection."
+            return
+        }
+        val authorization = GoogleDriveAuthorization()
+        authorization.authorize(activity)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val pendingIntent = result.pendingIntent
+                    if (pendingIntent == null) {
+                        authorizationError = "Google authorization could not be started."
+                    } else {
+                        authorizationLauncherHolder.launch(
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
+                        )
+                    }
+                } else {
+                    val token = result.accessToken
+                    if (token.isNullOrBlank()) {
+                        authorizationError = "Google did not provide an access token."
+                    } else if (resume) {
+                        viewModel.resume(token)
+                    } else {
+                        viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                authorizationError = error.localizedMessage ?: "Google Drive authorization failed."
+            }
+    }
+
+    val authorizationLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        runCatching {
+            GoogleDriveAuthorization().resultFromIntent(context, result.data)
+        }.onSuccess { authorization ->
+            val token = authorization.accessToken
+            if (token.isNullOrBlank()) {
+                authorizationError = "Google did not provide an access token."
+            } else if (viewModel.hasRecoverableBackup && progress.stage == CloudBackupProgress.Stage.Paused) {
+                viewModel.resume(token)
+            } else {
+                viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
+            }
+        }.onFailure { error ->
+            authorizationError = error.localizedMessage ?: "Google Drive authorization was canceled."
+        }
+    }
+
+    // The launcher is assigned before any user interaction.
+    authorizationLauncherHolder = authorizationLauncher
+
+    val selectedPhotos = if (mode == BackupMode.All) photos else photos.filter { it.uuid in selectedIds }
+    val totalBytes = selectedPhotos.sumOf { it.size.coerceAtLeast(0L) }
+    val canStart = selectedPhotos.isNotEmpty() && progress.stage !in setOf(
+        CloudBackupProgress.Stage.Preparing,
+        CloudBackupProgress.Stage.Uploading,
+    )
+
+    ModalBottomSheet(onDismissRequest = onDismissRequest) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Photok Cloud Backup", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Encrypted, private and ready to restore with your albums and file details.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+
+            Card(shape = RoundedCornerShape(22.dp)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Choose what to back up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    BackupMode.entries.forEach { option ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = mode == option, onClick = { mode = option })
+                            Column(Modifier.weight(1f)) {
+                                Text(if (option == BackupMode.All) "All files" else "Selected files", fontWeight = FontWeight.Medium)
+                                Text(
+                                    if (option == BackupMode.All) "Back up your complete Photok library"
+                                    else "Choose specific photos and videos",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Total data", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatBackupBytes(totalBytes), fontWeight = FontWeight.SemiBold)
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${selectedPhotos.count { !it.type.isVideo }} photos · ${selectedPhotos.count { it.type.isVideo }} videos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("${selectedPhotos.size} files", style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+
+            if (mode == BackupMode.Selected) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Select files", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    OutlinedButton(onClick = {
+                        selectedIds = if (selectedIds.size == photos.size) emptySet() else photos.map { it.uuid }.toSet()
+                    }) {
+                        Text(if (selectedIds.size == photos.size) "Clear" else "Select all")
+                    }
+                }
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    items(photos, key = { it.uuid }) { photo ->
+                        BackupFileRow(
+                            photo = photo,
+                            checked = photo.uuid in selectedIds,
+                            onCheckedChange = { checked ->
+                                selectedIds = if (checked) selectedIds + photo.uuid else selectedIds - photo.uuid
+                            },
+                        )
+                    }
+                }
+            }
+
+            if (progress.stage in setOf(CloudBackupProgress.Stage.Preparing, CloudBackupProgress.Stage.Uploading, CloudBackupProgress.Stage.Paused, CloudBackupProgress.Stage.Complete)) {
+                Card(shape = RoundedCornerShape(22.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                when (progress.stage) {
+                                    CloudBackupProgress.Stage.Preparing -> "Preparing backup"
+                                    CloudBackupProgress.Stage.Uploading -> "Uploading to Google Drive"
+                                    CloudBackupProgress.Stage.Paused -> "Backup paused"
+                                    CloudBackupProgress.Stage.Complete -> "Backup complete"
+                                    else -> "Backup"
+                                },
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (progress.stage == CloudBackupProgress.Stage.Uploading) {
+                                Text("${(progress.fraction * 100).toInt()}%")
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { if (progress.stage == CloudBackupProgress.Stage.Preparing) {
+                                if (progress.totalItems > 0) progress.completedItems.toFloat() / progress.totalItems else 0f
+                            } else progress.fraction },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            progress.message ?: if (progress.stage == CloudBackupProgress.Stage.Uploading) {
+                                "${formatBackupBytes(progress.completedBytes)} of ${formatBackupBytes(progress.totalBytes)}"
+                            } else if (progress.stage == CloudBackupProgress.Stage.Preparing) {
+                                "${progress.completedItems} of ${progress.totalItems} files prepared"
+                            } else "Your encrypted backup is stored in Google Drive.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            authorizationError?.let {
+                Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Button(
+                onClick = {
+                    authorizationError = null
+                    val resume = progress.stage == CloudBackupProgress.Stage.Paused && viewModel.hasRecoverableBackup
+                    continueWithAuthorization(resume)
+                },
+                enabled = canStart,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    when {
+                        progress.stage == CloudBackupProgress.Stage.Paused && viewModel.hasRecoverableBackup -> "Resume backup"
+                        progress.stage == CloudBackupProgress.Stage.Complete -> "Create another backup"
+                        else -> "Choose Google account & back up"
+                    },
+                )
+            }
+            Spacer(Modifier.size(12.dp))
+        }
+    }
+}
+
+@Composable
+private fun BackupFileRow(
+    photo: Photo,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        onClick = { onCheckedChange(!checked) },
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Checkbox(checked = checked, onCheckedChange = onCheckedChange)
+            Column(Modifier.weight(1f)) {
+                Text(photo.fileName, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    if (photo.type.isVideo) "Video · ${formatBackupBytes(photo.size)}" else "Photo · ${formatBackupBytes(photo.size)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+private enum class BackupMode { All, Selected }
+
+private fun formatBackupBytes(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var index = -1
+    do {
+        value /= 1024.0
+        index++
+    } while (value >= 1024.0 && index < units.lastIndex)
+    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[index])
+}
+
+private lateinit var authorizationLauncherHolder: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
