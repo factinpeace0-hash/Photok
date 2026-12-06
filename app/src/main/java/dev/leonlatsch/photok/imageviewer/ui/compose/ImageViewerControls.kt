@@ -78,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
@@ -120,7 +121,7 @@ fun ImageViewerControls(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onScrubPage: (Int) -> Unit = onSelectPage,
-    videoPosition: Long = 0L,
+    videoPosition: () -> Long = { 0L },
     videoDuration: Long = 0L,
     onSeekVideo: (Long) -> Unit = {},
 ) {
@@ -266,6 +267,7 @@ fun ImageViewerControls(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .zIndex(1f)
                             .padding(start = 24.dp, end = 24.dp, top = 11.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -358,7 +360,7 @@ fun ImageViewerControls(
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        text = "${videoPosition.coerceIn(0L, videoDuration.coerceAtLeast(0L)).toVideoTime()}/${videoDuration.coerceAtLeast(0L).toVideoTime()}",
+                                        text = "${videoPosition().coerceIn(0L, videoDuration.coerceAtLeast(0L)).toVideoTime()}/${videoDuration.coerceAtLeast(0L).toVideoTime()}",
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,

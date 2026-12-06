@@ -23,8 +23,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -259,16 +257,6 @@ fun BoxScope.ImageViewerVideoPage(
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
     ) {
-        val safePosition by remember(isCurrentItem) {
-            derivedStateOf {
-                if (isCurrentItem) {
-                    exoPlayerState.position.coerceAtMost(exoPlayerState.duration)
-                } else {
-                    0L
-                }
-            }
-        }
-
         val safeDuration by remember(isCurrentItem) {
             derivedStateOf {
                 if (isCurrentItem) {
@@ -320,7 +308,9 @@ fun BoxScope.ImageViewerVideoPage(
             )
 
             IosVideoScrubber(
-                position = safePosition,
+                position = {
+                    if (isCurrentItem) exoPlayerState.position.coerceAtMost(exoPlayerState.duration) else 0L
+                },
                 duration = safeDuration,
                 enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
                 onScrubStart = {
@@ -419,7 +409,7 @@ private fun VideoTransportSpeedButton(
 
 @Composable
 private fun IosVideoScrubber(
-    position: Long,
+    position: () -> Long,
     duration: Long,
     enabled: Boolean,
     onScrubStart: () -> Unit,
@@ -428,16 +418,7 @@ private fun IosVideoScrubber(
     modifier: Modifier = Modifier,
 ) {
     var dragging by remember { mutableStateOf(false) }
-    val trackHeight by animateDpAsState(
-        targetValue = if (dragging) 7.dp else 5.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
-        label = "video-scrubber-track",
-    )
-    val thumbHeight by animateDpAsState(
-        targetValue = if (dragging) 30.dp else 22.dp,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
-        label = "video-scrubber-thumb",
-    )
+    val currentPosition = position()
     Canvas(
         modifier = modifier
             .height(36.dp)
@@ -466,8 +447,8 @@ private fun IosVideoScrubber(
                 }
             },
     ) {
-        val h = trackHeight.toPx()
-        val fraction = if (duration > 0L) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        val h = 3.dp.toPx()
+        val fraction = if (duration > 0L) (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
         val top = (size.height - h) / 2f
         drawRoundRect(
             color = Color.White.copy(alpha = 0.36f),
@@ -481,15 +462,7 @@ private fun IosVideoScrubber(
             size = Size(size.width * fraction, h),
             cornerRadius = CornerRadius(h / 2f),
         )
-        val thumbWidth = 3.dp.toPx()
-        val thumbH = thumbHeight.toPx()
-        val x = (size.width * fraction - thumbWidth / 2f).coerceIn(0f, (size.width - thumbWidth).coerceAtLeast(0f))
-        drawRoundRect(
-            color = Color.White,
-            topLeft = Offset(x, (size.height - thumbH) / 2f),
-            size = Size(thumbWidth, thumbH),
-            cornerRadius = CornerRadius(thumbWidth / 2f),
-        )
+
     }
 }
 

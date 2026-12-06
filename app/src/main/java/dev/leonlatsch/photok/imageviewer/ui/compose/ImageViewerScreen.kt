@@ -397,7 +397,7 @@ fun ImageViewerScreen(
             ) {
                 val position = runCatching { player?.currentPosition }.getOrNull() ?: break
                 exoPlayerState.position = position
-                delay(50L)
+                delay(100L)
             }
         }
 
@@ -591,7 +591,7 @@ fun ImageViewerScreen(
                                     pagerState.scrollToPage(index)
                                 }
                             },
-                            videoPosition = exoPlayerState.position,
+                            videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,
                             onSeekVideo = { position -> player?.seekTo(position) },
                             handleUiEvent = handleUiEvent,
