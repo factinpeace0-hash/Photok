@@ -16,6 +16,8 @@
 
 package dev.leonlatsch.photok.backup.drive
 
+import android.app.Application
+import java.io.File
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
