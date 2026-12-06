@@ -112,6 +112,7 @@ fun CloudBackupSheet(
                 viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
             }
         }.onFailure { error ->
+            restoreRequested = false
             authorizationError = error.localizedMessage ?: "Google Drive authorization was canceled."
         }
     }
@@ -137,6 +138,7 @@ fun CloudBackupSheet(
                     if (token.isNullOrBlank()) {
                         authorizationError = "Google did not provide an access token."
                     } else if (restore) {
+                        restoreRequested = false
                         viewModel.downloadLatestBackup(token)
                     } else if (resume) {
                         viewModel.resume(token)
@@ -146,6 +148,7 @@ fun CloudBackupSheet(
                 }
             }
             .addOnFailureListener { error ->
+                restoreRequested = false
                 authorizationError = error.localizedMessage ?: "Google Drive authorization failed."
             }
     }
