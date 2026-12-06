@@ -68,7 +68,7 @@ fun CloudBackupSheet(
     val progress by viewModel.progress.collectAsState()
     val hasRecoverableBackup by viewModel.hasRecoverableBackup.collectAsState()
     var mode by remember { mutableStateOf(BackupMode.All) }
-    var selectedIds by remember(photos) { mutableStateOf(photos.map { it.uuid }.toSet()) }
+    var selectedIds by remember(photos) { mutableStateOf(emptySet<String>()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
 
     val authorizationLauncher = rememberLauncherForActivityResult(
@@ -124,7 +124,7 @@ fun CloudBackupSheet(
 
     val selectedPhotos = if (mode == BackupMode.All) photos else photos.filter { it.uuid in selectedIds }
     val totalBytes = selectedPhotos.sumOf { it.size.coerceAtLeast(0L) }
-    val canStart = selectedPhotos.isNotEmpty() && progress.stage !in setOf(
+    val canStart = (hasRecoverableBackup || selectedPhotos.isNotEmpty()) && progress.stage !in setOf(
         CloudBackupProgress.Stage.Preparing,
         CloudBackupProgress.Stage.Uploading,
     )
@@ -148,7 +148,15 @@ fun CloudBackupSheet(
                     Text("Choose what to back up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     BackupMode.entries.forEach { option ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            RadioButton(selected = mode == option, onClick = { mode = option })
+                            RadioButton(
+                                selected = mode == option,
+                                onClick = {
+                                    mode = option
+                                    if (option == BackupMode.Selected && selectedIds.isEmpty()) {
+                                        selectedIds = emptySet()
+                                    }
+                                },
+                            )
                             Column(Modifier.weight(1f)) {
                                 Text(if (option == BackupMode.All) "All files" else "Selected files", fontWeight = FontWeight.Medium)
                                 Text(
