@@ -55,6 +55,25 @@ jobs:
       - name: Build
         run: bundle exec fastlane build_foss
 
+  # Compile Play-only sources in fork PRs without the private upstream submodule.
+  # This validates Google Drive backup code even when the upstream Play jobs are unavailable.
+  play-source-build:
+    if: github.event_name == 'pull_request' && github.repository != 'leonlatsch/Photok'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6.1.0
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - name: Compile Play debug variant
+        run: ./gradlew :app:assemblePlayDebug --stacktrace
+
   play-test:
     runs-on: ubuntu-latest
     # forked PRs have no access to the submodule deploy key, so skip them
