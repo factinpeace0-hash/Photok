@@ -32,7 +32,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.Canvas
@@ -97,6 +96,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.absoluteValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -203,9 +204,6 @@ fun MainMenu(
                         // Only the liquid indicator owns a long-press. A regular tap remains with
                         // the tab's clickable and doesn't start a drag.
                         if (!isPressingIndicator) return@awaitEachGesture
-                        val longPress = awaitLongPressOrCancellation(down.id)
-                            ?: return@awaitEachGesture
-
                         val glassPress = PressInteraction.Press(
                             Offset(
                                 x = down.position.x - indicatorLeft,
@@ -215,12 +213,22 @@ fun MainMenu(
                         val velocityTracker = VelocityTracker().apply {
                             addPosition(down.uptimeMillis, down.position)
                         }
-                        liquidGlassInteractionSource.tryEmit(glassPress)
                         var startedDrag = false
                         var dragCompleted = false
+                        var pressEmitted = false
                         var dragValue = currentIndicatorPosition
+                        val holdPressJob = launch {
+                            delay(180L)
+                            if (!startedDrag) {
+                                liquidGlassInteractionSource.emit(glassPress)
+                                pressEmitted = true
+                            }
+                        }
                         try {
-                            val dragStart = awaitHorizontalTouchSlopOrCancellation(longPress.id) { change, overSlop ->
+                            // Horizontal intent starts moving the lens immediately. A stationary
+                            // hold still triggers the glass swell after the tuned press delay.
+                            val dragStart = awaitHorizontalTouchSlopOrCancellation(down.id) { change, overSlop ->
+                                holdPressJob.cancel()
                                 velocityTracker.addPosition(change.uptimeMillis, change.position)
                                 isDragging = true
                                 startedDrag = true
@@ -231,6 +239,7 @@ fun MainMenu(
                             }
 
                             if (dragStart != null) {
+                                holdPressJob.cancel()
                                 dragCompleted = drag(dragStart.id) { change ->
                                     velocityTracker.addPosition(change.uptimeMillis, change.position)
                                     val deltaX = change.positionChange().x
@@ -246,6 +255,7 @@ fun MainMenu(
                                 }
                             }
                         } finally {
+                            holdPressJob.cancel()
                             // Preserve release position and pointer velocity for the spring.
                             dragPosition.value = if (startedDrag) dragValue else null
                             releaseVelocity.value = if (startedDrag && dragCompleted) {
@@ -253,7 +263,9 @@ fun MainMenu(
                             } else {
                                 0f
                             }
-                            liquidGlassInteractionSource.tryEmit(PressInteraction.Release(glassPress))
+                            if (pressEmitted) {
+                                liquidGlassInteractionSource.tryEmit(PressInteraction.Release(glassPress))
+                            }
                             isDragging = false
                         }
                     }
