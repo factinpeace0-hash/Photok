@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
+import dev.leonlatsch.photok.gallery.ui.importing.ImportProgressUiState
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
