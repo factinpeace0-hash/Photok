@@ -128,6 +128,24 @@ class MainActivity : AppCompatActivity() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         dispatchIntent()
+        showPendingCrashReport()
+    }
+
+    private fun showPendingCrashReport() {
+        val report = dev.leonlatsch.photok.other.CrashReporter.pending(this) ?: return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("App crashed last time")
+            .setMessage(report.take(2000))
+            .setPositiveButton("Share") { _, _ ->
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, report)
+                }
+                startActivity(Intent.createChooser(send, "Share crash report"))
+            }
+            .setNegativeButton("Close", null)
+            .setOnDismissListener { dev.leonlatsch.photok.other.CrashReporter.clear(this) }
+            .show()
     }
 
     private fun dispatchIntent() {
