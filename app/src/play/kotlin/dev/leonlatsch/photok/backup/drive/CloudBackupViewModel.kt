@@ -34,6 +34,7 @@ class CloudBackupViewModel @Inject constructor(
     private val app: Application,
     private val photoRepository: PhotoRepository,
     private val coordinator: CloudBackupCoordinator,
+    private val uploader: GoogleDriveResumableUploader,
     private val checkpointStore: DriveBackupCheckpointStore,
     private val authorization: GoogleDriveAuthorization,
 ) : ViewModel() {
@@ -98,7 +99,7 @@ class CloudBackupViewModel @Inject constructor(
             mutableDownloadedBackup.value = null
             try {
                 val destination = File(app.cacheDir, "recovery/photok_cloud_restore.zip")
-                mutableDownloadedBackup.value = coordinator.downloadLatestBackup(accessToken, destination)
+                mutableDownloadedBackup.value = uploader.downloadLatestBackup(accessToken, destination)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
