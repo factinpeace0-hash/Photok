@@ -71,8 +71,8 @@ class CloudBackupCoordinator @Inject constructor(
     ): GoogleDriveResumableUploader.Result {
         mutex.lock()
         try {
+            require(checkpointStore.read() == null) { "Resume the unfinished backup before starting another one." }
             mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
-        try {
             val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
                 mutableProgress.value = mutableProgress.value.copy(
                     stage = CloudBackupProgress.Stage.Preparing,
@@ -80,7 +80,8 @@ class CloudBackupCoordinator @Inject constructor(
                     totalItems = total,
                 )
             }
-            val session = uploader.createSession(archive, accessToken, existingDriveFileId)
+            val targetDriveFileId = existingDriveFileId ?: uploader.findExistingBackupFileId(accessToken)
+            val session = uploader.createSession(archive, accessToken, targetDriveFileId)
             checkpointStore.save(
                 DriveBackupCheckpointStore.Checkpoint(
                     archivePath = archive.absolutePath,
@@ -130,12 +131,16 @@ class CloudBackupCoordinator @Inject constructor(
             try {
                 uploader.queryStatus(session, accessToken)
             } catch (_: UploadSessionExpiredException) {
+                val existingDriveFileId = checkpoint.driveFileId
+                    ?: uploader.findExistingBackupFileId(accessToken)
                 session = uploader.createSession(
                     checkpoint.archive,
                     accessToken,
-                    checkpoint.driveFileId,
+                    existingDriveFileId,
                 )
-                checkpointStore.save(checkpoint.copy(sessionUri = session.uri))
+                checkpointStore.save(
+                    checkpoint.copy(sessionUri = session.uri, driveFileId = session.driveFileId),
+                )
             }
             transfer(session, checkpoint.archive, accessToken)
         } catch (cancelled: CancellationException) {
