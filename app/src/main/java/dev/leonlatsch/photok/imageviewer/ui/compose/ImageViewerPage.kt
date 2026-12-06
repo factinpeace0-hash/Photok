@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -135,6 +136,7 @@ import kotlinx.coroutines.delay
 fun BoxScope.ImageViewerImagePage(
     item: ImageViewerItem.Image,
     isCurrentItem: Boolean,
+    showFullResolution: Boolean,
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -192,13 +194,32 @@ fun BoxScope.ImageViewerImagePage(
         val readyFullResolutionPainter = fullResolutionPainter?.takeIf {
             it.state is AsyncImagePainter.State.Success
         }
+        val fullResolutionAlpha by animateFloatAsState(
+            targetValue = if (showFullResolution && readyFullResolutionPainter != null) 1f else 0f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = 650f,
+            ),
+            label = "viewer-full-resolution-crossfade",
+        )
 
         Image(
-            painter = readyFullResolutionPainter ?: thumbnailPainter,
-            contentDescription = if (readyFullResolutionPainter != null) photo.fileName else null,
+            painter = thumbnailPainter,
+            contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Fit,
         )
+
+        if (readyFullResolutionPainter != null) {
+            Image(
+                painter = readyFullResolutionPainter,
+                contentDescription = photo.fileName,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { alpha = fullResolutionAlpha },
+                contentScale = ContentScale.Fit,
+            )
+        }
     }
 
     TopGradient(visible = uiState.inputs.showControls)
@@ -347,6 +368,9 @@ fun BoxScope.ImageViewerVideoPage(
     player: Player?,
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
+    isScrubberExpanded: Boolean = false,
+    onScrubberInteractionStart: () -> Unit = {},
+    onScrubberInteractionEnd: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val photo = item.photo
@@ -448,15 +472,17 @@ fun BoxScope.ImageViewerVideoPage(
 
         Box(
             modifier = Modifier
+                .widthIn(
+                    max = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 420.dp else 296.dp,
+                )
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .height(48.dp)
+                .height(42.dp)
                 .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
                 .videoTouchSpotlight(shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp),
+                modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val isPlaying = exoPlayerState.isPlaying
@@ -500,7 +526,10 @@ fun BoxScope.ImageViewerVideoPage(
                         wasPlayingWhenStartedScrubbing = false
                         exoPlayerState.isScrubbing = false
                     },
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                    isExpanded = isScrubberExpanded,
+                    onExpansionStart = onScrubberInteractionStart,
+                    onExpansionEnd = onScrubberInteractionEnd,
+                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
                 )
                 VideoTransportSpeedButton(
                     label = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
@@ -541,7 +570,7 @@ private fun VideoTransportIconButton(
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(34.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
@@ -561,7 +590,7 @@ private fun VideoTransportIconButton(
             painter = painterResource(icon),
             contentDescription = contentDescription,
             tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
-            modifier = Modifier.size(22.dp),
+            modifier = Modifier.size(19.dp),
         )
     }
 }
@@ -592,7 +621,7 @@ private fun VideoTransportVolumeButton(
 
     Canvas(
         modifier = Modifier
-            .size(40.dp)
+            .size(34.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
@@ -682,7 +711,7 @@ private fun VideoTransportSpeedButton(
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
-            .size(40.dp)
+            .size(34.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
@@ -699,7 +728,7 @@ private fun VideoTransportSpeedButton(
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
+            fontSize = 10.sp,
             fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
             maxLines = 1,
         )
@@ -712,80 +741,83 @@ private fun IosVideoScrubber(
     duration: Long,
     enabled: Boolean,
     isScrubbing: Boolean,
+    isExpanded: Boolean,
+    onExpansionStart: () -> Unit,
+    onExpansionEnd: () -> Unit,
     onScrubStart: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val trackThickness by animateFloatAsState(
-        targetValue = if (isScrubbing) 11f else 4f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
+        targetValue = if (isScrubbing || isExpanded) 10f else 3.5f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
         label = "video-seekbar-thickness",
     )
+
     Canvas(
         modifier = modifier
-            .height(36.dp)
+            .height(32.dp)
             .pointerInput(duration, enabled) {
                 if (!enabled || duration <= 0L) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = true)
-                    var horizontalDragStarted = false
-                    var releasedNormally = false
+                    try {
+                        onExpansionStart()
+                        var horizontalDragStarted = false
+                        var releasedNormally = false
 
-                    fun seekAt(x: Float) {
-                        val trackWidth = size.width.coerceAtLeast(1)
-                        val fraction = (x / trackWidth.toFloat()).coerceIn(0f, 1f)
-                        onScrub((duration * fraction).toLong().coerceIn(0L, duration))
-                    }
-
-                    while (true) {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) {
-                            releasedNormally = true
-                            break
+                        fun seekAt(x: Float) {
+                            val trackWidth = size.width.coerceAtLeast(1)
+                            val fraction = (x / trackWidth.toFloat()).coerceIn(0f, 1f)
+                            onScrub((duration * fraction).toLong().coerceIn(0L, duration))
                         }
 
-                        val deltaX = change.position.x - down.position.x
-                        val deltaY = change.position.y - down.position.y
-                        if (!horizontalDragStarted &&
-                            kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
-                            kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
-                        ) {
-                            horizontalDragStarted = true
-                            onScrubStart()
-                            seekAt(down.position.x)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) {
+                                releasedNormally = true
+                                break
+                            }
+
+                            val deltaX = change.position.x - down.position.x
+                            val deltaY = change.position.y - down.position.y
+                            if (!horizontalDragStarted &&
+                                kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
+                                kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
+                            ) {
+                                horizontalDragStarted = true
+                                onScrubStart()
+                                seekAt(down.position.x)
+                            }
+
+                            if (horizontalDragStarted) {
+                                seekAt(change.position.x)
+                                change.consume()
+                            } else if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop) {
+                                break
+                            }
                         }
 
                         if (horizontalDragStarted) {
-                            seekAt(change.position.x)
-                            change.consume()
-                        } else if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop) {
-                            break
+                            onScrubFinished()
+                        } else if (releasedNormally) {
+                            onScrubStart()
+                            seekAt(down.position.x)
+                            onScrubFinished()
                         }
-                    }
-
-                    if (horizontalDragStarted) {
-                        onScrubFinished()
-                    } else if (releasedNormally) {
-                        onScrubStart()
-                        seekAt(down.position.x)
-                        onScrubFinished()
+                    } finally {
+                        onExpansionEnd()
                     }
                 }
             },
     ) {
-        // Playback position is read in the drawing phase so only this canvas is invalidated.
         val currentPosition = position()
         val h = trackThickness.dp.toPx()
         val fraction = if (duration > 0L) {
             (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
+        } else 0f
         val top = (size.height - h) / 2f
         if (isScrubbing) {
             val outerGlow = h + 12.dp.toPx()
