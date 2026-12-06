@@ -94,6 +94,7 @@ class BaseApplication : Application(), DefaultLifecycleObserver {
         proFeaturesLifecycle.register(ProcessLifecycleOwner.get().lifecycle)
 
         telemetryService.setup()
+        dev.leonlatsch.photok.other.CrashReporter.install(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
