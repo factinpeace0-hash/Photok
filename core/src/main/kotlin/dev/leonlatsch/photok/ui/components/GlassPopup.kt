@@ -194,13 +194,21 @@ fun GlassPopupSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
-    val glassState = rememberGlassEffectState()
+    val glassState = if (GLASS_ENABLED && !nativeStyle && backdrop != null) {
+        rememberGlassEffectState()
+    } else {
+        null
+    }
     val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
     val fallbackColor = containerColor ?: glassPopupContainerColor()
 
-    val materialModifier = if (nativeStyle) {
+    val materialModifier = if (!GLASS_ENABLED) {
+        Modifier
+            .shadow(22.dp, shape, clip = false)
+            .background(fallbackColor, shape)
+    } else if (nativeStyle) {
         Modifier.background(containerColor ?: MaterialTheme.colorScheme.surfaceContainerHigh, shape)
-    } else if (backdrop != null) {
+    } else if (backdrop != null && glassState != null) {
         Modifier.glassEffect(
             backdrop = backdrop,
             glass = Glass.Regular.copy(
@@ -239,8 +247,8 @@ fun GlassPopupSurface(
     ) {
         CompositionLocalProvider(
             LocalGlassPopupNativeStyle provides nativeStyle,
-            LocalContentColor provides if (backdrop != null && !nativeStyle) {
-                glassState.contentColor
+            LocalContentColor provides if (GLASS_ENABLED && backdrop != null && !nativeStyle) {
+                glassState?.contentColor ?: MaterialTheme.colorScheme.onSurface
             } else {
                 MaterialTheme.colorScheme.onSurface
             },

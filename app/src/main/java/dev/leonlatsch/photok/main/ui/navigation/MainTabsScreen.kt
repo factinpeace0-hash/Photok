@@ -93,6 +93,7 @@ import dev.leonlatsch.photok.settings.ui.AboutScreen
 import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
 import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
@@ -134,7 +135,7 @@ fun MainTabsScreen(homeTab: MainTab) {
     val galleryBackStack = rememberNavBackStack(MainTab.Gallery.rootRoute)
     val albumsBackStack = rememberNavBackStack(MainTab.Albums.rootRoute)
     val settingsBackStack = rememberNavBackStack(MainTab.Settings.rootRoute)
-    val glassBackdrop = rememberGlassBackdrop()
+    val glassBackdrop = if (GLASS_ENABLED) rememberGlassBackdrop() else null
 
     val galleryEntries = rememberDecoratedNavEntries(
         backStack = galleryBackStack,
@@ -336,7 +337,7 @@ private fun popToRoot(backStack: NavBackStack<NavKey>) {
     }
 }
 
-private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEntry<NavKey> {
+private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop?): NavEntry<NavKey> {
     val entry = tabEntryProvider(key)
     return NavEntry(
         key = key,
@@ -355,7 +356,7 @@ private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEnt
                 // Viewer gets its OWN backdrop. ImageViewerScreen marks only the media layer as the
                 // glass source, so the controls (the glass consumers) are never inside the source.
                 // Set VIEWER_GLASS_ENABLED = false to instantly go back to the plain fallback look.
-                val viewerBackdrop = if (VIEWER_GLASS_ENABLED) rememberGlassBackdrop() else null
+                val viewerBackdrop = if (GLASS_ENABLED && VIEWER_GLASS_ENABLED) rememberGlassBackdrop() else null
                 CompositionLocalProvider(LocalPhotokGlassBackdrop provides viewerBackdrop) {
                     Box(
                         modifier = Modifier.fillMaxSize(),
@@ -367,7 +368,13 @@ private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop): NavEnt
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .glassBackdrop(backdrop)
+                        .then(
+                            if (GLASS_ENABLED && backdrop != null) {
+                                Modifier.glassBackdrop(backdrop)
+                            } else {
+                                Modifier
+                            },
+                        )
                         .background(MaterialTheme.colorScheme.background),
                 ) {
                     entry.Content()

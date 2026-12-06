@@ -58,6 +58,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import androidx.compose.foundation.layout.padding
@@ -125,7 +126,7 @@ fun ImageViewerScreen(
         // Only the media layer (black backdrop + pager) is the glass source. The controls are
         // siblings drawn on top, so glass never samples a layer that contains itself.
         val viewerGlassBackdrop = LocalPhotokGlassBackdrop.current
-        val viewerGlassSource = if (viewerGlassBackdrop != null) {
+        val viewerGlassSource = if (GLASS_ENABLED && viewerGlassBackdrop != null) {
             Modifier.glassBackdrop(viewerGlassBackdrop)
         } else {
             Modifier

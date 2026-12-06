@@ -35,6 +35,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
@@ -63,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
@@ -94,6 +96,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
 import dev.leonlatsch.photok.pro.intruderwarnings.rememberIntruderWarningCount
 import io.github.itshedimisawi.vitro.Glass
@@ -111,7 +114,7 @@ val LocalMainMenuPadding = compositionLocalOf { PaddingValues() }
 fun MainMenu(
     selectedTab: MainTab,
     onTabClicked: (MainTab) -> Unit,
-    backdrop: GlassBackdrop,
+    backdrop: GlassBackdrop?,
     isCompact: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -138,7 +141,7 @@ fun MainMenu(
         label = "liquid-indicator-held-scale",
     )
     val indicatorHeight = barHeight - 4.dp
-    val glassState = rememberGlassEffectState()
+    val glassState = if (GLASS_ENABLED) rememberGlassEffectState() else null
     val liquidGlassInteractionSource = remember { MutableInteractionSource() }
     val badgeCount = rememberIntruderWarningCount()
 
@@ -161,7 +164,19 @@ fun MainMenu(
         modifier = modifier
             .fillMaxWidth(0.65f)
             .height(barHeight)
-            .glassEffectContainer(spacing = 2.dp),
+            .then(
+                if (GLASS_ENABLED) {
+                    Modifier.glassEffectContainer(spacing = 2.dp)
+                } else {
+                    Modifier
+                        .shadow(14.dp, CircleShape, clip = false)
+                        .background(
+                            MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                            CircleShape,
+                        )
+                        .border(glassPopupBorder(), CircleShape)
+                },
+            ),
     ) {
         val tabWidth = maxWidth / MainTabs.size
         val density = LocalDensity.current
@@ -252,7 +267,7 @@ fun MainMenu(
                 shadowOffset = 6.dp,
                 shadowOpacity = 0.22f,
             )
-            val pressure = glassState.pressure.coerceIn(0f, 1f)
+            val pressure = glassState?.pressure?.coerceIn(0f, 1f) ?: 0f
             val currentIndicatorPosition =
                 dragPosition ?: indicatorPosition.value
             // Move the reflected highlight around the lens as the bubble travels between tabs.
@@ -287,13 +302,20 @@ fun MainMenu(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .glassEffect(
-                        backdrop = backdrop,
-                        glass = navigationGlass,
-                        shape = CircleShape,
-                    )
-                    .clip(CircleShape)
-                    .border(glassPopupBorder(), CircleShape),
+                    .then(
+                        if (GLASS_ENABLED && backdrop != null) {
+                            Modifier
+                                .glassEffect(
+                                    backdrop = backdrop,
+                                    glass = navigationGlass,
+                                    shape = CircleShape,
+                                )
+                                .clip(CircleShape)
+                                .border(glassPopupBorder(), CircleShape)
+                        } else {
+                            Modifier
+                        },
+                    ),
             )
 
             Box(
@@ -311,15 +333,26 @@ fun MainMenu(
                         // Vitro already swells and stretches its glass under touch. Compensate for
                         // that internal transform so the final visible drop scale is exactly the
                         // explicit hold scale (1.35x), with no change to the navigation-bar bounds.
-                        scaleX = heldDropScale / glassState.scale.scaleX
-                        scaleY = heldDropScale / glassState.scale.scaleY
+                        scaleX = heldDropScale / (glassState?.scale?.scaleX ?: 1f)
+                        scaleY = heldDropScale / (glassState?.scale?.scaleY ?: 1f)
                     }
-                    .glassEffect(
-                        backdrop = backdrop,
-                        glass = indicatorGlass,
-                        shape = RoundedCornerShape(28.dp),
-                        state = glassState,
-                        interactionSource = liquidGlassInteractionSource,
+                    .then(
+                        if (GLASS_ENABLED && backdrop != null && glassState != null) {
+                            Modifier.glassEffect(
+                                backdrop = backdrop,
+                                glass = indicatorGlass,
+                                shape = RoundedCornerShape(28.dp),
+                                state = glassState,
+                                interactionSource = liquidGlassInteractionSource,
+                            )
+                        } else {
+                            Modifier
+                                .shadow(10.dp, RoundedCornerShape(28.dp), clip = false)
+                                .background(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                                    RoundedCornerShape(28.dp),
+                                )
+                        },
                     ),
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
@@ -366,7 +399,7 @@ fun MainMenu(
                         animationSpec = spring(dampingRatio = 0.68f, stiffness = 500f),
                         label = "tab-icon-scale-${tab.name}",
                     )
-                    val iconColor = glassState.contentColor
+                    val iconColor = glassState?.contentColor ?: MaterialTheme.colorScheme.onSurface
                     val iconLeft = tab.ordinal * tabWidthPx + (tabWidthPx - iconSizePx) / 2f
                     val overlapShape = remember(
                         currentIndicatorPosition,

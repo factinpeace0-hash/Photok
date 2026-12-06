@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.main.ui.navigation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +30,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.material3.MaterialTheme
 import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.glassPopupContainerColor
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.glassEffect
@@ -41,12 +46,12 @@ import io.github.itshedimisawi.vitro.rememberGlassEffectState
 
 @Composable
 fun ImportNavigationButton(
-    backdrop: GlassBackdrop,
+    backdrop: GlassBackdrop?,
     isCompact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val glassState = rememberGlassEffectState()
+    val glassState = if (GLASS_ENABLED && backdrop != null) rememberGlassEffectState() else null
     val navigationGlass = Glass.Regular.copy(
         blurRadius = 3.dp,
         refractionHeight = 15.dp,
@@ -61,6 +66,18 @@ fun ImportNavigationButton(
         shadowOffset = 6.dp,
         shadowOpacity = 0.22f,
     )
+    val surfaceModifier = if (GLASS_ENABLED && backdrop != null && glassState != null) {
+        Modifier.glassEffect(
+            backdrop = backdrop,
+            glass = navigationGlass,
+            shape = CircleShape,
+            state = glassState,
+        )
+    } else {
+        Modifier
+            .shadow(12.dp, CircleShape, clip = false)
+            .background(glassPopupContainerColor(), CircleShape)
+    }
 
     Column(
         modifier = modifier.width(56.dp),
@@ -70,12 +87,7 @@ fun ImportNavigationButton(
         Box(
             modifier = Modifier
                 .size(46.dp)
-                .glassEffect(
-                    backdrop = backdrop,
-                    glass = navigationGlass,
-                    shape = CircleShape,
-                    state = glassState,
-                )
+                .then(surfaceModifier)
                 .clip(CircleShape)
                 .border(glassPopupBorder(), CircleShape)
                 .clickable(role = Role.Button, onClick = onClick),
@@ -85,7 +97,7 @@ fun ImportNavigationButton(
                 painter = painterResource(R.drawable.ic_add),
                 contentDescription = "Import media",
                 modifier = Modifier.size(25.dp),
-                tint = glassState.contentColor,
+                tint = glassState?.contentColor ?: MaterialTheme.colorScheme.onSurface,
             )
         }
 
