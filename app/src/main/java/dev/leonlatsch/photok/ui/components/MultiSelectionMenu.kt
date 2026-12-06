@@ -100,6 +100,7 @@ fun MultiSelectionMenu(
     modifier: Modifier = Modifier,
     actions: @Composable (ColumnScope.() -> Unit),
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     AnimatedVisibility(
         modifier = modifier,
         visible = multiSelectionState.isActive.value,
@@ -109,7 +110,8 @@ fun MultiSelectionMenu(
         GlassPopupSurface(
             shape = CircleShape,
             blurRadius = 18.dp,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
+            interactionSource = interactionSource,
         ) {
             Box {
                 Row(
@@ -117,7 +119,10 @@ fun MultiSelectionMenu(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = { multiSelectionState.cancelSelection() }) {
+                    IconButton(
+                        onClick = { multiSelectionState.cancelSelection() },
+                        interactionSource = interactionSource,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_close),
                             contentDescription = stringResource(R.string.process_close),
@@ -132,7 +137,10 @@ fun MultiSelectionMenu(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                     )
-                    IconButton(onClick = { multiSelectionState.showMore() }) {
+                    IconButton(
+                        onClick = { multiSelectionState.showMore() },
+                        interactionSource = interactionSource,
+                    ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_more_vert),
                             contentDescription = stringResource(R.string.common_more),

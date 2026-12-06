@@ -31,6 +31,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -68,9 +69,12 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
@@ -275,7 +279,6 @@ fun MainMenu(
             val iconSizePx = with(density) { 26.dp.toPx() }
             val labelBlockPx = with(density) { if (isCompact) 0.dp.toPx() else 3.dp.toPx() + 13.sp.toPx() }
             val iconTop = (barHeightPx - iconSizePx - labelBlockPx) / 2f
-            val cornerRadius = with(density) { 28.dp.toPx() } * heldDropScale
 
             Box(
                 modifier = Modifier
@@ -324,7 +327,32 @@ fun MainMenu(
                                 )
                         },
                     ),
-            )
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val scale = glassState?.scale
+                    val averageScale = ((scale?.scaleX ?: 1f) + (scale?.scaleY ?: 1f)) / 2f
+                    val stroke = 1f / averageScale.coerceAtLeast(1f)
+                    val inset = stroke / 2f
+                    val rim = listOf(
+                        Color(0xFFFFA7B1).copy(alpha = 0.38f),
+                        Color(0xFFFFDDA8).copy(alpha = 0.30f),
+                        Color(0xFFC9F0D2).copy(alpha = 0.30f),
+                        Color(0xFFA6E5FF).copy(alpha = 0.42f),
+                        Color(0xFFC2B0FF).copy(alpha = 0.42f),
+                        Color(0xFFFFB6E8).copy(alpha = 0.36f),
+                        Color(0xFFFFA7B1).copy(alpha = 0.38f),
+                    )
+                    drawRoundRect(
+                        brush = Brush.sweepGradient(rim, center = center),
+                        topLeft = Offset(inset, inset),
+                        size = Size(size.width - stroke, size.height - stroke),
+                        cornerRadius = CornerRadius(
+                            with(density) { 28.dp.toPx() }.coerceAtMost(size.minDimension / 2f),
+                        ),
+                        style = Stroke(width = stroke),
+                    )
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxSize(),

@@ -70,6 +70,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -517,13 +518,16 @@ private fun ViewerGlassIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     GlassPopupSurface(
         modifier = modifier.size(46.dp),
         shape = CircleShape,
+        interactionSource = interactionSource,
     ) {
         IconButton(
             onClick = onClick,
             modifier = Modifier.size(46.dp),
+            interactionSource = interactionSource,
         ) {
             Icon(
                 painter = painterResource(icon),
