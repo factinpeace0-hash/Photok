@@ -21,10 +21,12 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import timber.log.Timber
 import javax.inject.Inject
 
 @HiltViewModel
@@ -36,9 +38,9 @@ class CloudBackupViewModel @Inject constructor(
     private val mutablePhotos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = mutablePhotos.asStateFlow()
 
+    private val mutableHasRecoverableBackup = MutableStateFlow(checkpointStore.read() != null)
+    val hasRecoverableBackup: StateFlow<Boolean> = mutableHasRecoverableBackup.asStateFlow()
     val progress: StateFlow<CloudBackupProgress> = coordinator.progress
-    val hasRecoverableBackup: Boolean
-        get() = checkpointStore.read() != null
 
     init {
         viewModelScope.launch {
@@ -48,15 +50,34 @@ class CloudBackupViewModel @Inject constructor(
 
     fun start(accessToken: String, selectedPhotoUuids: Set<String>?) {
         viewModelScope.launch {
-            coordinator.start(accessToken, selectedPhotoUuids)
+            try {
+                coordinator.start(accessToken, selectedPhotoUuids)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.w(error, "Cloud backup paused")
+            } finally {
+                mutableHasRecoverableBackup.value = checkpointStore.read() != null
+            }
         }
     }
 
     fun resume(accessToken: String) {
         viewModelScope.launch {
-            coordinator.resume(accessToken)
+            try {
+                coordinator.resume(accessToken)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.w(error, "Cloud backup could not resume")
+            } finally {
+                mutableHasRecoverableBackup.value = checkpointStore.read() != null
+            }
         }
     }
 
-    fun clearCompletedState() = coordinator.clearCompletedState()
+    fun clearCompletedState() {
+        coordinator.clearCompletedState()
+        mutableHasRecoverableBackup.value = checkpointStore.read() != null
+    }
 }
