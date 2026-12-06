@@ -260,7 +260,7 @@ internal fun ImageViewerFilmstrip(
                             if (item is ImageViewerItem.Video) {
                                 if (selected) {
                                     val progress = if (videoDuration > 0L) {
-                                        (videoPosition().toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
+                                        (videoPosition.toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
                                     } else {
                                         0f
                                     }
