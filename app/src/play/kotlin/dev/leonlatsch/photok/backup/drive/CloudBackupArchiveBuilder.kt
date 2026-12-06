@@ -49,6 +49,25 @@ class CloudBackupArchiveBuilder @Inject constructor(
     private val backupStrategy: BackupStrategyImpl,
 ) {
 
+    suspend fun inspect(selectedPhotoUuids: Set<String>? = null): BackupSelectionSummary =
+        withContext(Dispatchers.IO) {
+            val allPhotos = photoRepository.findAllPhotosByImportDateDesc()
+            val selected = if (selectedPhotoUuids == null) {
+                allPhotos
+            } else {
+                allPhotos.filter { it.uuid in selectedPhotoUuids }
+            }
+            require(selectedPhotoUuids == null || selected.size == selectedPhotoUuids.size) {
+                "Some selected files are no longer available in Photok."
+            }
+            BackupSelectionSummary(
+                photos = selected,
+                totalBytes = selected.sumOf { it.size.coerceAtLeast(0L) },
+                photoCount = selected.count { !it.type.isVideo },
+                videoCount = selected.count { it.type.isVideo },
+            )
+        }
+
     suspend fun build(
         selectedPhotoUuids: Set<String>? = null,
         onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
