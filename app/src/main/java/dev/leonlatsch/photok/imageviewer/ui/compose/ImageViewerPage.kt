@@ -21,9 +21,14 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.Context
 import android.media.AudioManager
+import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
@@ -31,6 +36,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -69,6 +75,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -76,6 +83,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -83,9 +91,11 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,7 +198,7 @@ fun BoxScope.ImageViewerImagePage(
 }
 
 
-private fun Modifier.videoRimSurface(
+internal fun Modifier.videoOpticalGlassSurface(
     shape: Shape,
     elevation: androidx.compose.ui.unit.Dp,
 ): Modifier = this
@@ -203,16 +213,65 @@ private fun Modifier.videoRimSurface(
             ),
         ),
     )
+    .drawWithCache {
+        val inset = 1.dp.toPx()
+        val innerSize = Size(
+            width = (size.width - inset * 2f).coerceAtLeast(0f),
+            height = (size.height - inset * 2f).coerceAtLeast(0f),
+        )
+        val innerOutline = shape.createOutline(innerSize, layoutDirection, this)
+        val innerRim = Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = 0.45f),
+                0.24f to Color.White.copy(alpha = 0.04f),
+                0.68f to Color.White.copy(alpha = 0.04f),
+                1f to Color.White.copy(alpha = 0.22f),
+            ),
+            start = Offset.Zero,
+            end = Offset(innerSize.width, innerSize.height),
+        )
+        val topSheen = Brush.verticalGradient(
+            colorStops = arrayOf(
+                0f to Color.White.copy(alpha = 0.16f),
+                0.18f to Color.White.copy(alpha = 0.06f),
+                0.44f to Color.Transparent,
+                1f to Color.Transparent,
+            ),
+            startY = 0f,
+            endY = (size.height * 0.48f).coerceAtLeast(1f),
+        )
+        // Deterministic, cached grain avoids per-frame random work and bitmap allocation.
+        val lightGrain = Path()
+        val darkGrain = Path()
+        var seed = 0x13579BDFL
+        val grainRadius = 0.42.dp.toPx()
+        repeat(144) { index ->
+            seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
+            val x = (seed.toFloat() / Int.MAX_VALUE.toFloat()) * size.width
+            seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
+            val y = (seed.toFloat() / Int.MAX_VALUE.toFloat()) * size.height
+            val dot = Rect(x, y, x + grainRadius, y + grainRadius)
+            if (index % 2 == 0) lightGrain.addOval(dot) else darkGrain.addOval(dot)
+        }
+        onDrawBehind {
+            drawRect(topSheen)
+            drawPath(lightGrain, Color.White.copy(alpha = 0.025f))
+            drawPath(darkGrain, Color.Black.copy(alpha = 0.02f))
+        }
+        onDrawWithContent {
+            drawContent()
+            withTransform({ translate(left = inset, top = inset) }) {
+                drawOutline(
+                    outline = innerOutline,
+                    brush = innerRim,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+            }
+        }
+    }
     .border(
         width = 1.dp,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.26f),
-                Color.White.copy(alpha = 0.07f),
-                Color.White.copy(alpha = 0.19f),
-                Color.White.copy(alpha = 0.08f),
-            ),
-        ),
+        color = Color.Black.copy(alpha = 0.55f),
         shape = shape,
     )
 
@@ -286,7 +345,13 @@ fun BoxScope.ImageViewerVideoPage(
 
     AnimatedVisibility(
         visible = uiState.inputs.showControls,
-        enter = fadeIn(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(140)) + scaleIn(
+            initialScale = 0.94f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+        ),
         exit = fadeOut(animationSpec = tween(120)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -318,6 +383,7 @@ fun BoxScope.ImageViewerVideoPage(
         var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
 
         val context = LocalContext.current
+        val hapticView = LocalView.current
         val audioManager = remember(context) {
             context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
         }
@@ -342,7 +408,7 @@ fun BoxScope.ImageViewerVideoPage(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .height(48.dp)
-                .videoRimSurface(shape = CircleShape, elevation = 12.dp),
+                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp),
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -376,7 +442,9 @@ fun BoxScope.ImageViewerVideoPage(
                     duration = safeDuration,
                     enabled = player != null &&
                         exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                    isScrubbing = exoPlayerState.isScrubbing,
                     onScrubStart = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                         wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
                         player?.pause()
                         exoPlayerState.isScrubbing = true
@@ -417,16 +485,30 @@ private fun VideoTransportIconButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-play-button-press",
+    )
+    val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(40.dp)
-            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -448,6 +530,16 @@ private fun VideoTransportVolumeButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-volume-button-press",
+    )
+    val hapticView = LocalView.current
     val tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f)
     val description = stringResource(
         if (isMuted) R.string.video_player_unmute else R.string.video_player_mute,
@@ -456,13 +548,17 @@ private fun VideoTransportVolumeButton(
     Canvas(
         modifier = Modifier
             .size(40.dp)
-            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onClick()
+                },
             )
             .semantics { contentDescription = description },
     ) {
@@ -528,15 +624,29 @@ private fun VideoTransportSpeedButton(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-speed-button-press",
+    )
+    val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(40.dp)
-            .videoRimSurface(shape = CircleShape, elevation = 4.dp)
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
                 role = Role.Button,
-                onClick = onClick,
+                onClick = {
+                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    onClick()
+                },
             ),
         contentAlignment = Alignment.Center,
     ) {
@@ -554,11 +664,20 @@ private fun IosVideoScrubber(
     position: () -> Long,
     duration: Long,
     enabled: Boolean,
+    isScrubbing: Boolean,
     onScrubStart: () -> Unit,
     onScrub: (Long) -> Unit,
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val trackThickness by animateFloatAsState(
+        targetValue = if (isScrubbing) 11f else 4f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-seekbar-thickness",
+    )
     Canvas(
         modifier = modifier
             .height(36.dp)
@@ -614,13 +733,29 @@ private fun IosVideoScrubber(
     ) {
         // Playback position is read in the drawing phase so only this canvas is invalidated.
         val currentPosition = position()
-        val h = 4.dp.toPx()
+        val h = trackThickness.dp.toPx()
         val fraction = if (duration > 0L) {
             (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
         } else {
             0f
         }
         val top = (size.height - h) / 2f
+        if (isScrubbing) {
+            val outerGlow = h + 12.dp.toPx()
+            val innerGlow = h + 6.dp.toPx()
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.055f),
+                topLeft = Offset.Zero.copy(y = (size.height - outerGlow) / 2f),
+                size = Size(size.width, outerGlow),
+                cornerRadius = CornerRadius(outerGlow / 2f),
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.10f),
+                topLeft = Offset.Zero.copy(y = (size.height - innerGlow) / 2f),
+                size = Size(size.width, innerGlow),
+                cornerRadius = CornerRadius(innerGlow / 2f),
+            )
+        }
         drawRoundRect(
             color = Color.White.copy(alpha = 0.34f),
             topLeft = Offset.Zero.copy(y = top),

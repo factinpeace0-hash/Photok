@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
+import android.view.HapticFeedbackConstants
 import java.util.Locale
 import java.util.Date
 import java.text.SimpleDateFormat
@@ -38,6 +39,10 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.Icons
@@ -70,6 +75,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
@@ -186,7 +193,17 @@ fun ImageViewerControls(
         ) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = fadeIn(animationSpec = tween(140)),
+                enter = if (isVideo) {
+                    fadeIn(animationSpec = tween(140)) + scaleIn(
+                        initialScale = 0.94f,
+                        animationSpec = spring(
+                            dampingRatio = Spring.DampingRatioNoBouncy,
+                            stiffness = Spring.StiffnessMedium,
+                        ),
+                    )
+                } else {
+                    fadeIn(animationSpec = tween(140))
+                },
                 exit = fadeOut(animationSpec = tween(120)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -562,31 +579,20 @@ private fun ViewerControlSurface(
             content = content,
         )
     } else {
+        val surfaceInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
+        val isPressed by surfaceInteractionSource.collectIsPressedAsState()
+        val pressScale by animateFloatAsState(
+            targetValue = if (isPressed) 0.92f else 1f,
+            animationSpec = spring(
+                dampingRatio = Spring.DampingRatioNoBouncy,
+                stiffness = Spring.StiffnessMedium,
+            ),
+            label = "video-control-press",
+        )
         Box(
             modifier = modifier
-                .shadow(elevation = 12.dp, shape = shape, clip = false)
-                .clip(shape)
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.12f),
-                            Color(0xFF141414).copy(alpha = 0.76f),
-                            Color.Black.copy(alpha = 0.48f),
-                        ),
-                    ),
-                )
-                .border(
-                    width = 1.dp,
-                    brush = Brush.linearGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = 0.26f),
-                            Color.White.copy(alpha = 0.07f),
-                            Color.White.copy(alpha = 0.19f),
-                            Color.White.copy(alpha = 0.08f),
-                        ),
-                    ),
-                    shape = shape,
-                ),
+                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .videoOpticalGlassSurface(shape = shape, elevation = 12.dp),
             content = content,
         )
     }
@@ -601,6 +607,7 @@ private fun ViewerGlassIconButton(
     isVideo: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
+    val hapticView = LocalView.current
     ViewerControlSurface(isVideo = isVideo,
         modifier = modifier.size(46.dp),
         shape = CircleShape,
@@ -613,7 +620,12 @@ private fun ViewerGlassIconButton(
                     interactionSource = interactionSource,
                     indication = null,
                     role = Role.Button,
-                    onClick = onClick,
+                    onClick = {
+                        if (isVideo) {
+                            hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        onClick()
+                    },
                 ),
             contentAlignment = Alignment.Center,
         ) {
