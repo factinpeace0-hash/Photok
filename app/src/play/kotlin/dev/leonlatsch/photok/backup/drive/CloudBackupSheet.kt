@@ -150,12 +150,7 @@ fun CloudBackupSheet(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             RadioButton(
                                 selected = mode == option,
-                                onClick = {
-                                    mode = option
-                                    if (option == BackupMode.Selected && selectedIds.isEmpty()) {
-                                        selectedIds = emptySet()
-                                    }
-                                },
+                                onClick = { mode = option },
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(if (option == BackupMode.All) "All files" else "Selected files", fontWeight = FontWeight.Medium)
