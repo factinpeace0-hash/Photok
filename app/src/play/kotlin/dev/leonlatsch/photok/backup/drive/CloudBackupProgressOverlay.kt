@@ -62,7 +62,7 @@ fun CloudBackupProgressOverlay(
             Text(
                 when (progress.stage) {
                     CloudBackupProgress.Stage.Preparing -> "Preparing Photok backup"
-                    CloudBackupProgress.Stage.Uploading -> "Uploading encrypted backup"
+                    CloudBackupProgress.Stage.Uploading -> "Uploading backup archive"
                     CloudBackupProgress.Stage.Paused -> "Backup paused"
                     CloudBackupProgress.Stage.Complete -> "Backup complete"
                     CloudBackupProgress.Stage.Idle -> "Backup ready to resume"
