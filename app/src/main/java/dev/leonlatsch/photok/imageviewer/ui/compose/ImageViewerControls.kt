@@ -173,12 +173,7 @@ fun ImageViewerControls(
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
         Box(
-            modifier = modifier
-                .fillMaxSize()
-                .then(
-                    if (GLASS_ENABLED) Modifier.glassEffectContainer(spacing = 8.dp)
-                    else Modifier
-                ),
+            modifier = modifier.fillMaxSize(),
         ) {
             AnimatedVisibility(
                 visible = showControls,
@@ -188,7 +183,10 @@ fun ImageViewerControls(
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
                     .statusBarsPadding()
-                    .padding(top = 9.dp),
+                    .padding(top = 9.dp)
+                    // Keep the glass group bounded to the top control cluster. A full-screen
+                    // container makes Vitro render one oversized backdrop rectangle while video plays.
+                    .then(if (GLASS_ENABLED) Modifier.glassEffectContainer(spacing = 8.dp) else Modifier),
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -385,7 +383,10 @@ fun ImageViewerControls(
                 visible = showButtons,
                 enter = fadeIn(animationSpec = tween(140)),
                 exit = fadeOut(animationSpec = tween(120)),
-                modifier = Modifier.align(Alignment.BottomCenter),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    // Render the lower controls in their own compact glass group.
+                    .then(if (GLASS_ENABLED) Modifier.glassEffectContainer(spacing = 8.dp) else Modifier),
             ) {
                 Row(
                     modifier = Modifier
