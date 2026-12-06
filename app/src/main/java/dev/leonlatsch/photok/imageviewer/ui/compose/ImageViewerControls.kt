@@ -368,7 +368,7 @@ fun ImageViewerControls(
                 currentPageIndex = currentPageIndex,
                 onSelectPage = onSelectPage,
                 onScrubPage = onScrubPage,
-                videoPosition = videoPosition,
+                videoPosition = videoPosition(),
                 videoDuration = videoDuration,
                 onSeekVideo = onSeekVideo,
                 modifier = Modifier
