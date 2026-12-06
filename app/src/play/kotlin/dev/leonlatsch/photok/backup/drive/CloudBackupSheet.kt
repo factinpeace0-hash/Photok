@@ -168,7 +168,7 @@ fun CloudBackupSheet(
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Photok Cloud Backup", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Encrypted, private and ready to restore with your albums and file details.",
+                    "Media payloads remain vault-encrypted. File names and album details are included in the backup manifest.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
