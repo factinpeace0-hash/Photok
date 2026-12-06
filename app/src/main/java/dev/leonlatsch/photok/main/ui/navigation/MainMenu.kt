@@ -258,7 +258,8 @@ fun MainMenu(
             // selected lens has a deeper bevel and stronger rim, while Vitro owns touch pressure,
             // swell and velocity-driven stretch internally.
             val navigationGlass = remember { photokGlassMaterial() }
-            val indicatorGlass = remember(MaterialTheme.colorScheme.primary) {
+            val indicatorTint = MaterialTheme.colorScheme.primary
+            val indicatorGlass = remember(indicatorTint) {
                 Glass.Regular.copy(
                     blurRadius = 2.5.dp,
                     refractionHeight = 23.dp,
@@ -272,7 +273,7 @@ fun MainMenu(
                     shadowRadius = 23.dp,
                     shadowOffset = 7.dp,
                     shadowOpacity = 0.25f,
-                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.025f),
+                    tint = indicatorTint.copy(alpha = 0.025f),
                     isInteractive = true,
                 )
             }
