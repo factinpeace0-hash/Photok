@@ -68,39 +68,6 @@ fun CloudBackupSheet(
     var selectedIds by remember(photos) { mutableStateOf(photos.map { it.uuid }.toSet()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
 
-    fun continueWithAuthorization(resume: Boolean) {
-        val activity = context as? Activity ?: run {
-            authorizationError = "Could not open Google account selection."
-            return
-        }
-        val authorization = GoogleDriveAuthorization()
-        authorization.authorize(activity)
-            .addOnSuccessListener { result ->
-                if (result.hasResolution()) {
-                    val pendingIntent = result.pendingIntent
-                    if (pendingIntent == null) {
-                        authorizationError = "Google authorization could not be started."
-                    } else {
-                        authorizationLauncherHolder.launch(
-                            IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
-                        )
-                    }
-                } else {
-                    val token = result.accessToken
-                    if (token.isNullOrBlank()) {
-                        authorizationError = "Google did not provide an access token."
-                    } else if (resume) {
-                        viewModel.resume(token)
-                    } else {
-                        viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
-                    }
-                }
-            }
-            .addOnFailureListener { error ->
-                authorizationError = error.localizedMessage ?: "Google Drive authorization failed."
-            }
-    }
-
     val authorizationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
     ) { result ->
@@ -120,8 +87,37 @@ fun CloudBackupSheet(
         }
     }
 
-    // The launcher is assigned before any user interaction.
-    authorizationLauncherHolder = authorizationLauncher
+    fun continueWithAuthorization(resume: Boolean) {
+        val activity = context as? Activity ?: run {
+            authorizationError = "Could not open Google account selection."
+            return
+        }
+        GoogleDriveAuthorization().authorize(activity)
+            .addOnSuccessListener { result ->
+                if (result.hasResolution()) {
+                    val pendingIntent = result.pendingIntent
+                    if (pendingIntent == null) {
+                        authorizationError = "Google authorization could not be started."
+                    } else {
+                        authorizationLauncher.launch(
+                            IntentSenderRequest.Builder(pendingIntent.intentSender).build(),
+                        )
+                    }
+                } else {
+                    val token = result.accessToken
+                    if (token.isNullOrBlank()) {
+                        authorizationError = "Google did not provide an access token."
+                    } else if (resume) {
+                        viewModel.resume(token)
+                    } else {
+                        viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
+                    }
+                }
+            }
+            .addOnFailureListener { error ->
+                authorizationError = error.localizedMessage ?: "Google Drive authorization failed."
+            }
+    }
 
     val selectedPhotos = if (mode == BackupMode.All) photos else photos.filter { it.uuid in selectedIds }
     val totalBytes = selectedPhotos.sumOf { it.size.coerceAtLeast(0L) }
@@ -303,4 +299,3 @@ private fun formatBackupBytes(bytes: Long): String {
     return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[index])
 }
 
-private lateinit var authorizationLauncherHolder: androidx.activity.result.ActivityResultLauncher<IntentSenderRequest>
