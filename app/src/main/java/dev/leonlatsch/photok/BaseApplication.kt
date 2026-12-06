@@ -39,6 +39,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -108,8 +110,12 @@ class BaseApplication : Application(), DefaultLifecycleObserver {
         }
 
         setAppDesign(SystemDesignEnum.fromValue(config.systemDesign))
-        cleanupDeadFilesUseCase()
-        thumbnailMaintainer.start()
+        appScope.launch(Dispatchers.IO) {
+            delay(500L)
+            sessionRepository.observe().first { it != null }
+            cleanupDeadFilesUseCase()
+            thumbnailMaintainer.start()
+        }
         appScope.launch(Dispatchers.IO) { recoveryPhraseExporter.clearShareCache() }
 
         appScope.launch {
