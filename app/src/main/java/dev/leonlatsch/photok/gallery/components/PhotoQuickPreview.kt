@@ -184,6 +184,7 @@ fun PhotoQuickPreview(
     val openProgress = remember(photoTile.uuid) { Animatable(0f) }
     var dialogBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     var isClosing by remember(photoTile.uuid) { mutableStateOf(false) }
+    var openingAnimationCompleted by remember(photoTile.uuid) { mutableStateOf(false) }
     var showHeartBurst by remember(photoTile.uuid) { mutableStateOf(false) }
     var showDeleteConfirmation by remember(photoTile.uuid) { mutableStateOf(false) }
     var isFinishingUnhide by remember(photoTile.uuid) { mutableStateOf(false) }
@@ -196,7 +197,10 @@ fun PhotoQuickPreview(
                 animationSpec = spring(dampingRatio = 0.78f, stiffness = 390f),
             )
             delay(80L)
-            if (!isClosing) fullResolutionPreviewReady = true
+            if (!isClosing) {
+                openingAnimationCompleted = true
+                fullResolutionPreviewReady = true
+            }
         }
     }
 
@@ -315,18 +319,17 @@ fun PhotoQuickPreview(
                 ?: with(LocalDensity.current) { maxWidth.toPx() }
             val rootHeight = root?.height?.coerceAtLeast(1f)
                 ?: with(LocalDensity.current) { maxHeight.toPx() }
-            val progress = openProgress.value
-            val overlayAlpha = progress * 0.78f * (1f - finishAlpha).coerceIn(0f, 1f)
             val sourceWidth = sourceBounds?.width ?: 0f
             val sourceHeight = sourceBounds?.height ?: 0f
 
-            StatusBarBackground(Color.Black.copy(alpha = overlayAlpha))
-            NavigationBarBackground(Color.Black.copy(alpha = overlayAlpha))
+            StatusBarBackground(Color.Black.copy(alpha = 0.78f))
+            NavigationBarBackground(Color.Black.copy(alpha = 0.78f))
 
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = overlayAlpha))
+                    .graphicsLayer { alpha = openProgress.value * (1f - finishAlpha).coerceIn(0f, 1f) }
+                    .background(Color.Black.copy(alpha = 0.78f))
                     .clickable(
                         enabled = !isUnhiding && !isDeleting && !isClosing && !isFinishingUnhide && !showHeartBurst,
                         interactionSource = remember { MutableInteractionSource() },
@@ -420,12 +423,12 @@ fun PhotoQuickPreview(
                             .height(mediaHeight)
                             .graphicsLayer {
                                 if (!isCompact) {
-                                    val scaleXValue = startScaleX + (1f - startScaleX) * progress
-                                    val scaleYValue = startScaleY + (1f - startScaleY) * progress
+                                    val scaleXValue = startScaleX + (1f - startScaleX) * openProgress.value
+                                    val scaleYValue = startScaleY + (1f - startScaleY) * openProgress.value
                                     this.scaleX = scaleXValue
                                     this.scaleY = scaleYValue
-                                    translationX = (sourceCenterX - rootWidth / 2f) * (1f - progress)
-                                    translationY = (sourceCenterY - targetFrameCenterY) * (1f - progress)
+                                    translationX = (sourceCenterX - rootWidth / 2f) * (1f - openProgress.value)
+                                    translationY = (sourceCenterY - targetFrameCenterY) * (1f - openProgress.value)
                                 }
                             }
                             .clip(RoundedCornerShape(27.dp))
@@ -436,7 +439,7 @@ fun PhotoQuickPreview(
                                 shape = RoundedCornerShape(27.dp),
                             )
                             .clickable(
-                                enabled = !isCompact && !isClosing && progress > 0.9f,
+                                enabled = !isCompact && !isClosing && openingAnimationCompleted,
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
                                 onClick = { closePreview(openFullScreen = true) },
@@ -516,7 +519,7 @@ fun PhotoQuickPreview(
                     } else {
                         Spacer(Modifier.height(12.dp))
                         AnimatedVisibility(
-                            visible = progress > 0.90f && !isFinishingUnhide,
+                            visible = openingAnimationCompleted && !isFinishingUnhide,
                             enter = fadeIn(tween(180)) + slideInVertically(
                                 initialOffsetY = { it / 4 },
                                 animationSpec = tween(230),
@@ -536,7 +539,7 @@ fun PhotoQuickPreview(
                                     verticalArrangement = Arrangement.spacedBy(1.dp),
                                 ) {
                                     AnimatedVisibility(
-                                        visible = progress > 0.90f,
+                                        visible = openingAnimationCompleted,
                                         enter = fadeIn(tween(180, delayMillis = 70)) + slideInVertically(
                                             initialOffsetY = { it / 3 },
                                             animationSpec = tween(230, delayMillis = 70),
