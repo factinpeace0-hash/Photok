@@ -58,7 +58,7 @@ class DriveBackupCheckpointStore @Inject constructor(
                 .put("driveFileId", checkpoint.driveFileId)
                 .put("accountEmail", checkpoint.accountEmail)
                 .toString(),
-        ).apply()
+        ).commit()
     }
 
     fun read(): Checkpoint? {
@@ -79,7 +79,7 @@ class DriveBackupCheckpointStore @Inject constructor(
 
     fun clear(deleteArchive: Boolean = true) {
         val checkpoint = read()
-        preferences.edit().remove(KEY_CHECKPOINT).apply()
+        preferences.edit().remove(KEY_CHECKPOINT).commit()
         if (deleteArchive) checkpoint?.archive?.delete()
     }
 
