@@ -41,6 +41,8 @@ class CloudBackupViewModel @Inject constructor(
 
     private val mutableHasRecoverableBackup = MutableStateFlow(checkpointStore.read() != null)
     val hasRecoverableBackup: StateFlow<Boolean> = mutableHasRecoverableBackup.asStateFlow()
+    private val mutableError = MutableStateFlow<String?>(null)
+    val error: StateFlow<String?> = mutableError.asStateFlow()
     val progress: StateFlow<CloudBackupProgress> = coordinator.progress
 
     init {
@@ -51,12 +53,14 @@ class CloudBackupViewModel @Inject constructor(
 
     fun start(accessToken: String, selectedPhotoUuids: Set<String>?) {
         viewModelScope.launch {
+            mutableError.value = null
             try {
                 val accountEmail = authorization.getAccountEmail(accessToken)
                 coordinator.start(accessToken, selectedPhotoUuids, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                mutableError.value = error.localizedMessage ?: "Cloud backup could not start."
                 Timber.w(error, "Cloud backup paused")
             } finally {
                 mutableHasRecoverableBackup.value = checkpointStore.read() != null
@@ -66,17 +70,23 @@ class CloudBackupViewModel @Inject constructor(
 
     fun resume(accessToken: String) {
         viewModelScope.launch {
+            mutableError.value = null
             try {
                 val accountEmail = authorization.getAccountEmail(accessToken)
                 coordinator.resume(accessToken, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                mutableError.value = error.localizedMessage ?: "Cloud backup could not resume."
                 Timber.w(error, "Cloud backup could not resume")
             } finally {
                 mutableHasRecoverableBackup.value = checkpointStore.read() != null
             }
         }
+    }
+
+    fun clearError() {
+        mutableError.value = null
     }
 
     fun clearCompletedState() {
