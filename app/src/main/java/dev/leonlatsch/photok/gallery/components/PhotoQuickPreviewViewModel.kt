@@ -26,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -33,6 +35,13 @@ import javax.inject.Inject
 data class QuickPreviewUnhideProgress(
     val photoUuid: String,
     val progress: Float = 0f,
+    val completed: Boolean = false,
+    val failed: Boolean = false,
+)
+
+data class QuickPreviewDeleteProgress(
+    val photoUuid: String,
+    val deleting: Boolean = true,
     val completed: Boolean = false,
     val failed: Boolean = false,
 )
@@ -86,6 +95,9 @@ class PhotoQuickPreviewViewModel @Inject constructor(
     private val mutableUnhideProgress = MutableStateFlow<QuickPreviewUnhideProgress?>(null)
     val unhideProgress = mutableUnhideProgress.asStateFlow()
 
+    private val mutableDeleteProgress = MutableStateFlow<QuickPreviewDeleteProgress?>(null)
+    val deleteProgress = mutableDeleteProgress.asStateFlow()
+
     fun addToFavorites(photoUuid: String) {
         viewModelScope.launch {
             albumRepository.setFavorite(photoUuid, true)
@@ -119,6 +131,36 @@ class PhotoQuickPreviewViewModel @Inject constructor(
     fun clearUnhideProgress(photoUuid: String) {
         if (mutableUnhideProgress.value?.photoUuid == photoUuid) {
             mutableUnhideProgress.value = null
+        }
+    }
+
+    fun delete(photo: Photo) {
+        val current = mutableDeleteProgress.value
+        if (current?.photoUuid == photo.uuid && current.deleting) return
+
+        mutableDeleteProgress.value = QuickPreviewDeleteProgress(photoUuid = photo.uuid)
+        viewModelScope.launch {
+            val success = try {
+                photoRepository.safeDeletePhoto(photo)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                Timber.e(error, "Could not delete photo ${photo.uuid}")
+                false
+            }
+
+            mutableDeleteProgress.value = QuickPreviewDeleteProgress(
+                photoUuid = photo.uuid,
+                deleting = false,
+                completed = success,
+                failed = !success,
+            )
+        }
+    }
+
+    fun clearDeleteProgress(photoUuid: String) {
+        if (mutableDeleteProgress.value?.photoUuid == photoUuid) {
+            mutableDeleteProgress.value = null
         }
     }
 }

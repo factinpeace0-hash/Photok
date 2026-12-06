@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.gallery.ui.importing
 
+import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -23,10 +24,33 @@ import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
+import dev.leonlatsch.photok.review.InAppReview
+import dev.leonlatsch.photok.review.ReviewTrigger
 import dev.leonlatsch.photok.uicomponnets.base.processdialogs.BaseProcessViewModel
+import dev.leonlatsch.photok.uicomponnets.base.processdialogs.ProcessState
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CancellationException
+import timber.log.Timber
 import javax.inject.Inject
+
+data class ImportProgressUiState(
+    val currentUri: Uri? = null,
+    val importedCount: Int = 0,
+    val processedCount: Int = 0,
+    val totalCount: Int = 0,
+    val failuresCount: Int = 0,
+    val isRunning: Boolean = false,
+    val isCompleted: Boolean = false,
+    val isAborted: Boolean = false,
+    val isMinimized: Boolean = false,
+) {
+    val progress: Float
+        get() = if (totalCount == 0) 0f else (processedCount.toFloat() / totalCount).coerceIn(0f, 1f)
+}
 
 /**
  * View model to handle importing photos.
@@ -39,43 +63,112 @@ class ImportViewModel @Inject constructor(
     app: Application,
     private val photoRepository: PhotoRepository,
     private val albumRepository: AlbumRepository,
-    private val sharedUrisStore: SharedUrisStore,
+    private val inAppReview: InAppReview,
 ) : BaseProcessViewModel<Uri>(app) {
+
+    private val mutableImportProgress = MutableStateFlow(ImportProgressUiState())
+    val importProgress = mutableImportProgress.asStateFlow()
 
     var albumUUID: String? = null
     var importSource = ImportSource.InApp
+
+    fun startImport(uris: List<Uri>, albumUUID: String? = null, importSource: ImportSource = ImportSource.InApp) {
+        if (uris.isEmpty() || mutableImportProgress.value.isRunning) return
+
+        this.albumUUID = albumUUID
+        this.importSource = importSource
+        items = uris.reversed()
+        current = 0
+        elementsToProcess = items.size
+        failuresOccurred = false
+        processState = ProcessState.INITIALIZE
+        mutableImportProgress.value = ImportProgressUiState(
+            totalCount = uris.size,
+            isRunning = true,
+        )
+        runProcessing()
+    }
+
+    fun minimizeProgress() {
+        mutableImportProgress.update { it.copy(isMinimized = true) }
+    }
+
+    fun restoreProgress() {
+        mutableImportProgress.update { it.copy(isMinimized = false) }
+    }
+
+    fun clearImportProgress() {
+        if (!mutableImportProgress.value.isRunning) {
+            mutableImportProgress.value = ImportProgressUiState()
+        }
+    }
+
+    fun requestImportReview(activity: Activity) {
+        if (!activity.isFinishing && !activity.isDestroyed) {
+            inAppReview.requestInAppReview(activity, ReviewTrigger.Import)
+        }
+    }
+
+    override suspend fun preProcess() {
+        super.preProcess()
+        mutableImportProgress.update { it.copy(isRunning = true) }
+    }
 
     private val _reviewTrigger = Channel<Unit>(Channel.CONFLATED)
     val reviewTrigger = _reviewTrigger.receiveAsFlow()
 
     override suspend fun processItem(item: Uri) {
-        // Resolve the source folder before safeImportPhoto can delete the original URI.
-        val sourceAlbumName = photoRepository.getImportSourceAlbumName(item)
-            ?.trim()
-            ?.takeIf(String::isNotBlank)
+        mutableImportProgress.update { it.copy(currentUri = item) }
+        var imported = false
+        try {
+            // Resolve the source folder before safeImportPhoto can delete the original URI.
+            val sourceAlbumName = photoRepository.getImportSourceAlbumName(item)
+                ?.trim()
+                ?.takeIf(String::isNotBlank)
 
-        val photoUUID = photoRepository.safeImportPhoto(
-            sourceUri = item,
-            importSource = importSource,
-        )
-        if (photoUUID.isEmpty()) {
+            val photoUUID = photoRepository.safeImportPhoto(
+                sourceUri = item,
+                importSource = importSource,
+            )
+            if (photoUUID.isEmpty()) {
+                failuresOccurred = true
+                return
+            }
+
+            albumUUID
+                ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
+                ?.let { albumRepository.link(listOf(photoUUID), it) }
+
+            sourceAlbumName?.let { sourceName ->
+                val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
+                albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
+            }
+            imported = true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
             failuresOccurred = true
-            return
-        }
-
-        albumUUID
-            ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
-            ?.let { albumRepository.link(listOf(photoUUID), it) }
-
-        sourceAlbumName?.let { sourceName ->
-            val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
-            albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
+            Timber.e(error, "Could not import media from $item")
+        } finally {
+            mutableImportProgress.update { progress ->
+                progress.copy(
+                    processedCount = (progress.processedCount + 1).coerceAtMost(progress.totalCount),
+                    importedCount = (progress.importedCount + if (imported) 1 else 0).coerceAtMost(progress.totalCount),
+                    failuresCount = (progress.failuresCount + if (imported) 0 else 1).coerceAtMost(progress.totalCount),
+                )
+            }
         }
     }
 
     override suspend fun postProcess() {
         super.postProcess()
-        sharedUrisStore.reset()
+        mutableImportProgress.update {
+            it.copy(
+                isRunning = false,
+                isCompleted = processState == ProcessState.FINISHED,
+                isAborted = processState == ProcessState.ABORTED,
+            )
+        }
         if (!failuresOccurred && photoRepository.countAll() >= REVIEW_PHOTO_THRESHOLD) {
             _reviewTrigger.trySend(Unit)
         }

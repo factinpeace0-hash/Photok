@@ -19,6 +19,8 @@ package dev.leonlatsch.photok.main.ui.navigation
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.fragment.app.FragmentActivity
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -81,14 +83,14 @@ import dev.leonlatsch.photok.devsettings.ui.compose.DevSettingsScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.PreferencesEditorScreen
 import dev.leonlatsch.photok.gallery.albums.detail.ui.compose.AlbumDetailScreen
 import dev.leonlatsch.photok.gallery.components.MediaImportPickerSheet
+import dev.leonlatsch.photok.gallery.components.ImportProgressOverlay
 import dev.leonlatsch.photok.gallery.components.prefetchLatestMediaPickerThumbnails
-import dev.leonlatsch.photok.gallery.ui.importing.ImportBottomSheetDialogFragment
+import dev.leonlatsch.photok.gallery.ui.importing.ImportViewModel
 import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumsScreen
 import dev.leonlatsch.photok.gallery.ui.compose.GalleryScreen
 import dev.leonlatsch.photok.imageviewer.ui.compose.ImageViewerScreen
 import dev.leonlatsch.photok.navigation.LocalNavigator
-import dev.leonlatsch.photok.other.extensions.show
 import dev.leonlatsch.photok.pro.navigation.proEntries
 import dev.leonlatsch.photok.settings.ui.AboutScreen
 import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
@@ -126,8 +128,16 @@ fun MainTabsScreen(homeTab: MainTab) {
     var selectedTab by rememberSaveable { mutableStateOf(homeTab) }
     var isMediaSelectionActive by rememberSaveable { mutableStateOf(false) }
     var isMediaImportPickerOpen by rememberSaveable { mutableStateOf(false) }
-    val hostActivity = LocalActivity.current as? FragmentActivity
+    val hostActivity = LocalActivity.current as? FragmentActivity ?: return
+    val importViewModel: ImportViewModel = hiltViewModel(viewModelStoreOwner = hostActivity)
+    val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
+
+    LaunchedEffect(importViewModel, hostActivity) {
+        importViewModel.reviewTrigger.collect {
+            importViewModel.requestImportReview(hostActivity)
+        }
+    }
 
     LaunchedEffect(appContext) {
         prefetchLatestMediaPickerThumbnails(appContext)
@@ -307,7 +317,7 @@ fun MainTabsScreen(homeTab: MainTab) {
                         ImportNavigationButton(
                             backdrop = glassBackdrop,
                             isCompact = isMenuCompact,
-                            onClick = { isMediaImportPickerOpen = true },
+                            onClick = { if (!importProgress.isRunning) isMediaImportPickerOpen = true },
                             modifier = Modifier
                                 .align(Alignment.Center)
                                 .offset(x = importButtonOffset),
@@ -322,14 +332,31 @@ fun MainTabsScreen(homeTab: MainTab) {
                     onDismissRequest = { isMediaImportPickerOpen = false },
                     onImport = { uris ->
                         isMediaImportPickerOpen = false
-                        hostActivity?.let { activity ->
-                            ImportBottomSheetDialogFragment.newInstance(
-                                uris = uris,
-                                albumUUID = (currentRoute as? AppRoute.AlbumDetail)?.albumUuid,
-                                importSource = ImportSource.InApp,
-                            ).show(activity.supportFragmentManager)
-                        }
+                        importViewModel.startImport(
+                            uris = uris,
+                            albumUUID = (currentRoute as? AppRoute.AlbumDetail)?.albumUuid,
+                            importSource = ImportSource.InApp,
+                        )
                     },
+                )
+            }
+
+            if (importProgress.totalCount > 0 &&
+                (importProgress.isRunning || importProgress.isCompleted || importProgress.isAborted)
+            ) {
+                ImportProgressOverlay(
+                    state = importProgress,
+                    backdrop = glassBackdrop,
+                    onMinimize = importViewModel::minimizeProgress,
+                    onRestore = importViewModel::restoreProgress,
+                    onCancel = importViewModel::cancel,
+                    onDismiss = importViewModel::clearImportProgress,
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(
+                            end = 18.dp,
+                            bottom = navigationBarBottomInset + 88.dp,
+                        ),
                 )
             }
         }

@@ -100,6 +100,7 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriorit
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
@@ -118,6 +119,7 @@ fun PhotoQuickPreview(
     val previewViewModel: PhotoQuickPreviewViewModel = hiltViewModel()
     val favoriteIds by previewViewModel.favoritePhotoIds.collectAsStateWithLifecycle()
     val unhideProgress by previewViewModel.unhideProgress.collectAsStateWithLifecycle()
+    val deleteProgress by previewViewModel.deleteProgress.collectAsStateWithLifecycle()
     val photo by previewViewModel.currentPhoto.collectAsStateWithLifecycle()
     val videoItem = photo?.takeIf { it.type.isVideo }
     val context = LocalContext.current
@@ -125,10 +127,10 @@ fun PhotoQuickPreview(
     val scope = rememberCoroutineScope()
     val isFavorite = photoTile.uuid in favoriteIds
     val progressState = unhideProgress?.takeIf { it.photoUuid == photoTile.uuid }
-    val isCompact = progressState != null
-    val isUnhiding = progressState != null &&
-        progressState.completed.not() &&
-        progressState.failed.not()
+    val deleteState = deleteProgress?.takeIf { it.photoUuid == photoTile.uuid }
+    val isCompact = progressState != null || deleteState != null
+    val isUnhiding = progressState != null && !progressState.completed && !progressState.failed
+    val isDeleting = deleteState?.deleting == true
 
     LaunchedEffect(photoTile.uuid) {
         previewViewModel.ensurePhotoAvailable(photoTile.uuid)
@@ -183,6 +185,7 @@ fun PhotoQuickPreview(
     var dialogBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     var isClosing by remember(photoTile.uuid) { mutableStateOf(false) }
     var showHeartBurst by remember(photoTile.uuid) { mutableStateOf(false) }
+    var showDeleteConfirmation by remember(photoTile.uuid) { mutableStateOf(false) }
     var isFinishingUnhide by remember(photoTile.uuid) { mutableStateOf(false) }
 
     LaunchedEffect(dialogBounds, photoTile.uuid) {
@@ -203,6 +206,17 @@ fun PhotoQuickPreview(
             isFinishingUnhide = true
             delay(380L)
             previewViewModel.clearUnhideProgress(photoTile.uuid)
+            previewViewModel.clearDeleteProgress(photoTile.uuid)
+            onDismiss()
+        }
+    }
+
+    LaunchedEffect(deleteState?.completed) {
+        if (deleteState?.completed == true && !isClosing) {
+            delay(520L)
+            isFinishingUnhide = true
+            delay(380L)
+            previewViewModel.clearDeleteProgress(photoTile.uuid)
             onDismiss()
         }
     }
@@ -214,7 +228,7 @@ fun PhotoQuickPreview(
     )
 
     fun closePreview(openFullScreen: Boolean) {
-        if (isClosing || isUnhiding || isFinishingUnhide || showHeartBurst) return
+        if (isClosing || isUnhiding || isDeleting || isFinishingUnhide || showHeartBurst) return
         isClosing = true
         haptic.performHapticFeedback(
             androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove,
@@ -225,6 +239,7 @@ fun PhotoQuickPreview(
                 animationSpec = tween(durationMillis = 210),
             )
             previewViewModel.clearUnhideProgress(photoTile.uuid)
+            previewViewModel.clearDeleteProgress(photoTile.uuid)
             if (openFullScreen) onOpenFullScreen(photoTile, sourceBounds) else onDismiss()
         }
     }
@@ -257,15 +272,24 @@ fun PhotoQuickPreview(
         previewViewModel.unhide(target)
     }
 
+    fun confirmDelete() {
+        val target = photo ?: return
+        if (isCompact || isClosing || isFinishingUnhide) return
+        haptic.performHapticFeedback(
+            androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm,
+        )
+        previewViewModel.delete(target)
+    }
+
     BackHandler(enabled = true) {
-        if (!isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst) {
+        if (!isUnhiding && !isDeleting && !isClosing && !isFinishingUnhide && !showHeartBurst) {
             closePreview(openFullScreen = false)
         }
     }
 
     Dialog(
         onDismissRequest = {
-            if (!isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst) {
+            if (!isUnhiding && !isDeleting && !isClosing && !isFinishingUnhide && !showHeartBurst) {
                 closePreview(openFullScreen = false)
             }
         },
@@ -304,7 +328,7 @@ fun PhotoQuickPreview(
                     .fillMaxSize()
                     .background(Color.Black.copy(alpha = overlayAlpha))
                     .clickable(
-                        enabled = !isUnhiding && !isClosing && !isFinishingUnhide && !showHeartBurst,
+                        enabled = !isUnhiding && !isDeleting && !isClosing && !isFinishingUnhide && !showHeartBurst,
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
                         onClick = { closePreview(openFullScreen = false) },
@@ -321,7 +345,7 @@ fun PhotoQuickPreview(
             val compactPanelWidth = minOf(188.dp, (maxWidth - 32.dp).coerceAtLeast(150.dp))
             val compactMediaWidth = minOf(76.dp, compactPanelWidth - 44.dp)
             val compactMediaHeight = compactMediaWidth * (16f / 9f)
-            val compactPanelHeight = if (progressState?.failed == true) 258.dp else 226.dp
+            val compactPanelHeight = if (progressState?.failed == true || deleteState?.failed == true) 258.dp else 226.dp
             val normalActionPopupHeight = 116.dp
 
             val panelWidth by animateDpAsState(
@@ -446,8 +470,8 @@ fun PhotoQuickPreview(
                                         .clip(CircleShape)
                                         .background(
                                             when {
-                                                progressState?.completed == true -> Color(0xFF55D99A)
-                                                progressState?.failed == true -> MaterialTheme.colorScheme.error
+                                                deleteState?.completed == true || progressState?.completed == true -> Color(0xFF55D99A)
+                                                deleteState?.failed == true || progressState?.failed == true -> MaterialTheme.colorScheme.error
                                                 else -> Color(0xFFFFB35C)
                                             },
                                         ),
@@ -455,8 +479,9 @@ fun PhotoQuickPreview(
                                 Spacer(Modifier.width(8.dp))
                                 Text(
                                     text = when {
-                                        progressState?.completed == true -> stringResource(R.string.common_done)
-                                        progressState?.failed == true -> stringResource(R.string.common_error)
+                                        deleteState?.completed == true || progressState?.completed == true -> stringResource(CoreR.string.common_done)
+                                        deleteState?.failed == true || progressState?.failed == true -> stringResource(R.string.common_error)
+                                        deleteState != null -> stringResource(CoreR.string.delete_deleting)
                                         else -> stringResource(R.string.export_exporting)
                                     },
                                     fontSize = 11.sp,
@@ -465,17 +490,23 @@ fun PhotoQuickPreview(
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "${(progressState?.progress?.times(100f)?.toInt() ?: 0)}%",
+                                    "${if (deleteState != null) if (deleteState.completed) 100 else 0 else (progressState?.progress?.times(100f)?.toInt() ?: 0)}%",
                                     fontSize = 11.sp,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
 
-                            LiquidProgressBar(progressState?.progress ?: 0f)
+                            LiquidProgressBar(
+                                progress = if (deleteState != null) if (deleteState.completed) 1f else 0f else progressState?.progress ?: 0f,
+                                indeterminate = deleteState?.deleting == true,
+                            )
 
-                            if (progressState?.failed == true) {
+                            if (progressState?.failed == true || deleteState?.failed == true) {
                                 TextButton(
-                                    onClick = { photo?.let(previewViewModel::unhide) },
+                                    onClick = {
+                                        if (deleteState?.failed == true) photo?.let(previewViewModel::delete)
+                                        else photo?.let(previewViewModel::unhide)
+                                    },
                                     modifier = Modifier.align(Alignment.End),
                                 ) {
                                     Text(stringResource(R.string.common_try_again))
@@ -554,12 +585,49 @@ fun PhotoQuickPreview(
                                             },
                                         )
                                     }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp)
+                                            .height(0.7.dp)
+                                            .background(Color.White.copy(alpha = 0.16f)),
+                                    )
+
+                                    AnimatedVisibility(
+                                        visible = progress > 0.90f,
+                                        enter = fadeIn(tween(180, delayMillis = 350)) + slideInVertically(
+                                            initialOffsetY = { it / 3 },
+                                            animationSpec = tween(230, delayMillis = 350),
+                                        ),
+                                    ) {
+                                        PreviewActionRow(
+                                            label = stringResource(CoreR.string.common_delete),
+                                            onClick = { showDeleteConfirmation = true },
+                                            enabled = photo != null,
+                                            icon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_viewer_trash),
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(18.dp),
+                                                    tint = MaterialTheme.colorScheme.error,
+                                                )
+                                            },
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
             }
+
+            ConfirmationDialog(
+                show = showDeleteConfirmation,
+                onDismissRequest = { showDeleteConfirmation = false },
+                text = stringResource(CoreR.string.delete_are_you_sure_this),
+                onConfirm = ::confirmDelete,
+            )
 
             HeartBurst(visible = showHeartBurst)
             }
@@ -737,7 +805,11 @@ private fun HeartBurst(visible: Boolean) {
 }
 
 @Composable
-private fun LiquidProgressBar(progress: Float) {
+internal fun LiquidProgressBar(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    indeterminate: Boolean = false,
+) {
     val animatedProgress by animateFloatAsState(
         progress.coerceIn(0f, 1f),
         animationSpec = spring(dampingRatio = 0.94f, stiffness = 38f),
@@ -752,7 +824,7 @@ private fun LiquidProgressBar(progress: Float) {
     )
 
     Canvas(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .height(9.dp)
             .clip(CircleShape),
@@ -761,30 +833,47 @@ private fun LiquidProgressBar(progress: Float) {
             color = Color.White.copy(alpha = 0.13f),
             cornerRadius = CornerRadius(size.height / 2f),
         )
-        val fillWidth = size.width * animatedProgress
-        if (fillWidth > 0f) {
+        if (indeterminate) {
+            val segmentWidth = size.width * 0.34f
+            val travel = size.width + segmentWidth
+            val segmentLeft = (travel * (phase / (PI * 2).toFloat()) - segmentWidth)
+                .coerceIn(-segmentWidth, size.width)
             drawRoundRect(
                 brush = Brush.horizontalGradient(
                     colors = listOf(Color(0xFFFF4E83), Color(0xFFFFA266)),
-                    startX = 0f,
-                    endX = fillWidth.coerceAtLeast(1f),
+                    startX = segmentLeft,
+                    endX = segmentLeft + segmentWidth,
                 ),
-                size = androidx.compose.ui.geometry.Size(fillWidth, size.height),
+                topLeft = androidx.compose.ui.geometry.Offset(segmentLeft, 0f),
+                size = androidx.compose.ui.geometry.Size(segmentWidth, size.height),
                 cornerRadius = CornerRadius(size.height / 2f),
             )
-            val wave = Path()
-            wave.moveTo(0f, size.height * 0.45f)
-            var x = 0f
-            while (x <= fillWidth) {
-                val y = size.height * 0.45f + sin((x / size.width * PI * 2) + phase) * size.height * 0.18f
-                wave.lineTo(x, y.toFloat())
-                x += 4f
+        } else {
+            val fillWidth = size.width * animatedProgress
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color(0xFFFF4E83), Color(0xFFFFA266)),
+                        startX = 0f,
+                        endX = fillWidth.coerceAtLeast(1f),
+                    ),
+                    size = androidx.compose.ui.geometry.Size(fillWidth, size.height),
+                    cornerRadius = CornerRadius(size.height / 2f),
+                )
+                val wave = Path()
+                wave.moveTo(0f, size.height * 0.45f)
+                var x = 0f
+                while (x <= fillWidth) {
+                    val y = size.height * 0.45f + sin((x / size.width * PI * 2) + phase) * size.height * 0.18f
+                    wave.lineTo(x, y.toFloat())
+                    x += 4f
+                }
+                drawPath(
+                    wave,
+                    Color.White.copy(alpha = 0.55f),
+                    style = Stroke(width = 1.1.dp.toPx()),
+                )
             }
-            drawPath(
-                wave,
-                Color.White.copy(alpha = 0.55f),
-                style = Stroke(width = 1.1.dp.toPx()),
-            )
         }
     }
 }

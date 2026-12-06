@@ -34,3 +34,25 @@ fun photokGlassMaterial(
     tint = tint,
     isInteractive = interactive,
 )
+
+
+/**
+ * The deeper active navigation lens profile. Keep shared with the minimized import control so
+ * both surfaces use the same optical response without changing the navigation glass tuning.
+ */
+fun photokNavigationIndicatorGlass(tint: Color): Glass = Glass.Regular.copy(
+    blurRadius = 2.5.dp,
+    refractionHeight = 23.dp,
+    refractionAmount = 42.dp,
+    dispersion = 0.047f,
+    magnification = 1.025f,
+    saturation = 1.32f,
+    brightness = 0.22f,
+    highlightIntensity = 1.28f,
+    lightAngle = -45f,
+    shadowRadius = 23.dp,
+    shadowOffset = 7.dp,
+    shadowOpacity = 0.25f,
+    tint = tint.copy(alpha = 0.025f),
+    isInteractive = true,
+)
