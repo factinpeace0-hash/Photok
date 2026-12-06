@@ -240,7 +240,7 @@ fun BoxScope.ImageViewerVideoPage(
 
     val sliderOffset = when {
         LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE -> 20.dp
-        uiState.items.size > 1 -> 184.dp
+        uiState.items.size > 1 -> 144.dp
         else -> 110.dp
     }
 
