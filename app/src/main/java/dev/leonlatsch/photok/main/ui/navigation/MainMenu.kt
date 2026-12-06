@@ -63,6 +63,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -133,6 +134,7 @@ fun MainMenu(
     val dragPosition = remember { mutableStateOf<Float?>(null) }
     val releaseVelocity = remember { mutableStateOf(0f) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
+    val gestureScope = rememberCoroutineScope()
 
     // The navigation shell stays dimensionally stable during a long press.
     // Only the active glass indicator receives the liquid expansion.
@@ -217,7 +219,7 @@ fun MainMenu(
                         var dragCompleted = false
                         var pressEmitted = false
                         var dragValue = currentIndicatorPosition
-                        val holdPressJob = launch {
+                        val holdPressJob = gestureScope.launch {
                             delay(180L)
                             if (!startedDrag) {
                                 liquidGlassInteractionSource.emit(glassPress)
