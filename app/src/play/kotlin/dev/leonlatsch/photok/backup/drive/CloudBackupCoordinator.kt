@@ -1,0 +1,184 @@
+/*
+ *   Copyright 2020–2026 Leon Latsch
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package dev.leonlatsch.photok.backup.drive
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
+import javax.inject.Inject
+import javax.inject.Singleton
+
+data class CloudBackupProgress(
+    val stage: Stage = Stage.Idle,
+    val completedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val completedItems: Int = 0,
+    val totalItems: Int = 0,
+    val driveFileId: String? = null,
+    val message: String? = null,
+) {
+    val fraction: Float
+        get() = if (totalBytes <= 0L) 0f
+        else (completedBytes.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
+
+    enum class Stage {
+        Idle,
+        Preparing,
+        Uploading,
+        Paused,
+        Complete,
+        Failed,
+    }
+}
+
+/**
+ * Coordinates archive creation, resumable Drive transfer and process-death recovery.
+ *
+ * The caller supplies a fresh short-lived OAuth access token for each start/resume action.
+ * Only the upload session and archive location are persisted.
+ */
+@Singleton
+class CloudBackupCoordinator @Inject constructor(
+    private val archiveBuilder: CloudBackupArchiveBuilder,
+    private val uploader: GoogleDriveResumableUploader,
+    private val checkpointStore: DriveBackupCheckpointStore,
+) {
+    private val mutex = Mutex()
+    private val mutableProgress = MutableStateFlow(CloudBackupProgress())
+    val progress: StateFlow<CloudBackupProgress> = mutableProgress.asStateFlow()
+
+    suspend fun start(
+        accessToken: String,
+        selectedPhotoUuids: Set<String>? = null,
+        existingDriveFileId: String? = null,
+    ): GoogleDriveResumableUploader.Result = mutex.withLock {
+        mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
+        try {
+            val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
+                mutableProgress.value = mutableProgress.value.copy(
+                    stage = CloudBackupProgress.Stage.Preparing,
+                    completedItems = completed,
+                    totalItems = total,
+                )
+            }
+            val session = uploader.createSession(archive, accessToken, existingDriveFileId)
+            checkpointStore.save(
+                DriveBackupCheckpointStore.Checkpoint(
+                    archivePath = archive.absolutePath,
+                    sessionUri = session.uri,
+                    totalBytes = session.totalBytes,
+                    driveFileId = session.driveFileId,
+                    accountEmail = null,
+                ),
+            )
+            transfer(session, archive, accessToken)
+        } catch (cancelled: CancellationException) {
+            mutableProgress.value = mutableProgress.value.copy(
+                stage = CloudBackupProgress.Stage.Paused,
+                message = "Backup paused. You can resume it later.",
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            mutableProgress.value = mutableProgress.value.copy(
+                stage = CloudBackupProgress.Stage.Paused,
+                message = error.message ?: "Backup paused. Your progress is saved.",
+            )
+            throw error
+        }
+    }
+
+    suspend fun resume(
+        accessToken: String,
+    ): GoogleDriveResumableUploader.Result = mutex.withLock {
+        val checkpoint = checkpointStore.read()
+            ?: throw IOException("There is no recoverable backup on this device.")
+        mutableProgress.value = CloudBackupProgress(
+            stage = CloudBackupProgress.Stage.Uploading,
+            totalBytes = checkpoint.totalBytes,
+            driveFileId = checkpoint.driveFileId,
+        )
+        try {
+            var session = GoogleDriveResumableUploader.Session(
+                uri = checkpoint.sessionUri,
+                driveFileId = checkpoint.driveFileId,
+                totalBytes = checkpoint.totalBytes,
+            )
+            try {
+                uploader.queryStatus(session, accessToken)
+            } catch (_: UploadSessionExpiredException) {
+                session = uploader.createSession(
+                    checkpoint.archive,
+                    accessToken,
+                    checkpoint.driveFileId,
+                )
+                checkpointStore.save(checkpoint.copy(sessionUri = session.uri))
+            }
+            transfer(session, checkpoint.archive, accessToken)
+        } catch (cancelled: CancellationException) {
+            mutableProgress.value = mutableProgress.value.copy(
+                stage = CloudBackupProgress.Stage.Paused,
+                message = "Backup paused. You can resume it later.",
+            )
+            throw cancelled
+        } catch (error: Exception) {
+            mutableProgress.value = mutableProgress.value.copy(
+                stage = CloudBackupProgress.Stage.Paused,
+                message = error.message ?: "Backup paused. Your progress is saved.",
+            )
+            throw error
+        }
+    }
+
+    fun clearCompletedState() {
+        if (mutableProgress.value.stage == CloudBackupProgress.Stage.Complete) {
+            mutableProgress.value = CloudBackupProgress()
+        }
+    }
+
+    private suspend fun transfer(
+        session: GoogleDriveResumableUploader.Session,
+        archive: java.io.File,
+        accessToken: String,
+    ): GoogleDriveResumableUploader.Result {
+        mutableProgress.value = mutableProgress.value.copy(
+            stage = CloudBackupProgress.Stage.Uploading,
+            totalBytes = session.totalBytes,
+            driveFileId = session.driveFileId,
+            message = null,
+        )
+        val result = uploader.upload(archive, session, accessToken) { completed, total ->
+            mutableProgress.value = mutableProgress.value.copy(
+                stage = CloudBackupProgress.Stage.Uploading,
+                completedBytes = completed,
+                totalBytes = total,
+            )
+        }
+        checkpointStore.clear(deleteArchive = true)
+        mutableProgress.value = CloudBackupProgress(
+            stage = CloudBackupProgress.Stage.Complete,
+            completedBytes = result.totalBytes,
+            totalBytes = result.totalBytes,
+            driveFileId = result.driveFileId,
+            message = "Backup verified by Google Drive.",
+        )
+        return result
+    }
+}
