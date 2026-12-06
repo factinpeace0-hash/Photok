@@ -24,16 +24,19 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -50,8 +53,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -63,13 +64,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -87,6 +89,7 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.theme.Dimens
 import me.saket.telephoto.zoomable.EnabledZoomGestures
 import me.saket.telephoto.zoomable.ZoomSpec
@@ -251,13 +254,6 @@ fun BoxScope.ImageViewerVideoPage(
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
     ) {
-        val formattedPosition = remember(exoPlayerState.position, isCurrentItem) {
-            if (isCurrentItem) exoPlayerState.position.toVideoTime() else "00:00"
-        }
-        val formattedDuration = remember(exoPlayerState.duration, isCurrentItem) {
-            if (isCurrentItem) exoPlayerState.duration.toVideoTime() else "00:00"
-        }
-
         val safePosition by remember(isCurrentItem) {
             derivedStateOf {
                 if (isCurrentItem) {
@@ -278,19 +274,19 @@ fun BoxScope.ImageViewerVideoPage(
             }
         }
 
-        val sliderColors = SliderDefaults.colors(
-            thumbColor = Color.White,
-            activeTrackColor = Color.White,
-            inactiveTrackColor = Color.White.copy(alpha = 0.4f)
-        )
         var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
+        GlassPopupSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp),
+                .padding(horizontal = 20.dp)
+                .height(56.dp),
+            shape = CircleShape,
         ) {
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
             AnimatedContent(
                 targetState = exoPlayerState.isPlaying,
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
@@ -322,60 +318,43 @@ fun BoxScope.ImageViewerVideoPage(
                 }
             }
 
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(0.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp),
-                ) {
-                    Text(
-                        text = formattedPosition,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.Start,
-                    )
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = formattedDuration,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        textAlign = TextAlign.End,
-                    )
-                }
-
-                Slider(
-                    value = safePosition.toFloat(),
-                    onValueChange = {
-                        if (!exoPlayerState.isScrubbing) {
-                            wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
-                        }
-
-                        player?.pause()
-                        exoPlayerState.isScrubbing = true
-                        exoPlayerState.position = it.toLong()
-                    },
-                    onValueChangeFinished = {
-                        player?.seekTo(exoPlayerState.position)
-
-                        if (wasPlayingWhenStartedScrubbing) {
-                            player?.play()
-                            wasPlayingWhenStartedScrubbing = false
-                        }
-
-                        exoPlayerState.isScrubbing = false
-                    },
-                    valueRange = 0f..safeDuration.toFloat(),
-                    colors = sliderColors,
-                    enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 4.dp),
-                )
-            }
+            IosVideoScrubber(
+                position = safePosition,
+                duration = safeDuration,
+                enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                onScrubStart = {
+                    wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
+                    player?.pause()
+                    exoPlayerState.isScrubbing = true
+                },
+                onScrub = { exoPlayerState.position = it },
+                onScrubFinished = {
+                    player?.seekTo(exoPlayerState.position)
+                    if (wasPlayingWhenStartedScrubbing) player?.play()
+                    wasPlayingWhenStartedScrubbing = false
+                    exoPlayerState.isScrubbing = false
+                },
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
+            androidx.compose.material3.Text(
+                text = when (uiState.videoPlaybackSpeed) {
+                    1f -> "1x"
+                    1.5f -> "1.5x"
+                    2f -> "2.0x"
+                    0.5f -> "0.5x"
+                    else -> "1x"
+                },
+                fontSize = 11.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable {
+                        val speeds = listOf(1f, 1.5f, 2f, 0.5f)
+                        val index = speeds.indexOf(uiState.videoPlaybackSpeed).let { if (it < 0) 0 else it }
+                        handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(speeds[(index + 1) % speeds.size]))
+                    }
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+            )
 
             AnimatedContent(
                 targetState = uiState.muteVideoPlayer,
@@ -398,10 +377,89 @@ fun BoxScope.ImageViewerVideoPage(
                     )
                 }
             }
+            }
         }
 
     }
 
+}
+
+@Composable
+private fun IosVideoScrubber(
+    position: Long,
+    duration: Long,
+    enabled: Boolean,
+    onScrubStart: () -> Unit,
+    onScrub: (Long) -> Unit,
+    onScrubFinished: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var dragging by remember { mutableStateOf(false) }
+    val trackHeight by animateDpAsState(
+        targetValue = if (dragging) 7.dp else 5.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "video-scrubber-track",
+    )
+    val thumbHeight by animateDpAsState(
+        targetValue = if (dragging) 30.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        label = "video-scrubber-thumb",
+    )
+    Canvas(
+        modifier = modifier
+            .height(36.dp)
+            .pointerInput(duration, enabled) {
+                if (!enabled || duration <= 0L) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val trackWidth = size.width.coerceAtLeast(1)
+                    fun seekAt(x: Float) {
+                        val fraction = (x / trackWidth.toFloat()).coerceIn(0f, 1f)
+                        onScrub((duration * fraction).toLong().coerceIn(0L, duration))
+                    }
+                    dragging = true
+                    onScrubStart()
+                    seekAt(down.position.x)
+                    down.consume()
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        seekAt(change.position.x)
+                        change.consume()
+                    }
+                    dragging = false
+                    onScrubFinished()
+                }
+            },
+    ) {
+        val h = trackHeight.toPx()
+        val fraction = if (duration > 0L) (position.toFloat() / duration.toFloat()).coerceIn(0f, 1f) else 0f
+        val top = (size.height - h) / 2f
+        drawRoundRect(
+            color = Color.White.copy(alpha = 0.36f),
+            topLeft = Offset.Zero.copy(y = top),
+            size = Size(size.width, h),
+            cornerRadius = CornerRadius(h / 2f),
+        )
+        drawRoundRect(
+            color = Color.White,
+            topLeft = Offset.Zero.copy(y = top),
+            size = Size(size.width * fraction, h),
+            cornerRadius = CornerRadius(h / 2f),
+        )
+        if (dragging) {
+            val thumbWidth = 4.dp.toPx()
+            val thumbH = thumbHeight.toPx()
+            val x = (size.width * fraction - thumbWidth / 2f).coerceIn(0f, (size.width - thumbWidth).coerceAtLeast(0f))
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(x, (size.height - thumbH) / 2f),
+                size = Size(thumbWidth, thumbH),
+                cornerRadius = CornerRadius(thumbWidth / 2f),
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)

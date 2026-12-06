@@ -272,9 +272,7 @@ fun ImageViewerControls(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         ViewerGlassTextPill(
-                            text = currentItem?.photo?.type?.name
-                                ?.takeUnless { it == "UNDEFINED" }
-                                ?: "MEDIA",
+                            text = currentItem?.photo?.size?.toViewerFileSize() ?: "0.0 MB",
                         )
 
                         Row(
@@ -347,6 +345,27 @@ fun ImageViewerControls(
                                     size = 34.dp,
                                     iconSize = 14.dp,
                                 )
+                            }
+                        }
+                    }
+                    if (currentItem is ImageViewerItem.Video) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            GlassPopupSurface(modifier = Modifier.height(26.dp), shape = CircleShape) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "${videoPosition.toVideoTime()}/${videoDuration.toVideoTime()}",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -569,9 +588,14 @@ private fun ViewerCapsuleIconButton(
     size: Dp = 44.dp,
     iconSize: Dp = 20.dp,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(size),
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).clickable(
+            role = Role.Button,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             painter = painterResource(icon),
@@ -589,9 +613,14 @@ private fun ViewerCapsuleVectorButton(
     size: Dp = 44.dp,
     tint: Color = Color.White,
 ) {
-    IconButton(
-        onClick = onClick,
-        modifier = Modifier.size(size),
+    Box(
+        modifier = Modifier.size(size).clip(CircleShape).clickable(
+            role = Role.Button,
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            onClick = onClick,
+        ),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = image,
@@ -600,6 +629,11 @@ private fun ViewerCapsuleVectorButton(
             modifier = Modifier.size(20.dp),
         )
     }
+}
+
+private fun Long.toViewerFileSize(): String {
+    val megabytes = coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0)
+    return String.format(Locale.getDefault(), "%.1f MB", megabytes)
 }
 
 private val PlaybackSpeedOptions = setOf(
