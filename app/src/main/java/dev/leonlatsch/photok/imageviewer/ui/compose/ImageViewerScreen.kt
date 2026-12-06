@@ -212,6 +212,7 @@ fun ImageViewerScreen(
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
         val transitionProgress = remember(photoUuid) { Animatable(0f) }
+        val morphClipPath = remember(photoUuid) { androidx.compose.ui.graphics.Path() }
         var dragOffsetY by remember(photoUuid) { mutableStateOf(0f) }
         var isDraggingViewer by remember(photoUuid) { mutableStateOf(false) }
         var dismissingViewer by remember(photoUuid) { mutableStateOf(false) }
@@ -596,19 +597,18 @@ fun ImageViewerScreen(
                                     val radius = 10.dp.toPx() * (1f - p) / s
                                     val left = (size.width - winW) / 2f
                                     val top = (size.height - winH) / 2f
-                                    val path = androidx.compose.ui.graphics.Path().apply {
-                                        addRoundRect(
-                                            RoundRect(
-                                                left = left,
-                                                top = top,
-                                                right = left + winW,
-                                                bottom = top + winH,
-                                                radiusX = radius,
-                                                radiusY = radius,
-                                            )
+                                    morphClipPath.reset()
+                                    morphClipPath.addRoundRect(
+                                        RoundRect(
+                                            left = left,
+                                            top = top,
+                                            right = left + winW,
+                                            bottom = top + winH,
+                                            radiusX = radius,
+                                            radiusY = radius,
                                         )
-                                    }
-                                    clipPath(path) { this@drawWithContent.drawContent() }
+                                    )
+                                    clipPath(morphClipPath) { this@drawWithContent.drawContent() }
                                 },
                             contentScale = ContentScale.Crop,
                         )
