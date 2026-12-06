@@ -66,6 +66,7 @@ fun CloudBackupSheet(
     val context = LocalContext.current
     val photos by viewModel.photos.collectAsState()
     val progress by viewModel.progress.collectAsState()
+    val hasRecoverableBackup = viewModel.hasRecoverableBackup
     var mode by remember { mutableStateOf(BackupMode.All) }
     var selectedIds by remember(photos) { mutableStateOf(photos.map { it.uuid }.toSet()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
@@ -79,7 +80,7 @@ fun CloudBackupSheet(
             val token = authorization.accessToken
             if (token.isNullOrBlank()) {
                 authorizationError = "Google did not provide an access token."
-            } else if (viewModel.hasRecoverableBackup && progress.stage == CloudBackupProgress.Stage.Paused) {
+            } else if (hasRecoverableBackup) {
                 viewModel.resume(token)
             } else {
                 viewModel.start(token, if (mode == BackupMode.All) null else selectedIds)
@@ -196,7 +197,7 @@ fun CloudBackupSheet(
                 }
             }
 
-            if (progress.stage in setOf(CloudBackupProgress.Stage.Preparing, CloudBackupProgress.Stage.Uploading, CloudBackupProgress.Stage.Paused, CloudBackupProgress.Stage.Complete)) {
+            if (hasRecoverableBackup || progress.stage in setOf(CloudBackupProgress.Stage.Preparing, CloudBackupProgress.Stage.Uploading, CloudBackupProgress.Stage.Paused, CloudBackupProgress.Stage.Complete)) {
                 Card(shape = RoundedCornerShape(22.dp)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -206,6 +207,7 @@ fun CloudBackupSheet(
                                     CloudBackupProgress.Stage.Uploading -> "Uploading to Google Drive"
                                     CloudBackupProgress.Stage.Paused -> "Backup paused"
                                     CloudBackupProgress.Stage.Complete -> "Backup complete"
+                                    CloudBackupProgress.Stage.Idle -> "Backup ready to resume"
                                     else -> "Backup"
                                 },
                                 fontWeight = FontWeight.SemiBold,
@@ -214,7 +216,9 @@ fun CloudBackupSheet(
                                 Text("${(progress.fraction * 100).toInt()}%")
                             }
                         }
-                        LinearProgressIndicator(
+                        if (hasRecoverableBackup && progress.stage == CloudBackupProgress.Stage.Idle) {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        } else LinearProgressIndicator(
                             progress = { if (progress.stage == CloudBackupProgress.Stage.Preparing) {
                                 if (progress.totalItems > 0) progress.completedItems.toFloat() / progress.totalItems else 0f
                             } else progress.fraction },
@@ -240,7 +244,7 @@ fun CloudBackupSheet(
             Button(
                 onClick = {
                     authorizationError = null
-                    val resume = progress.stage == CloudBackupProgress.Stage.Paused && viewModel.hasRecoverableBackup
+                    val resume = hasRecoverableBackup
                     continueWithAuthorization(resume)
                 },
                 enabled = canStart,
@@ -248,7 +252,7 @@ fun CloudBackupSheet(
             ) {
                 Text(
                     when {
-                        progress.stage == CloudBackupProgress.Stage.Paused && viewModel.hasRecoverableBackup -> "Resume backup"
+                        hasRecoverableBackup -> "Resume backup"
                         progress.stage == CloudBackupProgress.Stage.Complete -> "Create another backup"
                         else -> "Choose Google account & back up"
                     },
