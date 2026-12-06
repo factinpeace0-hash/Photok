@@ -592,7 +592,8 @@ private fun ViewerControlSurface(
         Box(
             modifier = modifier
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-                .videoOpticalGlassSurface(shape = shape, elevation = 12.dp),
+                .videoOpticalGlassSurface(shape = shape, elevation = 12.dp)
+                .videoTouchSpotlight(shape = shape),
             content = content,
         )
     }
