@@ -21,6 +21,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.Context
 import android.media.AudioManager
+import android.graphics.drawable.BitmapDrawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -40,7 +41,6 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
@@ -80,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -89,6 +90,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -96,6 +98,9 @@ import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
@@ -107,6 +112,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.toPx
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
@@ -210,7 +216,9 @@ private val LocalVideoAmbientTint = compositionLocalOf { Color.Transparent }
 internal fun Modifier.videoOpticalGlassSurface(
     shape: Shape,
     elevation: androidx.compose.ui.unit.Dp,
-): Modifier = this
+): Modifier {
+    val ambientTint = LocalVideoAmbientTint.current
+    return this
     .shadow(elevation = elevation, shape = shape, clip = false)
     .clip(shape)
     .background(
@@ -223,7 +231,6 @@ internal fun Modifier.videoOpticalGlassSurface(
         ),
     )
     .drawWithCache {
-        val ambientTint = LocalVideoAmbientTint.current
         val inset = 1.dp.toPx()
         val innerSize = Size(
             width = (size.width - inset * 2f).coerceAtLeast(0f),
@@ -285,6 +292,7 @@ internal fun Modifier.videoOpticalGlassSurface(
         color = Color.Black.copy(alpha = 0.55f),
         shape = shape,
     )
+}
 
 
 @Composable
@@ -363,9 +371,9 @@ fun BoxScope.ImageViewerVideoPage(
 
     LaunchedEffect(photo.uuid, previewPainter.state) {
         val success = previewPainter.state as? AsyncImagePainter.State.Success ?: return@LaunchedEffect
-        val bitmapPainter = success.painter as? BitmapPainter ?: return@LaunchedEffect
-        val pixels = bitmapPainter.image.toPixelMap()
-        if (pixels.width == 0 || pixels.height == 0) return@LaunchedEffect
+        val bitmapDrawable = success.result.drawable as? BitmapDrawable ?: return@LaunchedEffect
+        val bitmap = bitmapDrawable.bitmap ?: return@LaunchedEffect
+        if (bitmap.width == 0 || bitmap.height == 0) return@LaunchedEffect
         var red = 0.0
         var green = 0.0
         var blue = 0.0
@@ -373,9 +381,9 @@ fun BoxScope.ImageViewerVideoPage(
         // Only sample the existing decoded thumbnail, never the live video surface.
         for (row in 0 until 12) {
             for (column in 0 until 12) {
-                val x = ((column + 0.5f) * pixels.width / 12f).toInt().coerceIn(0, pixels.width - 1)
-                val y = ((row + 0.5f) * pixels.height / 12f).toInt().coerceIn(0, pixels.height - 1)
-                val color = pixels[x, y]
+                val x = ((column + 0.5f) * bitmap.width / 12f).toInt().coerceIn(0, bitmap.width - 1)
+                val y = ((row + 0.5f) * bitmap.height / 12f).toInt().coerceIn(0, bitmap.height - 1)
+                val color = Color(bitmap.getPixel(x, y))
                 if (color.alpha > 0.15f) {
                     red += color.red
                     green += color.green
