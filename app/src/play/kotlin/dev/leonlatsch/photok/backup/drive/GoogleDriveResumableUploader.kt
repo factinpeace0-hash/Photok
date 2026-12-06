@@ -25,6 +25,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -54,6 +55,27 @@ class GoogleDriveResumableUploader @Inject constructor() {
         data class Incomplete(val nextByte: Long) : Status
         data class Complete(val result: Result) : Status
     }
+
+    suspend fun findExistingBackupFileId(accessToken: String): String? =
+        withContext(Dispatchers.IO) {
+            val query = "name = '$BACKUP_FILE_NAME' and trashed = false"
+            val endpoint = "$DRIVE_FILES_URL?q=${URLEncoder.encode(query, "UTF-8")}" +
+                "&spaces=drive&pageSize=1&orderBy=modifiedTime%20desc&fields=files(id,name)"
+            val connection = URL(endpoint).openConnection() as HttpURLConnection
+            try {
+                connection.requestMethod = "GET"
+                connection.connectTimeout = CONNECT_TIMEOUT_MS
+                connection.readTimeout = CONNECT_TIMEOUT_MS
+                connection.setRequestProperty("Authorization", "Bearer $accessToken")
+                val code = connection.responseCode
+                if (code !in 200..299) throw httpError(connection, code, "Could not find the existing Photok backup")
+                val body = connection.inputStream.bufferedReader().use { it.readText() }
+                val files = JSONObject(body).optJSONArray("files")
+                files?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() && it != "null" }
+            } finally {
+                connection.disconnect()
+            }
+        }
 
     suspend fun createSession(
         archive: File,
@@ -252,6 +274,8 @@ class GoogleDriveResumableUploader @Inject constructor() {
 
     companion object {
         private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+        private const val DRIVE_FILES_URL = "https://www.googleapis.com/drive/v3/files"
+        const val BACKUP_FILE_NAME = "photok_cloud_backup.zip"
         private const val ARCHIVE_MIME_TYPE = "application/zip"
         private const val CHUNK_SIZE = 8 * 1024 * 1024
         private const val CONNECT_TIMEOUT_MS = 30_000
