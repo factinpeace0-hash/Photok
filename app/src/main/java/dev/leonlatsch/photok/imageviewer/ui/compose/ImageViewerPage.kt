@@ -175,7 +175,7 @@ fun BoxScope.ImageViewerVideoPage(
     item: ImageViewerItem.Video,
     isCurrentItem: Boolean,
     exoPlayerState: ExoPlayerState,
-    player: Player,
+    player: Player?,
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -303,15 +303,15 @@ fun BoxScope.ImageViewerVideoPage(
                 IconButton(
                     onClick = {
                         if (isPlaying) {
-                            player.pause()
+                            player?.pause()
                         } else {
                             if (exoPlayerState.playbackState == Player.STATE_ENDED) {
-                                player.seekTo(0L)
+                                player?.seekTo(0L)
                             }
-                            player.play()
+                            player?.play()
                         }
                     },
-                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE)
+                    enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE)
                 ) {
                     Icon(
                         painter = painterResource(icon),
@@ -354,15 +354,15 @@ fun BoxScope.ImageViewerVideoPage(
                             wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
                         }
 
-                        player.pause()
+                        player?.pause()
                         exoPlayerState.isScrubbing = true
                         exoPlayerState.position = it.toLong()
                     },
                     onValueChangeFinished = {
-                        player.seekTo(exoPlayerState.position)
+                        player?.seekTo(exoPlayerState.position)
 
                         if (wasPlayingWhenStartedScrubbing) {
-                            player.play()
+                            player?.play()
                             wasPlayingWhenStartedScrubbing = false
                         }
 
@@ -370,7 +370,7 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                     valueRange = 0f..safeDuration.toFloat(),
                     colors = sliderColors,
-                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+                    enabled = player != null && exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
