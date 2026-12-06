@@ -1,0 +1,258 @@
+/*
+ *   Copyright 2020–2026 Leon Latsch
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package dev.leonlatsch.photok.backup.drive
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import timber.log.Timber
+import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Uploads an already-encrypted Photok archive to Drive using Google's resumable protocol.
+ *
+ * The session URI is returned to the caller so it can be persisted alongside the local
+ * archive and reused after process death. Access tokens are deliberately never persisted here.
+ */
+@Singleton
+class GoogleDriveResumableUploader @Inject constructor() {
+
+    data class Session(
+        val uri: String,
+        val driveFileId: String?,
+        val totalBytes: Long,
+    )
+
+    data class Result(
+        val driveFileId: String,
+        val uploadedBytes: Long,
+        val totalBytes: Long,
+        val md5Checksum: String?,
+    )
+
+    sealed interface Status {
+        data class Incomplete(val nextByte: Long) : Status
+        data class Complete(val result: Result) : Status
+    }
+
+    suspend fun createSession(
+        archive: File,
+        accessToken: String,
+        existingDriveFileId: String? = null,
+    ): Session = withContext(Dispatchers.IO) {
+        require(archive.isFile && archive.length() > 0L) { "Backup archive is missing or empty." }
+        require(accessToken.isNotBlank()) { "Google authorization is required." }
+
+        val endpoint = if (existingDriveFileId.isNullOrBlank()) {
+            "$DRIVE_UPLOAD_URL?uploadType=resumable&fields=id,name,size,md5Checksum"
+        } else {
+            "$DRIVE_UPLOAD_URL/$existingDriveFileId?uploadType=resumable&fields=id,name,size,md5Checksum"
+        }
+        val connection = URL(endpoint).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = if (existingDriveFileId.isNullOrBlank()) "POST" else "PATCH"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = CONNECT_TIMEOUT_MS
+            connection.doOutput = true
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+            connection.setRequestProperty("X-Upload-Content-Type", ARCHIVE_MIME_TYPE)
+            connection.setRequestProperty("X-Upload-Content-Length", archive.length().toString())
+
+            val metadata = JSONObject()
+                .put("name", archive.name)
+                .put("mimeType", ARCHIVE_MIME_TYPE)
+            connection.outputStream.use { it.write(metadata.toString().toByteArray(Charsets.UTF_8)) }
+
+            val code = connection.responseCode
+            if (code !in 200..299) throw httpError(connection, code, "Could not start Drive upload")
+            val sessionUri = connection.getHeaderField("Location")
+                ?: throw IOException("Google Drive did not return a resumable upload session.")
+            validateSessionUri(sessionUri)
+
+            Session(
+                uri = sessionUri,
+                driveFileId = existingDriveFileId,
+                totalBytes = archive.length(),
+            )
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun queryStatus(
+        session: Session,
+        accessToken: String,
+    ): Status = withContext(Dispatchers.IO) {
+        validateSessionUri(session.uri)
+        val connection = URL(session.uri).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "PUT"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = CONNECT_TIMEOUT_MS
+            connection.doOutput = true
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            connection.setRequestProperty("Content-Length", "0")
+            connection.setRequestProperty("Content-Range", "bytes */${session.totalBytes}")
+
+            val code = connection.responseCode
+            when (code) {
+                308 -> Status.Incomplete(nextByte(connection.getHeaderField("Range")))
+                200, 201 -> Status.Complete(parseResult(connection, session))
+                404, 410 -> throw UploadSessionExpiredException()
+                else -> throw httpError(connection, code, "Could not recover Drive upload")
+            }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    suspend fun upload(
+        archive: File,
+        session: Session,
+        accessToken: String,
+        onProgress: (uploadedBytes: Long, totalBytes: Long) -> Unit,
+    ): Result = withContext(Dispatchers.IO) {
+        require(archive.isFile && archive.length() == session.totalBytes) {
+            "The local backup archive changed after upload was prepared."
+        }
+        validateSessionUri(session.uri)
+
+        var offset = when (val status = queryStatus(session, accessToken)) {
+            is Status.Incomplete -> status.nextByte
+            is Status.Complete -> return@withContext status.result
+        }.coerceIn(0L, session.totalBytes)
+
+        onProgress(offset, session.totalBytes)
+
+        RandomAccessFile(archive, "r").use { input ->
+            val buffer = ByteArray(CHUNK_SIZE)
+            while (offset < session.totalBytes) {
+                input.seek(offset)
+                val count = minOf(buffer.size.toLong(), session.totalBytes - offset).toInt()
+                input.readFully(buffer, 0, count)
+
+                val connection = URL(session.uri).openConnection() as HttpURLConnection
+                val responseCode: Int
+                try {
+                    connection.requestMethod = "PUT"
+                    connection.connectTimeout = CONNECT_TIMEOUT_MS
+                    connection.readTimeout = CONNECT_TIMEOUT_MS
+                    connection.doOutput = true
+                    connection.setRequestProperty("Authorization", "Bearer $accessToken")
+                    connection.setRequestProperty("Content-Type", ARCHIVE_MIME_TYPE)
+                    connection.setRequestProperty("Content-Length", count.toString())
+                    connection.setRequestProperty(
+                        "Content-Range",
+                        "bytes $offset-${offset + count - 1}/${session.totalBytes}",
+                    )
+                    connection.outputStream.use { it.write(buffer, 0, count) }
+                    responseCode = connection.responseCode
+
+                    when (responseCode) {
+                        200, 201 -> {
+                            val result = parseResult(connection, session)
+                            onProgress(session.totalBytes, session.totalBytes)
+                            return@withContext result
+                        }
+                        308 -> {
+                            val serverOffset = nextByte(connection.getHeaderField("Range"))
+                            if (serverOffset <= offset && serverOffset < session.totalBytes) {
+                                throw IOException("Drive did not advance the resumable upload.")
+                            }
+                            offset = serverOffset.coerceAtMost(session.totalBytes)
+                            onProgress(offset, session.totalBytes)
+                        }
+                        404, 410 -> throw UploadSessionExpiredException()
+                        else -> throw httpError(connection, responseCode, "Drive chunk upload failed")
+                    }
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+
+        when (val status = queryStatus(session, accessToken)) {
+            is Status.Complete -> status.result
+            is Status.Incomplete -> throw IOException("Drive has not confirmed the complete backup.")
+        }
+    }
+
+    private fun parseResult(connection: HttpURLConnection, session: Session): Result {
+        val body = runCatching {
+            val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+            stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+        }.getOrDefault("")
+        val json = runCatching { JSONObject(body) }.getOrNull()
+        val id = json?.optString("id")?.takeIf { it.isNotBlank() && it != "null" }
+            ?: session.driveFileId
+            ?: throw IOException("Drive completed the upload without returning a file ID.")
+        val uploaded = json?.optString("size")?.toLongOrNull() ?: session.totalBytes
+        if (uploaded != session.totalBytes) {
+            throw IOException("Drive confirmed a backup size that does not match the local archive.")
+        }
+        return Result(
+            driveFileId = id,
+            uploadedBytes = uploaded,
+            totalBytes = session.totalBytes,
+            md5Checksum = json?.optString("md5Checksum")?.takeIf { it.isNotBlank() && it != "null" },
+        )
+    }
+
+    private fun nextByte(range: String?): Long {
+        if (range.isNullOrBlank()) return 0L
+        val lastByte = range.substringAfterLast('-').toLongOrNull()
+            ?: throw IOException("Google Drive returned an invalid upload range.")
+        return lastByte + 1L
+    }
+
+    private fun validateSessionUri(uri: String) {
+        val parsed = runCatching { URL(uri) }.getOrElse {
+            throw IOException("Invalid Google Drive upload session.", it)
+        }
+        require(parsed.protocol == "https" && parsed.host.endsWith("googleapis.com")) {
+            "Unexpected Google Drive upload session host."
+        }
+    }
+
+    private fun httpError(
+        connection: HttpURLConnection,
+        code: Int,
+        message: String,
+    ): IOException {
+        val details = runCatching {
+            connection.errorStream?.bufferedReader()?.use { it.readText() }
+        }.getOrNull().orEmpty()
+        Timber.w("Drive API error $code: $details")
+        return IOException("$message (HTTP $code).")
+    }
+
+    companion object {
+        private const val DRIVE_UPLOAD_URL = "https://www.googleapis.com/upload/drive/v3/files"
+        private const val ARCHIVE_MIME_TYPE = "application/zip"
+        private const val CHUNK_SIZE = 8 * 1024 * 1024
+        private const val CONNECT_TIMEOUT_MS = 30_000
+    }
+}
+
+class UploadSessionExpiredException : IOException("The Google Drive upload session expired.")
