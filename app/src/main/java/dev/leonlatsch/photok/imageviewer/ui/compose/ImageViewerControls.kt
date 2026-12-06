@@ -20,7 +20,9 @@ import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import java.util.Locale
 import java.util.Date
 import java.text.SimpleDateFormat
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import io.github.itshedimisawi.vitro.glassEffectContainer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
@@ -167,7 +169,14 @@ fun ImageViewerControls(
     }
 
     CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Box(modifier = modifier.fillMaxSize()) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .then(
+                    if (GLASS_ENABLED) Modifier.glassEffectContainer(spacing = 8.dp)
+                    else Modifier
+                ),
+        ) {
             AnimatedVisibility(
                 visible = showControls,
                 enter = fadeIn(animationSpec = tween(140)),

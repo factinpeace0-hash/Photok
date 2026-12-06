@@ -34,9 +34,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
@@ -55,12 +57,19 @@ fun GlassCircleButton(
     highlighted: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     GlassPopupSurface(
         modifier = modifier
             .size(40.dp)
             .clip(CircleShape)
-            .clickable(role = Role.Button, onClick = onClick),
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         shape = CircleShape,
+        interactionSource = interactionSource,
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -158,12 +167,17 @@ fun SelectionModePill(
     modifier: Modifier = Modifier,
 ) {
     if (!multiSelectionState.isActive.value) {
+        val interactionSource = remember { MutableInteractionSource() }
         GlassPopupSurface(
             modifier = modifier
                 .padding(end = 8.dp)
                 .clip(CircleShape)
-                .clickable { multiSelectionState.startSelection() },
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                ) { multiSelectionState.startSelection() },
             shape = CircleShape,
+            interactionSource = interactionSource,
         ) {
             Text(
                 text = "Select",

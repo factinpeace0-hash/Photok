@@ -89,7 +89,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlinx.coroutines.delay
@@ -191,6 +190,8 @@ fun GlassPopupSurface(
     containerColor: Color? = null,
     nativeStyle: Boolean = false,
     blurRadius: Dp = 3.dp,
+    interactive: Boolean = true,
+    interactionSource: MutableInteractionSource? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
@@ -201,6 +202,9 @@ fun GlassPopupSurface(
     }
     val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
     val fallbackColor = containerColor ?: glassPopupContainerColor()
+    val glassMaterial = remember(blurRadius, interactive) {
+        photokGlassMaterial(blurRadius = blurRadius, interactive = interactive)
+    }
 
     val materialModifier = if (!GLASS_ENABLED) {
         Modifier
@@ -211,22 +215,10 @@ fun GlassPopupSurface(
     } else if (backdrop != null && glassState != null) {
         Modifier.glassEffect(
             backdrop = backdrop,
-            glass = Glass.Regular.copy(
-                blurRadius = blurRadius,
-                refractionHeight = 15.dp,
-                refractionAmount = 25.dp,
-                dispersion = 0.025f,
-                magnification = 1.012f,
-                saturation = 1.14f,
-                brightness = 0.34f,
-                highlightIntensity = 0.88f,
-                lightAngle = -45f,
-                shadowRadius = 20.dp,
-                shadowOffset = 6.dp,
-                shadowOpacity = 0.22f,
-            ),
+            glass = glassMaterial,
             shape = glassShape,
             state = glassState,
+            interactionSource = interactionSource,
         )
     } else {
         Modifier
@@ -239,10 +231,14 @@ fun GlassPopupSurface(
             .then(materialModifier)
             .clip(shape)
             .then(
-                if (nativeStyle) Modifier.border(
-                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
-                    shape,
-                ) else Modifier.border(glassPopupBorder(), shape),
+                when {
+                    nativeStyle -> Modifier.border(
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.22f)),
+                        shape,
+                    )
+                    GLASS_ENABLED && backdrop != null && glassState != null -> Modifier
+                    else -> Modifier.border(glassPopupBorder(), shape)
+                },
             ),
     ) {
         CompositionLocalProvider(

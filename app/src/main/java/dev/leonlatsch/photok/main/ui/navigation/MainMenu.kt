@@ -31,7 +31,6 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -69,15 +68,13 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -98,6 +95,7 @@ import androidx.compose.material3.MaterialTheme
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
+import dev.leonlatsch.photok.ui.components.photokGlassMaterial
 import dev.leonlatsch.photok.pro.intruderwarnings.rememberIntruderWarningCount
 import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.GlassBackdrop
@@ -121,9 +119,8 @@ fun MainMenu(
     val selectedIndex = selectedTab.ordinal
     val indicatorPosition = remember { Animatable(selectedIndex.toFloat()) }
     var isDragging by remember { mutableStateOf(false) }
-    var isHeld by remember { mutableStateOf(false) }
-    var dragPosition by remember { mutableStateOf<Float?>(null) }
-    val dragPositionState = rememberUpdatedState(dragPosition)
+    val dragPosition = remember { mutableStateOf<Float?>(null) }
+    val releaseVelocity = remember { mutableStateOf(0f) }
     val onTabClickedState = rememberUpdatedState(onTabClicked)
 
     // The navigation shell stays dimensionally stable during a long press.
@@ -132,13 +129,6 @@ fun MainMenu(
         targetValue = if (isCompact) 46.dp else 50.dp,
         animationSpec = spring(dampingRatio = 0.86f, stiffness = 560f),
         label = "liquid-tab-bar-height",
-    )
-    // The hold scale is the final visible scale. We compensate for Vitro's own pressure/stretch
-    // scale below, so the combined material grows to exactly 1.35x rather than double-scaling.
-    val heldDropScale by animateFloatAsState(
-        targetValue = if (isHeld) 1.35f else 1f,
-        animationSpec = spring(dampingRatio = 0.54f, stiffness = 380f),
-        label = "liquid-indicator-held-scale",
     )
     val indicatorHeight = barHeight - 4.dp
     val glassState = if (GLASS_ENABLED) rememberGlassEffectState() else null
@@ -149,13 +139,16 @@ fun MainMenu(
         if (!isDragging) {
             // Pointer gesture scopes are restricted suspend scopes, so release settling lives
             // here rather than calling Animatable.snapTo from inside awaitEachGesture.
-            dragPosition?.let { releasedPosition ->
+            dragPosition.value?.let { releasedPosition ->
                 indicatorPosition.snapTo(releasedPosition)
-                dragPosition = null
+                dragPosition.value = null
             }
+            val initialVelocity = releaseVelocity.value
+            releaseVelocity.value = 0f
             indicatorPosition.animateTo(
                 targetValue = selectedIndex.toFloat(),
-                animationSpec = spring(dampingRatio = 0.56f, stiffness = 360f),
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
+                initialVelocity = initialVelocity,
             )
         }
     }
@@ -191,15 +184,14 @@ fun MainMenu(
                 .pointerInput(tabWidthPx) {
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val currentIndicatorPosition =
-                            dragPositionState.value ?: indicatorPosition.value
+                        val currentIndicatorPosition = dragPosition.value ?: indicatorPosition.value
                         val indicatorLeft = currentIndicatorPosition * tabWidthPx
                         val isPressingIndicator =
                             down.position.x >= indicatorLeft &&
                                 down.position.x <= indicatorLeft + tabWidthPx
 
-                        // Only the liquid indicator owns a long-press. A regular tap, even with
-                        // slight finger movement, remains with the tab's own clickable.
+                        // Only the liquid indicator owns a long-press. A regular tap remains with
+                        // the tab's clickable and doesn't start a drag.
                         if (!isPressingIndicator) return@awaitEachGesture
                         val longPress = awaitLongPressOrCancellation(down.id)
                             ?: return@awaitEachGesture
@@ -210,90 +202,76 @@ fun MainMenu(
                                 y = down.position.y - indicatorTopPx,
                             ),
                         )
+                        val velocityTracker = VelocityTracker().apply {
+                            addPosition(down.uptimeMillis, down.position)
+                        }
                         liquidGlassInteractionSource.tryEmit(glassPress)
-                        isHeld = true
                         var startedDrag = false
+                        var dragCompleted = false
                         var dragValue = currentIndicatorPosition
                         try {
                             val dragStart = awaitHorizontalTouchSlopOrCancellation(longPress.id) { change, overSlop ->
+                                velocityTracker.addPosition(change.uptimeMillis, change.position)
                                 isDragging = true
                                 startedDrag = true
                                 change.consume()
                                 dragValue = (dragValue + overSlop / tabWidthPx)
                                     .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                dragPosition = dragValue
+                                dragPosition.value = dragValue
                             }
 
                             if (dragStart != null) {
-                                val completed = drag(dragStart.id) { change ->
+                                dragCompleted = drag(dragStart.id) { change ->
+                                    velocityTracker.addPosition(change.uptimeMillis, change.position)
                                     val deltaX = change.positionChange().x
                                     change.consume()
                                     dragValue = (dragValue + deltaX / tabWidthPx)
                                         .coerceIn(0f, (MainTabs.size - 1).toFloat())
-                                    dragPosition = dragValue
+                                    dragPosition.value = dragValue
                                 }
-                                if (completed) {
+                                if (dragCompleted) {
                                     val targetIndex = dragValue.roundToInt()
                                         .coerceIn(0, MainTabs.lastIndex)
                                     onTabClickedState.value(MainTabs[targetIndex])
                                 }
                             }
                         } finally {
-                            // Preserve the last pointer position until LaunchedEffect can seed
-                            // the spring on its unrestricted coroutine scope.
-                            dragPosition = if (startedDrag) dragValue else null
+                            // Preserve release position and pointer velocity for the spring.
+                            dragPosition.value = if (startedDrag) dragValue else null
+                            releaseVelocity.value = if (startedDrag && dragCompleted) {
+                                (velocityTracker.calculateVelocity().x / tabWidthPx).coerceIn(-4f, 4f)
+                            } else {
+                                0f
+                            }
                             liquidGlassInteractionSource.tryEmit(PressInteraction.Release(glassPress))
                             isDragging = false
-                            isHeld = false
                         }
                     }
                 },
 
         ) {
-            // Match the material used by the multi-selection count pill (GlassPopupSurface).
-            // Keep the navigation rail's material quiet. The movable lens gets its own stronger
-            // optical profile, with dispersion and edge light responding to touch pressure.
-            val navigationGlass = Glass.Regular.copy(
-                blurRadius = 3.dp,
-                refractionHeight = 15.dp,
-                refractionAmount = 25.dp,
-                dispersion = 0.025f,
-                magnification = 1.012f,
-                saturation = 1.14f,
-                brightness = 0.34f,
-                highlightIntensity = 0.88f,
-                lightAngle = -45f,
-                shadowRadius = 20.dp,
-                shadowOffset = 6.dp,
-                shadowOpacity = 0.22f,
-            )
-            val pressure = glassState?.pressure?.coerceIn(0f, 1f) ?: 0f
-            val currentIndicatorPosition =
-                dragPosition ?: indicatorPosition.value
-            // Move the reflected highlight around the lens as the bubble travels between tabs.
-            // The touch glow remains anchored to the starting point, creating a slight liquid lag.
-            val opticalTravel = (currentIndicatorPosition - selectedIndex) * tabWidthPx
-            val lightAngle = -45f + (opticalTravel / tabWidthPx).coerceIn(-1f, 1f) * 13f
-            val indicatorGlass = navigationGlass.copy(
-                refractionHeight = 23.dp + 2.dp * pressure,
-                refractionAmount = 42.dp + 5.dp * pressure,
-                dispersion = 0.047f + 0.013f * pressure,
-                magnification = 1.025f + 0.015f * pressure,
-                saturation = 1.32f,
-                highlightIntensity = 1.16f + 0.2f * pressure,
-                lightAngle = lightAngle,
-                shadowRadius = 23.dp + 2.dp * pressure,
-                shadowOffset = 7.dp + 1.dp * pressure,
-                shadowOpacity = 0.24f + 0.07f * pressure,
-                tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.035f),
-                isInteractive = true,
-            )
-            val dropCenterX = tabWidthPx * (currentIndicatorPosition + 0.5f)
-            val dropLeft = dropCenterX - tabWidthPx * heldDropScale / 2f
-            val dropRight = dropCenterX + tabWidthPx * heldDropScale / 2f
-            val dropCenterY = barHeightPx / 2f
-            val dropTop = dropCenterY - indicatorHeightPx * heldDropScale / 2f
-            val dropBottom = dropCenterY + indicatorHeightPx * heldDropScale / 2f
+            // The base rail shares one optical profile with the other floating controls. The
+            // selected lens has a deeper bevel and stronger rim, while Vitro owns touch pressure,
+            // swell and velocity-driven stretch internally.
+            val navigationGlass = remember { photokGlassMaterial() }
+            val indicatorGlass = remember(MaterialTheme.colorScheme.primary) {
+                Glass.Regular.copy(
+                    blurRadius = 2.5.dp,
+                    refractionHeight = 23.dp,
+                    refractionAmount = 42.dp,
+                    dispersion = 0.047f,
+                    magnification = 1.025f,
+                    saturation = 1.32f,
+                    brightness = 0.22f,
+                    highlightIntensity = 1.28f,
+                    lightAngle = -45f,
+                    shadowRadius = 23.dp,
+                    shadowOffset = 7.dp,
+                    shadowOpacity = 0.25f,
+                    tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.025f),
+                    isInteractive = true,
+                )
+            }
             val iconSizePx = with(density) { 26.dp.toPx() }
             val labelBlockPx = with(density) { if (isCompact) 0.dp.toPx() else 3.dp.toPx() + 13.sp.toPx() }
             val iconTop = (barHeightPx - iconSizePx - labelBlockPx) / 2f
@@ -311,7 +289,6 @@ fun MainMenu(
                                     shape = CircleShape,
                                 )
                                 .clip(CircleShape)
-                                .border(glassPopupBorder(), CircleShape)
                         } else {
                             Modifier
                         },
@@ -322,20 +299,13 @@ fun MainMenu(
                 modifier = Modifier
                     .offset {
                         IntOffset(
-                            x = (tabWidthPx * currentIndicatorPosition).roundToInt(),
+                            x = (tabWidthPx * (dragPosition.value ?: indicatorPosition.value)).roundToInt(),
                             y = 0,
                         )
                     }
                     .width(tabWidth)
                     .height(indicatorHeight)
                     .align(Alignment.CenterStart)
-                    .graphicsLayer {
-                        // Vitro already swells and stretches its glass under touch. Compensate for
-                        // that internal transform so the final visible drop scale is exactly the
-                        // explicit hold scale (1.35x), with no change to the navigation-bar bounds.
-                        scaleX = heldDropScale / (glassState?.scale?.scaleX ?: 1f)
-                        scaleY = heldDropScale / (glassState?.scale?.scaleY ?: 1f)
-                    }
                     .then(
                         if (GLASS_ENABLED && backdrop != null && glassState != null) {
                             Modifier.glassEffect(
@@ -354,32 +324,7 @@ fun MainMenu(
                                 )
                         },
                     ),
-            ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    // Counter-scale the rim because the whole lens is transformed on hold.
-                    // Its final visible thickness therefore stays exactly one physical pixel.
-                    val stroke = 1f / heldDropScale.coerceAtLeast(1f)
-                    val inset = stroke / 2f
-                    val rim = listOf(
-                        Color(0xFFFFA7B1).copy(alpha = 0.38f),
-                        Color(0xFFFFDDA8).copy(alpha = 0.30f),
-                        Color(0xFFC9F0D2).copy(alpha = 0.30f),
-                        Color(0xFFA6E5FF).copy(alpha = 0.42f),
-                        Color(0xFFC2B0FF).copy(alpha = 0.42f),
-                        Color(0xFFFFB6E8).copy(alpha = 0.36f),
-                        Color(0xFFFFA7B1).copy(alpha = 0.38f),
-                    )
-                    drawRoundRect(
-                        brush = Brush.sweepGradient(rim, center = center),
-                        topLeft = Offset(inset, inset),
-                        size = Size(size.width - stroke, size.height - stroke),
-                        cornerRadius = CornerRadius(
-                            with(density) { 28.dp.toPx() }.coerceAtMost(size.minDimension / 2f),
-                        ),
-                        style = Stroke(width = stroke),
-                    )
-                }
-            }
+            )
 
             Row(
                 modifier = Modifier.fillMaxSize(),
@@ -387,8 +332,8 @@ fun MainMenu(
             ) {
                 MainTabs.forEach { tab ->
                     val isSelected = tab == selectedTab
-                    val distanceFromDrop = (currentIndicatorPosition - tab.ordinal)
-                        .absoluteValue.coerceIn(0f, 1f)
+                    val distanceFromDrop = (selectedIndex - tab.ordinal)
+                        .absoluteValue.toFloat().coerceIn(0f, 1f)
                     val iconAlpha = animateFloatAsState(
                         targetValue = if (distanceFromDrop < 0.5f) 1f else 0.72f,
                         animationSpec = tween(150),
@@ -402,24 +347,34 @@ fun MainMenu(
                     val iconColor = glassState?.contentColor ?: MaterialTheme.colorScheme.onSurface
                     val iconLeft = tab.ordinal * tabWidthPx + (tabWidthPx - iconSizePx) / 2f
                     val overlapShape = remember(
-                        currentIndicatorPosition,
-                        heldDropScale,
+                        tabWidthPx,
+                        barHeightPx,
+                        indicatorHeightPx,
                         iconLeft,
                         iconTop,
-                        tabWidthPx,
-                        indicatorHeightPx,
+                        glassState,
                     ) {
-                        val radius = minOf(
-                            cornerRadius,
-                            minOf(tabWidthPx * heldDropScale, indicatorHeightPx * heldDropScale) / 2f,
-                        )
-                        IndicatorOverlapShape(
-                            left = dropLeft - iconLeft,
-                            top = dropTop - iconTop,
-                            right = dropRight - iconLeft,
-                            bottom = dropBottom - iconTop,
-                            radius = radius,
-                        )
+                        IndicatorOverlapShape {
+                            val position = dragPosition.value ?: indicatorPosition.value
+                            val scale = glassState?.scale
+                            val scaleX = scale?.scaleX ?: 1f
+                            val scaleY = scale?.scaleY ?: 1f
+                            val dropWidth = tabWidthPx * scaleX
+                            val dropHeight = indicatorHeightPx * scaleY
+                            val centerX = tabWidthPx * (position + 0.5f)
+                            val centerY = barHeightPx / 2f
+                            val radius = minOf(
+                                with(density) { 28.dp.toPx() },
+                                minOf(dropWidth, dropHeight) / 2f,
+                            )
+                            IndicatorBounds(
+                                left = centerX - dropWidth / 2f - iconLeft,
+                                top = centerY - dropHeight / 2f - iconTop,
+                                right = centerX + dropWidth / 2f - iconLeft,
+                                bottom = centerY + dropHeight / 2f - iconTop,
+                                radius = radius,
+                            )
+                        }
                     }
 
                     Column(
@@ -538,39 +493,42 @@ private fun LiquidHighlightedIcon(
     }
 }
 
+private data class IndicatorBounds(
+    val left: Float,
+    val top: Float,
+    val right: Float,
+    val bottom: Float,
+    val radius: Float,
+)
+
 private class IndicatorOverlapShape(
-    private val left: Float,
-    private val top: Float,
-    private val right: Float,
-    private val bottom: Float,
-    private val radius: Float,
+    private val bounds: () -> IndicatorBounds,
 ) : Shape {
     override fun createOutline(
         size: Size,
         layoutDirection: LayoutDirection,
         density: Density,
     ): Outline {
-        if (right <= left || bottom <= top ||
-            right <= 0f || bottom <= 0f ||
-            left >= size.width || top >= size.height
+        val current = bounds()
+        if (current.right <= current.left || current.bottom <= current.top ||
+            current.right <= 0f || current.bottom <= 0f ||
+            current.left >= size.width || current.top >= size.height
         ) {
             return Outline.Generic(Path())
         }
+        val radius = current.radius.coerceAtMost(size.minDimension / 2f)
         val corner = CornerRadius(radius, radius)
-        val path = Path().apply {
-            addRoundRect(
-                RoundRect(
-                    left = left,
-                    top = top,
-                    right = right,
-                    bottom = bottom,
-                    topLeftCornerRadius = corner,
-                    topRightCornerRadius = corner,
-                    bottomRightCornerRadius = corner,
-                    bottomLeftCornerRadius = corner,
-                ),
-            )
-        }
-        return Outline.Generic(path)
+        return Outline.Rounded(
+            RoundRect(
+                left = current.left,
+                top = current.top,
+                right = current.right,
+                bottom = current.bottom,
+                topLeftCornerRadius = corner,
+                topRightCornerRadius = corner,
+                bottomRightCornerRadius = corner,
+                bottomLeftCornerRadius = corner,
+            ),
+        )
     }
 }

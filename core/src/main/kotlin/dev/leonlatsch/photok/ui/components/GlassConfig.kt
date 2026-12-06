@@ -1,4 +1,36 @@
 package dev.leonlatsch.photok.ui.components
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import io.github.itshedimisawi.vitro.Glass
+
 /** Central kill switch for all Vitro-backed glass rendering and backdrop capture. */
 const val GLASS_ENABLED = true
+
+/**
+ * Shared optical profile for floating Photok controls.
+ *
+ * The curved bevel, refraction, dispersion and directional highlights are rendered by Vitro's
+ * shader. Keep this profile consistent so nearby surfaces can be grouped into one glass pass.
+ */
+fun photokGlassMaterial(
+    blurRadius: Dp = 3.dp,
+    interactive: Boolean = false,
+    tint: Color = Color.Unspecified,
+): Glass = Glass.Regular.copy(
+    blurRadius = blurRadius,
+    refractionHeight = 15.dp,
+    refractionAmount = 25.dp,
+    dispersion = 0.032f,
+    magnification = 1.018f,
+    saturation = 1.16f,
+    brightness = 0.30f,
+    highlightIntensity = 1.08f,
+    lightAngle = -45f,
+    shadowRadius = 20.dp,
+    shadowOffset = 6.dp,
+    shadowOpacity = 0.22f,
+    tint = tint,
+    isInteractive = interactive,
+)

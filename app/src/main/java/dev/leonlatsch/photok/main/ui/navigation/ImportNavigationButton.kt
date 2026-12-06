@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
@@ -39,7 +40,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
 import dev.leonlatsch.photok.ui.components.glassPopupContainerColor
-import io.github.itshedimisawi.vitro.Glass
+import dev.leonlatsch.photok.ui.components.photokGlassMaterial
 import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
@@ -52,26 +53,15 @@ fun ImportNavigationButton(
     modifier: Modifier = Modifier,
 ) {
     val glassState = if (GLASS_ENABLED && backdrop != null) rememberGlassEffectState() else null
-    val navigationGlass = Glass.Regular.copy(
-        blurRadius = 3.dp,
-        refractionHeight = 15.dp,
-        refractionAmount = 25.dp,
-        dispersion = 0.025f,
-        magnification = 1.012f,
-        saturation = 1.14f,
-        brightness = 0.34f,
-        highlightIntensity = 0.88f,
-        lightAngle = -45f,
-        shadowRadius = 20.dp,
-        shadowOffset = 6.dp,
-        shadowOpacity = 0.22f,
-    )
+    val interactionSource = remember { MutableInteractionSource() }
+    val navigationGlass = remember { photokGlassMaterial(interactive = true) }
     val surfaceModifier = if (GLASS_ENABLED && backdrop != null && glassState != null) {
         Modifier.glassEffect(
             backdrop = backdrop,
             glass = navigationGlass,
             shape = CircleShape,
             state = glassState,
+            interactionSource = interactionSource,
         )
     } else {
         Modifier
@@ -89,8 +79,16 @@ fun ImportNavigationButton(
                 .size(46.dp)
                 .then(surfaceModifier)
                 .clip(CircleShape)
-                .border(glassPopupBorder(), CircleShape)
-                .clickable(role = Role.Button, onClick = onClick),
+                .then(
+                    if (GLASS_ENABLED && backdrop != null && glassState != null) Modifier
+                    else Modifier.border(glassPopupBorder(), CircleShape)
+                )
+                .clickable(
+                    role = Role.Button,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
