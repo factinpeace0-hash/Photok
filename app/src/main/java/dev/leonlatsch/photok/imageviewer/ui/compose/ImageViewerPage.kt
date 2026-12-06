@@ -21,8 +21,6 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.Context
 import android.media.AudioManager
-import android.graphics.Bitmap
-import android.graphics.drawable.BitmapDrawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -69,7 +67,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -210,14 +207,11 @@ fun BoxScope.ImageViewerImagePage(
 }
 
 
-private val LocalVideoAmbientTint = compositionLocalOf { Color.Transparent }
-
 @Composable
 internal fun Modifier.videoOpticalGlassSurface(
     shape: Shape,
     elevation: androidx.compose.ui.unit.Dp,
 ): Modifier {
-    val ambientTint = LocalVideoAmbientTint.current
     return this
     .shadow(elevation = elevation, shape = shape, clip = false)
     .clip(shape)
@@ -271,7 +265,6 @@ internal fun Modifier.videoOpticalGlassSurface(
             if (index % 2 == 0) lightGrain.addOval(dot) else darkGrain.addOval(dot)
         }
         onDrawBehind {
-            if (ambientTint.alpha > 0f) drawRect(ambientTint.copy(alpha = 0.12f))
             drawRect(topSheen)
             drawPath(lightGrain, Color.White.copy(alpha = 0.025f))
             drawPath(darkGrain, Color.Black.copy(alpha = 0.02f))
@@ -358,63 +351,6 @@ fun BoxScope.ImageViewerVideoPage(
     modifier: Modifier = Modifier,
 ) {
     val photo = item.photo
-    val previewRequest = remember(photo.uuid, photo.type) {
-        EncryptedImageRequestData.Thumbnail(uuid = photo.uuid, type = photo.type)
-    }
-    val previewPainter = rememberEncryptedImagePainter(
-        data = previewRequest,
-        placeholder = android.R.color.black,
-        placeholderMemoryCacheKey = (previewRequest as? EncryptedImageRequestData.Thumbnail)?.memoryCacheKey,
-        priority = EncryptedImageLoadPriority.HIGH,
-    )
-    var ambientTint by remember(photo.uuid) { mutableStateOf(Color.Transparent) }
-
-    LaunchedEffect(photo.uuid, previewPainter.state) {
-        val success = previewPainter.state as? AsyncImagePainter.State.Success ?: return@LaunchedEffect
-        val bitmapDrawable = success.result.drawable as? BitmapDrawable ?: return@LaunchedEffect
-        val bitmap = bitmapDrawable.bitmap ?: return@LaunchedEffect
-        if (bitmap.width == 0 || bitmap.height == 0) return@LaunchedEffect
-        // Coil may supply a GPU-backed HARDWARE bitmap. Android's software Canvas
-        // cannot draw that bitmap, and pixel reads are unsupported as well. Ambient
-        // tint is decorative, so skip sampling rather than converting or crashing.
-        if (bitmap.config == Bitmap.Config.HARDWARE) return@LaunchedEffect
-        val samplingBitmap = bitmap
-
-        var red = 0.0
-        var green = 0.0
-        var blue = 0.0
-        var samples = 0
-        try {
-            // Only sample the existing decoded thumbnail, never the live video surface.
-            for (row in 0 until 12) {
-                for (column in 0 until 12) {
-                    val x = ((column + 0.5f) * samplingBitmap.width / 12f).toInt()
-                        .coerceIn(0, samplingBitmap.width - 1)
-                    val y = ((row + 0.5f) * samplingBitmap.height / 12f).toInt()
-                        .coerceIn(0, samplingBitmap.height - 1)
-                    val color = Color(samplingBitmap.getPixel(x, y))
-                    if (color.alpha > 0.15f) {
-                        red += color.red
-                        green += color.green
-                        blue += color.blue
-                        samples++
-                    }
-                }
-            }
-        } catch (_: IllegalStateException) {
-            // A thumbnail may become inaccessible while Coil replaces its drawable.
-            // Ambient tint is decorative, so skip it rather than crashing the viewer.
-            return@LaunchedEffect
-        }
-
-        if (samples > 0) {
-            ambientTint = Color(
-                red = (red / samples).toFloat(),
-                green = (green / samples).toFloat(),
-                blue = (blue / samples).toFloat(),
-            )
-        }
-    }
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
@@ -426,13 +362,6 @@ fun BoxScope.ImageViewerVideoPage(
                     .background(Color.Black) // Important! Otherwise last frame is background
                     .fillMaxSize()
             ) {
-                // Reuse the already-loaded encrypted thumbnail for the shutter and ambient tint.
-                Image(
-                    painter = previewPainter,
-                    contentDescription = photo.fileName,
-                    modifier = modifier.fillMaxSize()
-                )
-
                 CircularProgressIndicator(
                     color = LocalContentColor.current,
                 )
@@ -458,7 +387,6 @@ fun BoxScope.ImageViewerVideoPage(
         else -> 110.dp
     }
 
-    CompositionLocalProvider(LocalVideoAmbientTint provides ambientTint) {
     AnimatedVisibility(
         visible = uiState.inputs.showControls,
         enter = fadeIn(animationSpec = tween(140)) + scaleIn(
@@ -590,7 +518,6 @@ fun BoxScope.ImageViewerVideoPage(
             }
         }
 
-    }
     }
 
 }
