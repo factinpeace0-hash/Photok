@@ -44,6 +44,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,8 +55,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import dev.leonlatsch.photok.BuildConfig
+import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.model.database.entity.Photo
+import dev.leonlatsch.photok.navigation.LocalNavigator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -64,13 +69,30 @@ fun CloudBackupSheet(
     viewModel: CloudBackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val navigator = LocalNavigator.current
     val photos by viewModel.photos.collectAsState()
     val progress by viewModel.progress.collectAsState()
     val hasRecoverableBackup by viewModel.hasRecoverableBackup.collectAsState()
     val backupError by viewModel.error.collectAsState()
+    val downloadedBackup by viewModel.downloadedBackup.collectAsState()
+    val isDownloading by viewModel.isDownloading.collectAsState()
     var mode by remember { mutableStateOf(BackupMode.All) }
     var selectedIds by remember(photos) { mutableStateOf(emptySet<String>()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
+    var restoreRequested by remember { mutableStateOf(false) }
+
+    LaunchedEffect(downloadedBackup) {
+        downloadedBackup?.let { file ->
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${BuildConfig.APPLICATION_ID}.fileprovider",
+                file,
+            )
+            viewModel.clearDownloadedBackup()
+            onDismissRequest()
+            navigator.navigate(AppRoute.RestoreBackup(uri.toString()))
+        }
+    }
 
     val authorizationLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -81,6 +103,9 @@ fun CloudBackupSheet(
             val token = authorization.accessToken
             if (token.isNullOrBlank()) {
                 authorizationError = "Google did not provide an access token."
+            } else if (restoreRequested) {
+                restoreRequested = false
+                viewModel.downloadLatestBackup(token)
             } else if (hasRecoverableBackup) {
                 viewModel.resume(token)
             } else {
@@ -91,7 +116,7 @@ fun CloudBackupSheet(
         }
     }
 
-    fun continueWithAuthorization(resume: Boolean) {
+    fun continueWithAuthorization(resume: Boolean, restore: Boolean = false) {
         val activity = context as? Activity ?: run {
             authorizationError = "Could not open Google account selection."
             return
@@ -111,6 +136,8 @@ fun CloudBackupSheet(
                     val token = result.accessToken
                     if (token.isNullOrBlank()) {
                         authorizationError = "Google did not provide an access token."
+                    } else if (restore) {
+                        viewModel.downloadLatestBackup(token)
                     } else if (resume) {
                         viewModel.resume(token)
                     } else {
@@ -125,7 +152,7 @@ fun CloudBackupSheet(
 
     val selectedPhotos = if (mode == BackupMode.All) photos else photos.filter { it.uuid in selectedIds }
     val totalBytes = selectedPhotos.sumOf { it.size.coerceAtLeast(0L) }
-    val canStart = (hasRecoverableBackup || selectedPhotos.isNotEmpty()) && progress.stage !in setOf(
+    val canStart = !isDownloading && (hasRecoverableBackup || selectedPhotos.isNotEmpty()) && progress.stage !in setOf(
         CloudBackupProgress.Stage.Preparing,
         CloudBackupProgress.Stage.Uploading,
     )
@@ -243,6 +270,22 @@ fun CloudBackupSheet(
 
             (authorizationError ?: backupError)?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
+
+            OutlinedButton(
+                onClick = {
+                    authorizationError = null
+                    viewModel.clearError()
+                    restoreRequested = true
+                    continueWithAuthorization(resume = false, restore = true)
+                },
+                enabled = !isDownloading && progress.stage !in setOf(
+                    CloudBackupProgress.Stage.Preparing,
+                    CloudBackupProgress.Stage.Uploading,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(if (isDownloading) "Downloading & verifying backup…" else "Restore from Google Drive")
             }
 
             Button(
