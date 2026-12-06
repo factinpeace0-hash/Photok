@@ -86,7 +86,7 @@ fun CloudBackupProgressOverlay(
             Text(
                 progress.message ?: when (progress.stage) {
                     CloudBackupProgress.Stage.Preparing -> "${progress.completedItems} / ${progress.totalItems} files prepared"
-                    CloudBackupProgress.Stage.Uploading -> "${formatBackupBytes(progress.completedBytes)} of ${formatBackupBytes(progress.totalBytes)}"
+                    CloudBackupProgress.Stage.Uploading -> "${formatProgressBytes(progress.completedBytes)} of ${formatProgressBytes(progress.totalBytes)}"
                     CloudBackupProgress.Stage.Paused -> "Your upload can be resumed from Settings."
                     CloudBackupProgress.Stage.Complete -> "Google Drive confirmed the backup."
                     CloudBackupProgress.Stage.Idle -> "Your previous upload is safely saved on this device."
@@ -107,4 +107,16 @@ fun CloudBackupProgressOverlay(
             }
         }
     }
+}
+
+private fun formatProgressBytes(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val units = listOf("KB", "MB", "GB", "TB")
+    var value = bytes.toDouble()
+    var index = -1
+    do {
+        value /= 1024.0
+        index++
+    } while (value >= 1024.0 && index < units.lastIndex)
+    return String.format(java.util.Locale.getDefault(), "%.1f %s", value, units[index])
 }
