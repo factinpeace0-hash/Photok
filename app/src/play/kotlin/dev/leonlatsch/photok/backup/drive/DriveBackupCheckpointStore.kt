@@ -1,0 +1,90 @@
+/*
+ *   Copyright 2020–2026 Leon Latsch
+ *
+ *   Licensed under the Apache License, Version 2.0 (the "License");
+ *   you may not use this file except in compliance with the License.
+ *   You may obtain a copy of the License at
+ *
+ *        http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *   Unless required by applicable law or agreed to in writing, software
+ *   distributed under the License is distributed on an "AS IS" BASIS,
+ *   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ *   See the License for the specific language governing permissions and
+ *   limitations under the License.
+ */
+
+package dev.leonlatsch.photok.backup.drive
+
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+import org.json.JSONObject
+import java.io.File
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Persists only resumable-transfer metadata. OAuth access tokens are never written to disk.
+ *
+ * The archive must live in app-private files storage (not cache) until the transfer completes.
+ */
+@Singleton
+class DriveBackupCheckpointStore @Inject constructor(
+    @ApplicationContext context: Context,
+) {
+    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    data class Checkpoint(
+        val archivePath: String,
+        val sessionUri: String,
+        val totalBytes: Long,
+        val driveFileId: String?,
+        val accountEmail: String?,
+    ) {
+        val archive: File
+            get() = File(archivePath)
+    }
+
+    fun save(checkpoint: Checkpoint) {
+        require(checkpoint.archivePath.isNotBlank())
+        require(checkpoint.sessionUri.startsWith("https://"))
+        require(checkpoint.totalBytes > 0L)
+        preferences.edit().putString(
+            KEY_CHECKPOINT,
+            JSONObject()
+                .put("archivePath", checkpoint.archivePath)
+                .put("sessionUri", checkpoint.sessionUri)
+                .put("totalBytes", checkpoint.totalBytes)
+                .put("driveFileId", checkpoint.driveFileId)
+                .put("accountEmail", checkpoint.accountEmail)
+                .toString(),
+        ).apply()
+    }
+
+    fun read(): Checkpoint? {
+        val raw = preferences.getString(KEY_CHECKPOINT, null) ?: return null
+        return runCatching {
+            val json = JSONObject(raw)
+            Checkpoint(
+                archivePath = json.getString("archivePath"),
+                sessionUri = json.getString("sessionUri"),
+                totalBytes = json.getLong("totalBytes"),
+                driveFileId = json.optString("driveFileId").takeIf { it.isNotBlank() && it != "null" },
+                accountEmail = json.optString("accountEmail").takeIf { it.isNotBlank() && it != "null" },
+            )
+        }.getOrNull()?.takeIf { checkpoint ->
+            checkpoint.archive.isFile && checkpoint.archive.length() == checkpoint.totalBytes
+        }
+    }
+
+    fun clear(deleteArchive: Boolean = true) {
+        val checkpoint = read()
+        preferences.edit().remove(KEY_CHECKPOINT).apply()
+        if (deleteArchive) checkpoint?.archive?.delete()
+    }
+
+    companion object {
+        private const val PREFERENCES_NAME = "drive_backup_checkpoint"
+        private const val KEY_CHECKPOINT = "checkpoint"
+    }
+}
