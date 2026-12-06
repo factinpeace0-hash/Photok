@@ -21,7 +21,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -69,8 +68,10 @@ class CloudBackupCoordinator @Inject constructor(
         accessToken: String,
         selectedPhotoUuids: Set<String>? = null,
         existingDriveFileId: String? = null,
-    ): GoogleDriveResumableUploader.Result = mutex.withLock {
-        mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
+    ): GoogleDriveResumableUploader.Result {
+        mutex.lock()
+        try {
+            mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
         try {
             val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
                 mutableProgress.value = mutableProgress.value.copy(
@@ -103,11 +104,16 @@ class CloudBackupCoordinator @Inject constructor(
             )
             throw error
         }
+        } finally {
+            mutex.unlock()
+        }
     }
 
     suspend fun resume(
         accessToken: String,
-    ): GoogleDriveResumableUploader.Result = mutex.withLock {
+    ): GoogleDriveResumableUploader.Result {
+        mutex.lock()
+        try {
         val checkpoint = checkpointStore.read()
             ?: throw IOException("There is no recoverable backup on this device.")
         mutableProgress.value = CloudBackupProgress(
@@ -144,6 +150,9 @@ class CloudBackupCoordinator @Inject constructor(
                 message = error.message ?: "Backup paused. Your progress is saved.",
             )
             throw error
+        }
+        } finally {
+            mutex.unlock()
         }
     }
 
