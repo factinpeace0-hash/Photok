@@ -19,14 +19,12 @@
 package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
-import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -301,34 +299,25 @@ fun BoxScope.ImageViewerVideoPage(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-            AnimatedContent(
-                targetState = exoPlayerState.isPlaying,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-            ) { isPlaying ->
-                val icon = if (isPlaying) {
-                    R.drawable.ic_viewer_pause
-                } else {
-                    R.drawable.ic_viewer_play
-                }
-                VideoTransportIconButton(
-                    icon = icon,
-                    contentDescription = stringResource(
-                        if (isPlaying) R.string.video_player_pause else R.string.video_player_play
-                    ),
-                    enabled = player != null &&
-                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
-                    onClick = {
-                        if (isPlaying) {
-                            player?.pause()
-                        } else {
-                            if (exoPlayerState.playbackState == Player.STATE_ENDED) {
-                                player?.seekTo(0L)
-                            }
-                            player?.play()
+            val isPlaying = exoPlayerState.isPlaying
+            VideoTransportIconButton(
+                icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
+                contentDescription = stringResource(
+                    if (isPlaying) R.string.video_player_pause else R.string.video_player_play
+                ),
+                enabled = player != null &&
+                    exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
+                onClick = {
+                    if (isPlaying) {
+                        player?.pause()
+                    } else {
+                        if (exoPlayerState.playbackState == Player.STATE_ENDED) {
+                            player?.seekTo(0L)
                         }
-                    },
-                )
-            }
+                        player?.play()
+                    }
+                },
+            )
 
             IosVideoScrubber(
                 position = safePosition,
@@ -355,24 +344,15 @@ fun BoxScope.ImageViewerVideoPage(
                 },
             )
 
-            AnimatedContent(
-                targetState = uiState.muteVideoPlayer,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-            ) { isMute ->
-                val icon = if (isMute) {
-                    R.drawable.ic_viewer_volume_off
-                } else {
-                    R.drawable.ic_viewer_volume
-                }
-                VideoTransportIconButton(
-                    icon = icon,
-                    contentDescription = stringResource(
-                        if (isMute) R.string.video_player_unmute else R.string.video_player_mute
-                    ),
-                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
-                    onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
-                )
-            }
+            val isMute = uiState.muteVideoPlayer
+            VideoTransportIconButton(
+                icon = if (isMute) R.drawable.ic_viewer_volume_off else R.drawable.ic_viewer_volume,
+                contentDescription = stringResource(
+                    if (isMute) R.string.video_player_unmute else R.string.video_player_mute
+                ),
+                enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
+                onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
+            )
             }
         }
 
