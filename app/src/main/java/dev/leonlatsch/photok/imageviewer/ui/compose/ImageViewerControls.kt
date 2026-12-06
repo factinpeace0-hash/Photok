@@ -645,7 +645,7 @@ private fun Long.toViewerFileSize(): String {
     }
 }
 
-internal val ViewerViewerPlaybackSpeedOptions = listOf(
+internal val ViewerPlaybackSpeedOptions = listOf(
     1f,
     1.5f,
     2f,
