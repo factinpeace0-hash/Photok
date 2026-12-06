@@ -131,19 +131,6 @@ fun ImageViewerScreen(
             Modifier
         }
 
-        val player = remember(currentItem?.photo?.uuid) {
-            (currentItem as? ImageViewerItem.Video)?.let {
-                ExoPlayer.Builder(context)
-                    .setMediaSourceFactory(viewModel.mediaSourceFactory)
-                    .build()
-            }
-        }
-        val playerReleased = remember(player) { AtomicBoolean(player == null) }
-
-        val exoPlayerState = remember {
-            ExoPlayerState()
-        }
-
         LaunchedEffect(player, uiState.loopVideos, exoPlayerState.availableCommands) {
             if (playerReleased.get() ||
                 !exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_REPEAT_MODE)
@@ -151,7 +138,7 @@ fun ImageViewerScreen(
                 return@LaunchedEffect
             }
 
-            player.repeatMode = if (uiState.loopVideos) {
+            player?.repeatMode = if (uiState.loopVideos) {
                 ExoPlayer.REPEAT_MODE_ONE
             } else {
                 ExoPlayer.REPEAT_MODE_OFF
@@ -196,6 +183,19 @@ fun ImageViewerScreen(
 
         val currentItem by remember(uiState.items, settledPageIndex) {
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
+        }
+
+        val player = remember(currentItem?.photo?.uuid) {
+            (currentItem as? ImageViewerItem.Video)?.let {
+                ExoPlayer.Builder(context)
+                    .setMediaSourceFactory(viewModel.mediaSourceFactory)
+                    .build()
+            }
+        }
+        val playerReleased = remember(player) { AtomicBoolean(player == null) }
+
+        val exoPlayerState = remember {
+            ExoPlayerState()
         }
 
         val detailsSheetVisible =
@@ -289,6 +289,7 @@ fun ImageViewerScreen(
             if (!playerReleased.get()) player?.pause()
             exoPlayerState.position = 0L
             exoPlayerState.duration = 0L
+            exoPlayerState.isPlaying = false
 
             if (player != null && !playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
                 // Prepare only after the viewer is open, never during the shared-element morph.
