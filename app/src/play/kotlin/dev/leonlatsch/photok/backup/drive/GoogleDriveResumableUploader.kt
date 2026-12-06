@@ -175,7 +175,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 if (count < 0) break
                 digest.update(digestBuffer, 0, count)
             }
-            digest.digest().joinToString("") { "%02x".format(it) }
+            digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
         }
         var offset = when (val status = queryStatus(session, accessToken)) {
             is Status.Incomplete -> status.nextByte
