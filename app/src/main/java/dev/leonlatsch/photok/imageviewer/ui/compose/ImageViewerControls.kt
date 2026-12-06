@@ -632,16 +632,19 @@ private fun ViewerCapsuleVectorButton(
 }
 
 private fun Long.toViewerFileSize(): String {
-    val megabytes = coerceAtLeast(0L).toDouble() / (1024.0 * 1024.0)
-    return String.format(Locale.getDefault(), "%.1f MB", megabytes)
+    val bytes = coerceAtLeast(0L).toDouble()
+    return when {
+        bytes >= 1024.0 * 1024.0 -> String.format(Locale.getDefault(), "%.1f MB", bytes / (1024.0 * 1024.0))
+        bytes >= 1024.0 -> String.format(Locale.getDefault(), "%.0f KB", bytes / 1024.0)
+        else -> String.format(Locale.getDefault(), "%.0f B", bytes)
+    }
 }
 
-private val PlaybackSpeedOptions = setOf(
-    0.25f,
-    0.5f,
+private val PlaybackSpeedOptions = listOf(
     1f,
     1.5f,
     2f,
+    0.5f,
 )
 
 @Composable
