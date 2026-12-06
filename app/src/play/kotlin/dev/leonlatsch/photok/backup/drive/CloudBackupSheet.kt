@@ -66,7 +66,7 @@ fun CloudBackupSheet(
     val context = LocalContext.current
     val photos by viewModel.photos.collectAsState()
     val progress by viewModel.progress.collectAsState()
-    val hasRecoverableBackup = viewModel.hasRecoverableBackup
+    val hasRecoverableBackup by viewModel.hasRecoverableBackup.collectAsState()
     var mode by remember { mutableStateOf(BackupMode.All) }
     var selectedIds by remember(photos) { mutableStateOf(photos.map { it.uuid }.toSet()) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
