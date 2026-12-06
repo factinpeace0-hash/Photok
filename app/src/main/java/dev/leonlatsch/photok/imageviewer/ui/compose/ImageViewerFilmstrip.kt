@@ -20,6 +20,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -83,6 +84,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 private val FilmstripSlotWidth = 30.dp
+private val FilmstripSelectedSlotWidth = 38.dp
 private val FilmstripSlotHeight = 40.dp
 private val FilmstripSelectedHeight = 34.dp
 private val FilmstripRestingHeight = 28.dp
@@ -189,8 +191,8 @@ internal fun ImageViewerFilmstrip(
                             brush = Brush.horizontalGradient(
                                 colorStops = arrayOf(
                                     0f to Color.Transparent,
-                                    0.065f to Color.Black,
-                                    0.935f to Color.Black,
+                                    0.16f to Color.Black,
+                                    0.84f to Color.Black,
                                     1f to Color.Transparent,
                                 ),
                             ),
@@ -205,8 +207,21 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    val thumbnailWidth = if (selected) FilmstripSlotWidth else 23.dp
-                    val thumbnailHeight = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
+                    val slotWidth by animateDpAsState(
+                        targetValue = if (selected && !filmstripState.isScrollInProgress) FilmstripSelectedSlotWidth else FilmstripSlotWidth,
+                        animationSpec = tween(durationMillis = 210),
+                        label = "filmstrip-selected-slot",
+                    )
+                    val thumbnailWidth by animateDpAsState(
+                        targetValue = if (selected) 30.dp else 23.dp,
+                        animationSpec = tween(durationMillis = 210),
+                        label = "filmstrip-thumbnail-width",
+                    )
+                    val thumbnailHeight by animateDpAsState(
+                        targetValue = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight,
+                        animationSpec = tween(durationMillis = 210),
+                        label = "filmstrip-thumbnail-height",
+                    )
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
                         EncryptedImageRequestData.Thumbnail(
                             uuid = photo.uuid,
@@ -217,7 +232,7 @@ internal fun ImageViewerFilmstrip(
 
                     Box(
                         modifier = Modifier
-                            .width(FilmstripSlotWidth)
+                            .width(slotWidth)
                             .height(FilmstripSlotHeight),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -225,12 +240,7 @@ internal fun ImageViewerFilmstrip(
                             modifier = Modifier
                                 .width(thumbnailWidth)
                                 .height(thumbnailHeight)
-                                .clip(RoundedCornerShape(6.dp))
-                                .border(
-                                    width = if (selected) 1.25.dp else 0.65.dp,
-                                    color = if (selected) Color.White else Color.White.copy(alpha = 0.26f),
-                                    shape = RoundedCornerShape(4.dp),
-                                )
+                                .clip(RoundedCornerShape(5.dp))
                                 .clickable(role = Role.Button) { onSelectPage(index) },
                         ) {
                             Image(
@@ -250,7 +260,7 @@ internal fun ImageViewerFilmstrip(
                             if (item is ImageViewerItem.Video) {
                                 if (selected) {
                                     val progress = if (videoDuration > 0L) {
-                                        (videoPosition.toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
+                                        (videoPosition().toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)
                                     } else {
                                         0f
                                     }

@@ -318,7 +318,7 @@ fun ImageViewerControls(
                                         onClick = {
                                             handleUiEvent(
                                                 ImageViewerUiEvent.UpdateCurrentDialog(
-                                                    ImageViewerUiState.Dialog.MoreMenu
+                                                    ImageViewerUiState.Dialog.AlbumPicker
                                                 )
                                             )
                                         },
@@ -355,18 +355,7 @@ fun ImageViewerControls(
                             horizontalArrangement = Arrangement.End,
                         ) {
                             GlassPopupSurface(modifier = Modifier.height(26.dp), shape = CircleShape) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "${videoPosition().coerceIn(0L, videoDuration.coerceAtLeast(0L)).toVideoTime()}/${videoDuration.coerceAtLeast(0L).toVideoTime()}",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                        maxLines = 1,
-                                    )
-                                }
+                                VideoTimePill(position = videoPosition, duration = videoDuration)
                             }
                         }
                     }
@@ -527,6 +516,21 @@ fun ImageViewerControls(
             onDismissRequest = {
                 handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(null))
             },
+        )
+    }
+}
+
+@Composable
+@Composable
+private fun VideoTimePill(position: () -> Long, duration: Long) {
+    val currentPosition = position().coerceIn(0L, duration.coerceAtLeast(0L))
+    Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Text(
+            text = "${currentPosition.toVideoTime()}/${duration.coerceAtLeast(0L).toVideoTime()}",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+            maxLines = 1,
         )
     }
 }
