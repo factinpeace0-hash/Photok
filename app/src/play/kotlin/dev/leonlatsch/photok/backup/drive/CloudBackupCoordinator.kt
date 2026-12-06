@@ -66,6 +66,7 @@ class CloudBackupCoordinator @Inject constructor(
     suspend fun start(
         accessToken: String,
         selectedPhotoUuids: Set<String>? = null,
+        accountEmail: String? = null,
         existingDriveFileId: String? = null,
     ): GoogleDriveResumableUploader.Result {
         mutex.lock()
@@ -92,7 +93,7 @@ class CloudBackupCoordinator @Inject constructor(
                         sessionUri = session.uri,
                         totalBytes = session.totalBytes,
                         driveFileId = session.driveFileId,
-                        accountEmail = null,
+                        accountEmail = accountEmail,
                     ),
                 )
                 return transfer(session, archive, accessToken)
@@ -116,11 +117,17 @@ class CloudBackupCoordinator @Inject constructor(
 
     suspend fun resume(
         accessToken: String,
+        accountEmail: String? = null,
     ): GoogleDriveResumableUploader.Result {
         mutex.lock()
         try {
             val checkpoint = checkpointStore.read()
                 ?: throw IOException("There is no recoverable backup on this device.")
+            if (!checkpoint.accountEmail.isNullOrBlank() &&
+                !checkpoint.accountEmail.equals(accountEmail, ignoreCase = true)
+            ) {
+                throw IOException("Select the same Google account used to start this backup.")
+            }
             mutableProgress.value = CloudBackupProgress(
                 stage = CloudBackupProgress.Stage.Uploading,
                 totalBytes = checkpoint.totalBytes,
