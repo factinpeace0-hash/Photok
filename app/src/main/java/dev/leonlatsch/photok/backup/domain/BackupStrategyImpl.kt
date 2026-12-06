@@ -60,9 +60,18 @@ class BackupStrategyImpl @Inject constructor(
         return Result.success(Unit)
     }
 
-    override suspend fun createMetaFileInBackup(zipOutputStream: ZipOutputStream): Result<Unit> {
+    override suspend fun createMetaFileInBackup(zipOutputStream: ZipOutputStream): Result<Unit> =
+        createMetaFileInBackup(zipOutputStream, null)
+
+    suspend fun createMetaFileInBackup(
+        zipOutputStream: ZipOutputStream,
+        selectedPhotoUuids: Set<String>?,
+    ): Result<Unit> {
         return try {
-            val backupMetaData = dumpDatabaseUseCase(BackupMetaData.CURRENT_BACKUP_VERSION)
+            val backupMetaData = dumpDatabaseUseCase(
+                BackupMetaData.CURRENT_BACKUP_VERSION,
+                selectedPhotoUuids,
+            )
             val metaBytes = gson.toJson(backupMetaData).toByteArray()
 
             io.zip.writeZipEntry(
