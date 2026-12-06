@@ -21,6 +21,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.Context
 import android.media.AudioManager
+import android.graphics.Bitmap
 import android.graphics.drawable.BitmapDrawable
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
@@ -373,24 +374,42 @@ fun BoxScope.ImageViewerVideoPage(
         val bitmapDrawable = success.result.drawable as? BitmapDrawable ?: return@LaunchedEffect
         val bitmap = bitmapDrawable.bitmap ?: return@LaunchedEffect
         if (bitmap.width == 0 || bitmap.height == 0) return@LaunchedEffect
+        // Coil may decode thumbnails as HARDWARE bitmaps, which do not support getPixel().
+        // Copy only when needed so software-backed thumbnails keep the zero-copy path.
+        val samplingBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
+            bitmap.copy(Bitmap.Config.ARGB_8888, false) ?: return@LaunchedEffect
+        } else {
+            bitmap
+        }
+        val shouldRecycleSamplingBitmap = samplingBitmap !== bitmap
+
         var red = 0.0
         var green = 0.0
         var blue = 0.0
         var samples = 0
-        // Only sample the existing decoded thumbnail, never the live video surface.
-        for (row in 0 until 12) {
-            for (column in 0 until 12) {
-                val x = ((column + 0.5f) * bitmap.width / 12f).toInt().coerceIn(0, bitmap.width - 1)
-                val y = ((row + 0.5f) * bitmap.height / 12f).toInt().coerceIn(0, bitmap.height - 1)
-                val color = Color(bitmap.getPixel(x, y))
-                if (color.alpha > 0.15f) {
-                    red += color.red
-                    green += color.green
-                    blue += color.blue
-                    samples++
+        try {
+            // Only sample the existing decoded thumbnail, never the live video surface.
+            for (row in 0 until 12) {
+                for (column in 0 until 12) {
+                    val x = ((column + 0.5f) * samplingBitmap.width / 12f).toInt()
+                        .coerceIn(0, samplingBitmap.width - 1)
+                    val y = ((row + 0.5f) * samplingBitmap.height / 12f).toInt()
+                        .coerceIn(0, samplingBitmap.height - 1)
+                    val color = Color(samplingBitmap.getPixel(x, y))
+                    if (color.alpha > 0.15f) {
+                        red += color.red
+                        green += color.green
+                        blue += color.blue
+                        samples++
+                    }
                 }
             }
+        } finally {
+            if (shouldRecycleSamplingBitmap && !samplingBitmap.isRecycled) {
+                samplingBitmap.recycle()
+            }
         }
+
         if (samples > 0) {
             ambientTint = Color(
                 red = (red / samples).toFloat(),
