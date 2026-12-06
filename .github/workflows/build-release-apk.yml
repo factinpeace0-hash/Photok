@@ -18,6 +18,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: photok-release-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-release:
     runs-on: ubuntu-latest
@@ -34,6 +38,8 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
       - name: Restore release signing key
         env:
@@ -68,7 +74,7 @@ jobs:
 
           for attempt in 1 2 3; do
             set +e
-            ./gradlew --no-daemon :app:assembleFossRelease 2>&1 | tee "$BUILD_LOG"
+            ./gradlew :app:assembleFossRelease 2>&1 | tee "$BUILD_LOG"
             build_status=${PIPESTATUS[0]}
             set -e
 

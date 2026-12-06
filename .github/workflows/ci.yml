@@ -7,6 +7,10 @@ on:
       - 'release/**'
   pull_request:
 
+concurrency:
+  group: photok-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   foss-test:
     runs-on: ubuntu-latest
@@ -28,7 +32,10 @@ jobs:
       - name: Test
         run: bundle exec fastlane test_foss
 
+  # The signed FOSS release workflow already compiles the application on main.
+  # Keep the standalone debug compile check for PRs and release branches.
   foss-build:
+    if: github.event_name == 'pull_request' || startsWith(github.ref, 'refs/heads/release/')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
