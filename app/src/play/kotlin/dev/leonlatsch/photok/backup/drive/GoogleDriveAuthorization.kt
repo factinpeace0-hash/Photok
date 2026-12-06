@@ -25,6 +25,13 @@ import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.inject.Inject
 
 /**
  * Requests Drive access only after the user explicitly starts a backup.
@@ -33,11 +40,16 @@ import com.google.android.gms.tasks.Task
  * an account or grant Drive access. The UI must launch that resolution and pass its result
  * back to [resultFromIntent].
  */
-class GoogleDriveAuthorization {
+class GoogleDriveAuthorization @Inject constructor() {
 
     fun authorize(activity: Activity): Task<AuthorizationResult> {
         val request = AuthorizationRequest.builder()
-            .setRequestedScopes(listOf(Scope(DRIVE_FILE_SCOPE)))
+            .setRequestedScopes(
+                listOf(
+                    Scope(DRIVE_FILE_SCOPE),
+                    Scope(EMAIL_SCOPE),
+                ),
+            )
             .build()
         return Identity.getAuthorizationClient(activity).authorize(request)
     }
@@ -48,7 +60,26 @@ class GoogleDriveAuthorization {
         return Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(intent)
     }
 
+    suspend fun getAccountEmail(accessToken: String): String = withContext(Dispatchers.IO) {
+        val connection = URL(USER_INFO_URL).openConnection() as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.connectTimeout = 15_000
+            connection.readTimeout = 15_000
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            val code = connection.responseCode
+            if (code !in 200..299) throw IOException("Could not identify the selected Google account.")
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            JSONObject(body).optString("email").takeIf { it.isNotBlank() }
+                ?: throw IOException("Google did not return an account email.")
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     companion object {
         const val DRIVE_FILE_SCOPE = "https://www.googleapis.com/auth/drive.file"
+        private const val EMAIL_SCOPE = "https://www.googleapis.com/auth/userinfo.email"
+        private const val USER_INFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
     }
 }
