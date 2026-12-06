@@ -35,38 +35,12 @@ import javax.inject.Singleton
  * photo metadata, album definitions and album-to-photo links. For selected backups only the
  * selected photo records and their album links are included.
  */
-data class BackupSelectionSummary(
-    val photos: List<dev.leonlatsch.photok.model.database.entity.Photo>,
-    val totalBytes: Long,
-    val photoCount: Int,
-    val videoCount: Int,
-)
-
 @Singleton
 class CloudBackupArchiveBuilder @Inject constructor(
     private val app: Application,
     private val photoRepository: PhotoRepository,
     private val backupStrategy: BackupStrategyImpl,
 ) {
-
-    suspend fun inspect(selectedPhotoUuids: Set<String>? = null): BackupSelectionSummary =
-        withContext(Dispatchers.IO) {
-            val allPhotos = photoRepository.findAllPhotosByImportDateDesc()
-            val selected = if (selectedPhotoUuids == null) {
-                allPhotos
-            } else {
-                allPhotos.filter { it.uuid in selectedPhotoUuids }
-            }
-            require(selectedPhotoUuids == null || selected.size == selectedPhotoUuids.size) {
-                "Some selected files are no longer available in Photok."
-            }
-            BackupSelectionSummary(
-                photos = selected,
-                totalBytes = selected.sumOf { it.size.coerceAtLeast(0L) },
-                photoCount = selected.count { !it.type.isVideo },
-                videoCount = selected.count { it.type.isVideo },
-            )
-        }
 
     suspend fun build(
         selectedPhotoUuids: Set<String>? = null,
