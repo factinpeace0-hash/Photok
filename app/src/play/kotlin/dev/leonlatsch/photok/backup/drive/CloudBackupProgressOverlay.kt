@@ -39,7 +39,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 fun CloudBackupProgressOverlay(
     onOpenBackupSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: CloudBackupViewModel = hiltViewModel(),
+    viewModel: CloudBackupProgressViewModel = hiltViewModel(),
 ) {
     val progress by viewModel.progress.collectAsState()
     val hasRecoverableBackup by viewModel.hasRecoverableBackup.collectAsState()
