@@ -102,6 +102,7 @@ fun CloudBackupSheet(
         }.onSuccess { authorization ->
             val token = authorization.accessToken
             if (token.isNullOrBlank()) {
+                restoreRequested = false
                 authorizationError = "Google did not provide an access token."
             } else if (restoreRequested) {
                 restoreRequested = false
@@ -119,6 +120,7 @@ fun CloudBackupSheet(
 
     fun continueWithAuthorization(resume: Boolean, restore: Boolean = false) {
         val activity = context as? Activity ?: run {
+            restoreRequested = false
             authorizationError = "Could not open Google account selection."
             return
         }
@@ -127,6 +129,7 @@ fun CloudBackupSheet(
                 if (result.hasResolution()) {
                     val pendingIntent = result.pendingIntent
                     if (pendingIntent == null) {
+                        restoreRequested = false
                         authorizationError = "Google authorization could not be started."
                     } else {
                         authorizationLauncher.launch(
@@ -136,6 +139,7 @@ fun CloudBackupSheet(
                 } else {
                     val token = result.accessToken
                     if (token.isNullOrBlank()) {
+                        restoreRequested = false
                         authorizationError = "Google did not provide an access token."
                     } else if (restore) {
                         restoreRequested = false
