@@ -131,20 +131,6 @@ fun ImageViewerScreen(
             Modifier
         }
 
-        LaunchedEffect(player, uiState.loopVideos, exoPlayerState.availableCommands) {
-            if (playerReleased.get() ||
-                !exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_REPEAT_MODE)
-            ) {
-                return@LaunchedEffect
-            }
-
-            player?.repeatMode = if (uiState.loopVideos) {
-                ExoPlayer.REPEAT_MODE_ONE
-            } else {
-                ExoPlayer.REPEAT_MODE_OFF
-            }
-        }
-
         val pagerState = rememberPagerState { uiState.items.size }
         val viewerScope = rememberCoroutineScope()
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
@@ -196,6 +182,20 @@ fun ImageViewerScreen(
 
         val exoPlayerState = remember {
             ExoPlayerState()
+        }
+
+        LaunchedEffect(player, uiState.loopVideos, exoPlayerState.availableCommands) {
+            if (playerReleased.get() ||
+                !exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_REPEAT_MODE)
+            ) {
+                return@LaunchedEffect
+            }
+
+            player?.repeatMode = if (uiState.loopVideos) {
+                ExoPlayer.REPEAT_MODE_ONE
+            } else {
+                ExoPlayer.REPEAT_MODE_OFF
+            }
         }
 
         val detailsSheetVisible =
