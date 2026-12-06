@@ -78,8 +78,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -131,6 +134,7 @@ fun ImageViewerControls(
     val isPinned = currentItem?.photo?.uuid in uiState.pinnedPhotoIds
     val isViewerFavorite = currentItem?.photo?.uuid in uiState.favoritePhotoIds
     val activity = LocalActivity.current
+    val isVideo = currentItem is ImageViewerItem.Video
     val configuration = LocalConfiguration.current
 
     val importedAt = currentItem?.photo?.importedAt
@@ -176,7 +180,7 @@ fun ImageViewerControls(
             modifier = modifier
                 .fillMaxSize()
                 .then(
-                    if (GLASS_ENABLED) Modifier.glassEffectContainer(spacing = 8.dp)
+                    if (GLASS_ENABLED && !isVideo) Modifier.glassEffectContainer(spacing = 8.dp)
                     else Modifier
                 ),
         ) {
@@ -202,9 +206,10 @@ fun ImageViewerControls(
                             icon = R.drawable.ic_viewer_chevron_back,
                             contentDescription = stringResource(R.string.common_cancel),
                             onClick = onBack,
+                            isVideo = isVideo,
                         )
 
-                        GlassPopupSurface(
+                        ViewerControlSurface(isVideo = isVideo,
                             modifier = Modifier
                                 .width(166.dp)
                                 .height(48.dp),
@@ -253,6 +258,7 @@ fun ImageViewerControls(
                                         )
                                     )
                                 },
+                                isVideo = isVideo,
                             )
                             MoreMenu(
                                 visible = uiState.inputs.currentDialog == ImageViewerUiState.Dialog.MoreMenu,
@@ -276,6 +282,7 @@ fun ImageViewerControls(
                     ) {
                         ViewerGlassTextPill(
                             text = currentItem?.photo?.size?.toViewerFileSize() ?: "0 B",
+                            isVideo = isVideo,
                         )
 
                         Row(
@@ -283,7 +290,7 @@ fun ImageViewerControls(
                             horizontalArrangement = Arrangement.End,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            GlassPopupSurface(
+                            ViewerControlSurface(isVideo = isVideo,
                                 modifier = Modifier.height(28.dp),
                                 shape = CircleShape,
                             ) {
@@ -329,7 +336,7 @@ fun ImageViewerControls(
                                     )
                                 }
                             }
-                            GlassPopupSurface(
+                            ViewerControlSurface(isVideo = isVideo,
                                 modifier = Modifier
                                     .padding(start = 6.dp)
                                     .height(28.dp),
@@ -356,7 +363,7 @@ fun ImageViewerControls(
                             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            GlassPopupSurface(modifier = Modifier.height(26.dp), shape = CircleShape) {
+                            ViewerControlSurface(isVideo = isVideo,modifier = Modifier.height(26.dp), shape = CircleShape) {
                                 VideoTimePill(position = videoPosition, duration = videoDuration)
                             }
                         }
@@ -404,9 +411,10 @@ fun ImageViewerControls(
                                 activity = activity,
                             )
                         },
+                        isVideo = isVideo,
                     )
 
-                    GlassPopupSurface(
+                    ViewerControlSurface(isVideo = isVideo,
                         modifier = Modifier.height(48.dp),
                         shape = CircleShape,
                     ) {
@@ -465,6 +473,7 @@ fun ImageViewerControls(
                                 )
                             )
                         },
+                        isVideo = isVideo,
                     )
                 }
             }
@@ -538,14 +547,61 @@ private fun VideoTimePill(position: () -> Long, duration: Long) {
 }
 
 @Composable
+private fun ViewerControlSurface(
+    isVideo: Boolean,
+    modifier: Modifier = Modifier,
+    shape: Shape = CircleShape,
+    interactionSource: MutableInteractionSource? = null,
+    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit,
+) {
+    if (!isVideo) {
+        GlassPopupSurface(
+            modifier = modifier,
+            shape = shape,
+            interactionSource = interactionSource,
+            content = content,
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .shadow(elevation = 12.dp, shape = shape, clip = false)
+                .clip(shape)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.12f),
+                            Color(0xFF141414).copy(alpha = 0.76f),
+                            Color.Black.copy(alpha = 0.48f),
+                        ),
+                    ),
+                )
+                .border(
+                    width = 1.dp,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.26f),
+                            Color.White.copy(alpha = 0.07f),
+                            Color.White.copy(alpha = 0.19f),
+                            Color.White.copy(alpha = 0.08f),
+                        ),
+                    ),
+                    shape = shape,
+                ),
+            content = content,
+        )
+    }
+}
+
+@Composable
 private fun ViewerGlassIconButton(
     icon: Int,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    isVideo: Boolean = false,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    GlassPopupSurface(
+    ViewerControlSurface(isVideo = isVideo,
         modifier = modifier.size(46.dp),
         shape = CircleShape,
         interactionSource = interactionSource,
@@ -574,8 +630,9 @@ private fun ViewerGlassIconButton(
 private fun ViewerGlassTextPill(
     text: String,
     modifier: Modifier = Modifier,
+    isVideo: Boolean = false,
 ) {
-    GlassPopupSurface(
+    ViewerControlSurface(isVideo = isVideo,
         modifier = modifier.height(28.dp),
         shape = CircleShape,
     ) {
