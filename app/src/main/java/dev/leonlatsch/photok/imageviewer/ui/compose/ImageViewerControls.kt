@@ -197,7 +197,7 @@ fun ImageViewerControls(
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
                         ViewerGlassIconButton(
-                            icon = R.drawable.ic_back,
+                            icon = R.drawable.ic_viewer_chevron_back,
                             contentDescription = stringResource(R.string.common_cancel),
                             onClick = onBack,
                         )
@@ -242,7 +242,7 @@ fun ImageViewerControls(
 
                         Box {
                             ViewerGlassIconButton(
-                                icon = R.drawable.ic_more,
+                                icon = R.drawable.ic_viewer_more_horiz,
                                 contentDescription = stringResource(R.string.common_more),
                                 onClick = {
                                     handleUiEvent(
@@ -286,7 +286,7 @@ fun ImageViewerControls(
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     ViewerCapsuleIconButton(
-                                        icon = R.drawable.ic_star_filled,
+                                        icon = R.drawable.ic_viewer_star_outline,
                                         contentDescription = if (uiState.albumUuid != null) {
                                             stringResource(if (isPinned) R.string.menu_ms_unpin else R.string.menu_ms_pin)
                                         } else {
@@ -403,7 +403,7 @@ fun ImageViewerControls(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     ViewerGlassIconButton(
-                        icon = R.drawable.ic_export,
+                        icon = R.drawable.ic_viewer_share,
                         contentDescription = stringResource(R.string.common_export),
                         onClick = {
                             pickExportTargetLauncher.launchAndIgnoreTimer(
