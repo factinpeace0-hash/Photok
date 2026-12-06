@@ -49,16 +49,20 @@ class DriveBackupCheckpointStore @Inject constructor(
         require(checkpoint.archivePath.isNotBlank())
         require(checkpoint.sessionUri.startsWith("https://"))
         require(checkpoint.totalBytes > 0L)
-        preferences.edit().putString(
-            KEY_CHECKPOINT,
-            JSONObject()
-                .put("archivePath", checkpoint.archivePath)
-                .put("sessionUri", checkpoint.sessionUri)
-                .put("totalBytes", checkpoint.totalBytes)
-                .put("driveFileId", checkpoint.driveFileId)
-                .put("accountEmail", checkpoint.accountEmail)
-                .toString(),
-        ).commit()
+        check(
+            preferences.edit().putString(
+                KEY_CHECKPOINT,
+                JSONObject()
+                    .put("archivePath", checkpoint.archivePath)
+                    .put("sessionUri", checkpoint.sessionUri)
+                    .put("totalBytes", checkpoint.totalBytes)
+                    .put("driveFileId", checkpoint.driveFileId)
+                    .put("accountEmail", checkpoint.accountEmail)
+                    .toString(),
+            ).commit(),
+        ) {
+            "Could not save the backup resume checkpoint."
+        }
     }
 
     fun read(): Checkpoint? {
@@ -79,8 +83,8 @@ class DriveBackupCheckpointStore @Inject constructor(
 
     fun clear(deleteArchive: Boolean = true) {
         val checkpoint = read()
-        preferences.edit().remove(KEY_CHECKPOINT).commit()
-        if (deleteArchive) checkpoint?.archive?.delete()
+        val cleared = preferences.edit().remove(KEY_CHECKPOINT).commit()
+        if (cleared && deleteArchive) checkpoint?.archive?.delete()
     }
 
     companion object {
