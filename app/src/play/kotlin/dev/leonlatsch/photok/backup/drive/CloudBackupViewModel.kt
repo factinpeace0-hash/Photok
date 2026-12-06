@@ -34,6 +34,7 @@ class CloudBackupViewModel @Inject constructor(
     private val photoRepository: PhotoRepository,
     private val coordinator: CloudBackupCoordinator,
     private val checkpointStore: DriveBackupCheckpointStore,
+    private val authorization: GoogleDriveAuthorization,
 ) : ViewModel() {
     private val mutablePhotos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = mutablePhotos.asStateFlow()
@@ -51,7 +52,8 @@ class CloudBackupViewModel @Inject constructor(
     fun start(accessToken: String, selectedPhotoUuids: Set<String>?) {
         viewModelScope.launch {
             try {
-                coordinator.start(accessToken, selectedPhotoUuids)
+                val accountEmail = authorization.getAccountEmail(accessToken)
+                coordinator.start(accessToken, selectedPhotoUuids, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -65,7 +67,8 @@ class CloudBackupViewModel @Inject constructor(
     fun resume(accessToken: String) {
         viewModelScope.launch {
             try {
-                coordinator.resume(accessToken)
+                val accountEmail = authorization.getAccountEmail(accessToken)
+                coordinator.resume(accessToken, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
