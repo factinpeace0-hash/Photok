@@ -44,7 +44,6 @@ data class CloudBackupProgress(
         Uploading,
         Paused,
         Complete,
-        Failed,
     }
 }
 
@@ -71,40 +70,45 @@ class CloudBackupCoordinator @Inject constructor(
     ): GoogleDriveResumableUploader.Result {
         mutex.lock()
         try {
-            require(checkpointStore.read() == null) { "Resume the unfinished backup before starting another one." }
-            mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
-            val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
-                mutableProgress.value = mutableProgress.value.copy(
-                    stage = CloudBackupProgress.Stage.Preparing,
-                    completedItems = completed,
-                    totalItems = total,
-                )
+            require(checkpointStore.read() == null) {
+                "Resume the unfinished backup before starting another one."
             }
-            val targetDriveFileId = existingDriveFileId ?: uploader.findExistingBackupFileId(accessToken)
-            val session = uploader.createSession(archive, accessToken, targetDriveFileId)
-            checkpointStore.save(
-                DriveBackupCheckpointStore.Checkpoint(
-                    archivePath = archive.absolutePath,
-                    sessionUri = session.uri,
-                    totalBytes = session.totalBytes,
-                    driveFileId = session.driveFileId,
-                    accountEmail = null,
-                ),
-            )
-            transfer(session, archive, accessToken)
-        } catch (cancelled: CancellationException) {
-            mutableProgress.value = mutableProgress.value.copy(
-                stage = CloudBackupProgress.Stage.Paused,
-                message = "Backup paused. You can resume it later.",
-            )
-            throw cancelled
-        } catch (error: Exception) {
-            mutableProgress.value = mutableProgress.value.copy(
-                stage = CloudBackupProgress.Stage.Paused,
-                message = error.message ?: "Backup paused. Your progress is saved.",
-            )
-            throw error
-        }
+            mutableProgress.value = CloudBackupProgress(stage = CloudBackupProgress.Stage.Preparing)
+
+            try {
+                val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
+                    mutableProgress.value = mutableProgress.value.copy(
+                        stage = CloudBackupProgress.Stage.Preparing,
+                        completedItems = completed,
+                        totalItems = total,
+                    )
+                }
+                val targetDriveFileId =
+                    existingDriveFileId ?: uploader.findExistingBackupFileId(accessToken)
+                val session = uploader.createSession(archive, accessToken, targetDriveFileId)
+                checkpointStore.save(
+                    DriveBackupCheckpointStore.Checkpoint(
+                        archivePath = archive.absolutePath,
+                        sessionUri = session.uri,
+                        totalBytes = session.totalBytes,
+                        driveFileId = session.driveFileId,
+                        accountEmail = null,
+                    ),
+                )
+                return transfer(session, archive, accessToken)
+            } catch (cancelled: CancellationException) {
+                mutableProgress.value = mutableProgress.value.copy(
+                    stage = CloudBackupProgress.Stage.Paused,
+                    message = "Backup paused. You can resume it later.",
+                )
+                throw cancelled
+            } catch (error: Exception) {
+                mutableProgress.value = mutableProgress.value.copy(
+                    stage = CloudBackupProgress.Stage.Paused,
+                    message = error.message ?: "Backup paused. Your progress is saved.",
+                )
+                throw error
+            }
         } finally {
             mutex.unlock()
         }
@@ -115,47 +119,51 @@ class CloudBackupCoordinator @Inject constructor(
     ): GoogleDriveResumableUploader.Result {
         mutex.lock()
         try {
-        val checkpoint = checkpointStore.read()
-            ?: throw IOException("There is no recoverable backup on this device.")
-        mutableProgress.value = CloudBackupProgress(
-            stage = CloudBackupProgress.Stage.Uploading,
-            totalBytes = checkpoint.totalBytes,
-            driveFileId = checkpoint.driveFileId,
-        )
-        try {
-            var session = GoogleDriveResumableUploader.Session(
-                uri = checkpoint.sessionUri,
-                driveFileId = checkpoint.driveFileId,
+            val checkpoint = checkpointStore.read()
+                ?: throw IOException("There is no recoverable backup on this device.")
+            mutableProgress.value = CloudBackupProgress(
+                stage = CloudBackupProgress.Stage.Uploading,
                 totalBytes = checkpoint.totalBytes,
+                driveFileId = checkpoint.driveFileId,
             )
+
             try {
-                uploader.queryStatus(session, accessToken)
-            } catch (_: UploadSessionExpiredException) {
-                val existingDriveFileId = checkpoint.driveFileId
-                    ?: uploader.findExistingBackupFileId(accessToken)
-                session = uploader.createSession(
-                    checkpoint.archive,
-                    accessToken,
-                    existingDriveFileId,
+                var session = GoogleDriveResumableUploader.Session(
+                    uri = checkpoint.sessionUri,
+                    driveFileId = checkpoint.driveFileId,
+                    totalBytes = checkpoint.totalBytes,
                 )
-                checkpointStore.save(
-                    checkpoint.copy(sessionUri = session.uri, driveFileId = session.driveFileId),
+                try {
+                    uploader.queryStatus(session, accessToken)
+                } catch (_: UploadSessionExpiredException) {
+                    val existingDriveFileId = checkpoint.driveFileId
+                        ?: uploader.findExistingBackupFileId(accessToken)
+                    session = uploader.createSession(
+                        checkpoint.archive,
+                        accessToken,
+                        existingDriveFileId,
+                    )
+                    checkpointStore.save(
+                        checkpoint.copy(
+                            sessionUri = session.uri,
+                            driveFileId = session.driveFileId,
+                        ),
+                    )
+                }
+                return transfer(session, checkpoint.archive, accessToken)
+            } catch (cancelled: CancellationException) {
+                mutableProgress.value = mutableProgress.value.copy(
+                    stage = CloudBackupProgress.Stage.Paused,
+                    message = "Backup paused. You can resume it later.",
                 )
+                throw cancelled
+            } catch (error: Exception) {
+                mutableProgress.value = mutableProgress.value.copy(
+                    stage = CloudBackupProgress.Stage.Paused,
+                    message = error.message ?: "Backup paused. Your progress is saved.",
+                )
+                throw error
             }
-            transfer(session, checkpoint.archive, accessToken)
-        } catch (cancelled: CancellationException) {
-            mutableProgress.value = mutableProgress.value.copy(
-                stage = CloudBackupProgress.Stage.Paused,
-                message = "Backup paused. You can resume it later.",
-            )
-            throw cancelled
-        } catch (error: Exception) {
-            mutableProgress.value = mutableProgress.value.copy(
-                stage = CloudBackupProgress.Stage.Paused,
-                message = error.message ?: "Backup paused. Your progress is saved.",
-            )
-            throw error
-        }
         } finally {
             mutex.unlock()
         }
@@ -191,7 +199,7 @@ class CloudBackupCoordinator @Inject constructor(
             completedBytes = result.totalBytes,
             totalBytes = result.totalBytes,
             driveFileId = result.driveFileId,
-            message = "Backup verified by Google Drive.",
+            message = "Backup complete. Google Drive confirmed the uploaded file.",
         )
         return result
     }
