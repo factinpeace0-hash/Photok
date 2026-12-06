@@ -20,6 +20,13 @@ object CrashReporter {
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
 
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            // Likely library bug: Vitro 0.1.0 reads a closed ImageReader buffer on its own
+            // "VitroTone" background thread ("buffer is inaccessible"). That thread only
+            // computes the adaptive glass content colour, so losing it must not kill the app.
+            if (thread.name == "VitroTone" && throwable is IllegalStateException) {
+                Log.e("CrashReporter", "Swallowed Vitro tone-capture crash", throwable)
+                return@setDefaultUncaughtExceptionHandler
+            }
             runCatching {
                 val runtime = Runtime.getRuntime()
                 val report = buildString {
