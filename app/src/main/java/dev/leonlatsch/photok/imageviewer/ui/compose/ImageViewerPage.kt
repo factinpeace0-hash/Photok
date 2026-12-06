@@ -374,17 +374,11 @@ fun BoxScope.ImageViewerVideoPage(
         val bitmapDrawable = success.result.drawable as? BitmapDrawable ?: return@LaunchedEffect
         val bitmap = bitmapDrawable.bitmap ?: return@LaunchedEffect
         if (bitmap.width == 0 || bitmap.height == 0) return@LaunchedEffect
-        // Pixel reads must never target a GPU-backed HARDWARE bitmap. Render it into
-        // a small-lived software bitmap first; software thumbnails retain the zero-copy path.
-        val samplingBitmap = if (bitmap.config == Bitmap.Config.HARDWARE) {
-            Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).also {
-                android.graphics.Canvas(it).drawBitmap(bitmap, 0f, 0f, null)
-            }
-        } else {
-            bitmap
-        }
-        if (samplingBitmap.config == Bitmap.Config.HARDWARE) return@LaunchedEffect
-        val shouldRecycleSamplingBitmap = samplingBitmap !== bitmap
+        // Coil may supply a GPU-backed HARDWARE bitmap. Android's software Canvas
+        // cannot draw that bitmap, and pixel reads are unsupported as well. Ambient
+        // tint is decorative, so skip sampling rather than converting or crashing.
+        if (bitmap.config == Bitmap.Config.HARDWARE) return@LaunchedEffect
+        val samplingBitmap = bitmap
 
         var red = 0.0
         var green = 0.0
@@ -411,10 +405,6 @@ fun BoxScope.ImageViewerVideoPage(
             // A thumbnail may become inaccessible while Coil replaces its drawable.
             // Ambient tint is decorative, so skip it rather than crashing the viewer.
             return@LaunchedEffect
-        } finally {
-            if (shouldRecycleSamplingBitmap && !samplingBitmap.isRecycled) {
-                samplingBitmap.recycle()
-            }
         }
 
         if (samples > 0) {
