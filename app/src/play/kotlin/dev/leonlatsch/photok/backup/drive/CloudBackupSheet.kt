@@ -267,7 +267,7 @@ fun CloudBackupSheet(
                                 "${formatBackupBytes(progress.completedBytes)} of ${formatBackupBytes(progress.totalBytes)}"
                             } else if (progress.stage == CloudBackupProgress.Stage.Preparing) {
                                 "${progress.completedItems} of ${progress.totalItems} files prepared"
-                            } else "Your encrypted backup is stored in Google Drive.",
+                            } else "Your backup is stored in Google Drive.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
