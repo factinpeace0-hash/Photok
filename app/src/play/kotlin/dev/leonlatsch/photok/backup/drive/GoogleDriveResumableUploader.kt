@@ -78,6 +78,97 @@ class GoogleDriveResumableUploader @Inject constructor() {
             }
         }
 
+    suspend fun downloadLatestBackup(
+        accessToken: String,
+        destination: File,
+    ): File = withContext(Dispatchers.IO) {
+        val fileId = findExistingBackupFileId(accessToken)
+            ?: throw IOException("No Photok cloud backup was found in this Google account.")
+
+        val metadataConnection = URL("$DRIVE_FILES_URL/$fileId?fields=id,name,size,md5Checksum,appProperties")
+            .openConnection() as HttpURLConnection
+        val metadata = try {
+            metadataConnection.requestMethod = "GET"
+            metadataConnection.connectTimeout = CONNECT_TIMEOUT_MS
+            metadataConnection.readTimeout = CONNECT_TIMEOUT_MS
+            metadataConnection.setRequestProperty("Authorization", "Bearer $accessToken")
+            val code = metadataConnection.responseCode
+            if (code !in 200..299) throw httpError(metadataConnection, code, "Could not inspect the Photok backup")
+            JSONObject(metadataConnection.inputStream.bufferedReader().use { it.readText() })
+        } finally {
+            metadataConnection.disconnect()
+        }
+
+        require(metadata.optString("name") == BACKUP_FILE_NAME) {
+            "The selected Drive file is not a Photok backup."
+        }
+        val appProperties = metadata.optJSONObject("appProperties")
+        require(appProperties?.optString("photokBackup") == "true") {
+            "The selected Drive file is not marked as a Photok backup."
+        }
+
+        val expectedBytes = metadata.optString("size").toLongOrNull()
+            ?: throw IOException("Google Drive did not provide the backup size.")
+        require(expectedBytes > 0L) { "The Google Drive backup is empty." }
+        val expectedMd5 = metadata.optString("md5Checksum").takeIf { it.isNotBlank() && it != "null" }
+
+        val parent = destination.parentFile
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw IOException("Could not prepare temporary restore storage.")
+        }
+        val partial = File(destination.parentFile, destination.name + ".download")
+        partial.delete()
+
+        val downloadConnection = URL("$DRIVE_FILES_URL/$fileId?alt=media")
+            .openConnection() as HttpURLConnection
+        try {
+            downloadConnection.requestMethod = "GET"
+            downloadConnection.connectTimeout = CONNECT_TIMEOUT_MS
+            downloadConnection.readTimeout = CONNECT_TIMEOUT_MS
+            downloadConnection.setRequestProperty("Authorization", "Bearer $accessToken")
+            val code = downloadConnection.responseCode
+            if (code !in 200..299) throw httpError(downloadConnection, code, "Could not download the Photok backup")
+
+            val digest = MessageDigest.getInstance("MD5")
+            var downloaded = 0L
+            downloadConnection.inputStream.use { input ->
+                partial.outputStream().buffered(128 * 1024).use { output ->
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        output.write(buffer, 0, count)
+                        digest.update(buffer, 0, count)
+                        downloaded += count
+                        if (downloaded > expectedBytes) {
+                            throw IOException("The downloaded backup is larger than Google Drive reported.")
+                        }
+                    }
+                }
+            }
+
+            if (downloaded != expectedBytes) {
+                throw IOException("The downloaded backup is incomplete. Try again on a stable connection.")
+            }
+            val actualMd5 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+            if (expectedMd5 != null && !actualMd5.equals(expectedMd5, ignoreCase = true)) {
+                throw IOException("Google Drive backup checksum verification failed.")
+            }
+            if (destination.exists() && !destination.delete()) {
+                throw IOException("Could not replace the previous temporary restore file.")
+            }
+            if (!partial.renameTo(destination)) {
+                throw IOException("Could not finalize the downloaded backup.")
+            }
+            destination
+        } catch (error: Exception) {
+            partial.delete()
+            throw error
+        } finally {
+            downloadConnection.disconnect()
+        }
+    }
+
     suspend fun createSession(
         archive: File,
         accessToken: String,
