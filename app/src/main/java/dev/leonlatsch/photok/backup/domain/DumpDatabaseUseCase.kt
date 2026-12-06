@@ -39,10 +39,17 @@ class DumpDatabaseUseCase @Inject constructor(
     private val albumRepository: AlbumRepository,
     private val vaultProtectionRepository: VaultProtectionRepository,
 ) {
-    suspend operator fun invoke(version: Int): BackupMetaData = withContext(Dispatchers.IO) {
-        val photos = photoRepository.findAllPhotosByImportDateDesc().map { it.toBackup() }
+    suspend operator fun invoke(
+        version: Int,
+        selectedPhotoUuids: Set<String>? = null,
+    ): BackupMetaData = withContext(Dispatchers.IO) {
+        val photos = photoRepository.findAllPhotosByImportDateDesc()
+            .filter { selectedPhotoUuids == null || it.uuid in selectedPhotoUuids }
+            .map { it.toBackup() }
         val albums = albumRepository.getAlbums().map { it.toBackup() }
-        val albumPhotoLinks = albumRepository.getAllAlbumPhotoLinks().map { it.toBackup() }
+        val albumPhotoLinks = albumRepository.getAllAlbumPhotoLinks()
+            .filter { selectedPhotoUuids == null || it.photoUUID in selectedPhotoUuids }
+            .map { it.toBackup() }
 
         when (version) {
             LEGACY_BACKUP_VERSION -> {
