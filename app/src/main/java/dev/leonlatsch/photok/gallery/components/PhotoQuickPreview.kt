@@ -54,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -182,6 +183,9 @@ fun PhotoQuickPreview(
     }
 
     val openProgress = remember(photoTile.uuid) { Animatable(0f) }
+    val delayedActionsVisible by remember(photoTile.uuid) {
+        derivedStateOf { openProgress.value > 0.90f }
+    }
     var dialogBounds by remember(photoTile.uuid) { mutableStateOf<Rect?>(null) }
     var isClosing by remember(photoTile.uuid) { mutableStateOf(false) }
     var openingAnimationCompleted by remember(photoTile.uuid) { mutableStateOf(false) }
@@ -568,7 +572,7 @@ fun PhotoQuickPreview(
                                     )
 
                                     AnimatedVisibility(
-                                        visible = progress > 0.90f,
+                                        visible = delayedActionsVisible,
                                         enter = fadeIn(tween(180, delayMillis = 210)) + slideInVertically(
                                             initialOffsetY = { it / 3 },
                                             animationSpec = tween(230, delayMillis = 210),
@@ -598,7 +602,7 @@ fun PhotoQuickPreview(
                                     )
 
                                     AnimatedVisibility(
-                                        visible = progress > 0.90f,
+                                        visible = delayedActionsVisible,
                                         enter = fadeIn(tween(180, delayMillis = 350)) + slideInVertically(
                                             initialOffsetY = { it / 3 },
                                             animationSpec = tween(230, delayMillis = 350),
