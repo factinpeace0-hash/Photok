@@ -131,12 +131,14 @@ fun ImageViewerScreen(
             Modifier
         }
 
-        val player = remember {
-            ExoPlayer.Builder(context)
-                .setMediaSourceFactory(viewModel.mediaSourceFactory)
-                .build()
+        val player = remember(currentItem?.photo?.uuid) {
+            (currentItem as? ImageViewerItem.Video)?.let {
+                ExoPlayer.Builder(context)
+                    .setMediaSourceFactory(viewModel.mediaSourceFactory)
+                    .build()
+            }
         }
-        val playerReleased = remember(player) { AtomicBoolean(false) }
+        val playerReleased = remember(player) { AtomicBoolean(player == null) }
 
         val exoPlayerState = remember {
             ExoPlayerState()
@@ -284,11 +286,11 @@ fun ImageViewerScreen(
 
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             val item = currentItem
-            if (!playerReleased.get()) player.pause()
+            if (!playerReleased.get()) player?.pause()
             exoPlayerState.position = 0L
             exoPlayerState.duration = 0L
 
-            if (!playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
+            if (player != null && !playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
                 // Prepare only after the viewer is open, never during the shared-element morph.
                 delay(100L)
                 if (playerReleased.get()) return@LaunchedEffect
@@ -325,6 +327,10 @@ fun ImageViewerScreen(
 
 
         DisposableEffect(player) {
+            val activePlayer = player
+            if (activePlayer == null) {
+                onDispose {}
+            } else {
             val listener = object : Player.Listener {
 
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -333,7 +339,7 @@ fun ImageViewerScreen(
 
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     if (playerReleased.get()) return
-                    exoPlayerState.duration = player.duration.coerceAtLeast(0L)
+                    exoPlayerState.duration = activePlayer.duration.coerceAtLeast(0L)
                     exoPlayerState.playbackState = playbackState
 
                     if (playbackState == Player.STATE_ENDED) {
@@ -343,7 +349,7 @@ fun ImageViewerScreen(
 
                 override fun onEvents(player: Player, events: Player.Events) {
                     if (!playerReleased.get() && !exoPlayerState.isScrubbing) {
-                        exoPlayerState.position = player.currentPosition
+                        exoPlayerState.position = activePlayer.currentPosition
                     }
                 }
 
@@ -353,13 +359,14 @@ fun ImageViewerScreen(
                 }
             }
 
-            player.addListener(listener)
+            activePlayer.addListener(listener)
 
             onDispose {
                 if (playerReleased.compareAndSet(false, true)) {
-                    runCatching { player.removeListener(listener) }
-                    runCatching { player.release() }
+                    runCatching { activePlayer.removeListener(listener) }
+                    runCatching { activePlayer.release() }
                 }
+            }
             }
         }
 
@@ -370,7 +377,7 @@ fun ImageViewerScreen(
         DisposableEffect(lifecycleOwner, player) {
             val observer = LifecycleEventObserver { _, event ->
                 if (event == Lifecycle.Event.ON_STOP && !playerReleased.get()) {
-                    runCatching { player.pause() }
+                    runCatching { player?.pause() }
                 }
             }
 
@@ -386,7 +393,7 @@ fun ImageViewerScreen(
             while (isActive && !playerReleased.get() &&
                 !exoPlayerState.isScrubbing && exoPlayerState.isPlaying
             ) {
-                val position = runCatching { player.currentPosition }.getOrNull() ?: break
+                val position = runCatching { player?.currentPosition }.getOrNull() ?: break
                 exoPlayerState.position = position
                 delay(50L)
             }
@@ -396,9 +403,9 @@ fun ImageViewerScreen(
         LaunchedEffect(player, uiState.muteVideoPlayer) {
             if (!playerReleased.get()) {
                 if (uiState.muteVideoPlayer) {
-                    player.mute()
+                    player?.mute()
                 } else {
-                    player.unmute()
+                    player?.unmute()
                 }
             }
         }
@@ -411,7 +418,7 @@ fun ImageViewerScreen(
             }
 
             if (uiState.videoPlaybackSpeed > 0f) {
-                player.setPlaybackSpeed(uiState.videoPlaybackSpeed)
+                player?.setPlaybackSpeed(uiState.videoPlaybackSpeed)
             }
         }
 
@@ -583,7 +590,7 @@ fun ImageViewerScreen(
                             },
                             videoPosition = exoPlayerState.position,
                             videoDuration = exoPlayerState.duration,
-                            onSeekVideo = player::seekTo,
+                            onSeekVideo = { position -> player?.seekTo(position) },
                             handleUiEvent = handleUiEvent,
                             uiState = viewerUiState,
                             onBack = onBackFromViewer,
