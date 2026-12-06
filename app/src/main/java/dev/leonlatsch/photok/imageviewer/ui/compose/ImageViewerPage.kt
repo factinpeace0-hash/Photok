@@ -39,6 +39,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.awaitPointerEvent
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
@@ -275,6 +277,58 @@ internal fun Modifier.videoOpticalGlassSurface(
         shape = shape,
     )
 
+
+@Composable
+internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
+    var touchPosition by remember { mutableStateOf(Offset.Unspecified) }
+    var isTouching by remember { mutableStateOf(false) }
+    val spotlightAlpha by animateFloatAsState(
+        targetValue = if (isTouching) 0.16f else 0f,
+        animationSpec = tween(durationMillis = if (isTouching) 80 else 250),
+        label = "video-glass-touch-spotlight",
+    )
+
+    return this
+        .clip(shape)
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                touchPosition = down.position
+                isTouching = true
+                try {
+                    var pressed = true
+                    while (pressed) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id }
+                        if (change == null) {
+                            pressed = false
+                        } else {
+                            touchPosition = change.position
+                            pressed = change.pressed
+                        }
+                    }
+                } finally {
+                    isTouching = false
+                }
+            }
+        }
+        .drawWithContent {
+            drawContent()
+            if (spotlightAlpha > 0f && touchPosition.isSpecified) {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = spotlightAlpha),
+                            Color.White.copy(alpha = 0f),
+                        ),
+                        center = touchPosition,
+                        radius = 76.dp.toPx(),
+                    ),
+                )
+            }
+        }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun BoxScope.ImageViewerVideoPage(
@@ -408,7 +462,8 @@ fun BoxScope.ImageViewerVideoPage(
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
                 .height(48.dp)
-                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp),
+                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                .videoTouchSpotlight(shape = CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Row(
@@ -500,6 +555,7 @@ private fun VideoTransportIconButton(
             .size(40.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
+            .videoTouchSpotlight(shape = CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -550,6 +606,7 @@ private fun VideoTransportVolumeButton(
             .size(40.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
+            .videoTouchSpotlight(shape = CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -639,6 +696,7 @@ private fun VideoTransportSpeedButton(
             .size(40.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
+            .videoTouchSpotlight(shape = CircleShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = null,
