@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">Подробнее</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">zxcvbn4j на GitHub</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">zxcvbn от Dropbox</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Как Photok шифрует ваши файлы</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Как Moment шифрует ваши файлы</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">Разблокируйте свой сейф</string>
@@ -171,7 +171,7 @@
     <string name="settings_security_allow_screenshots_summary">Разрешить делать снимки экранов.</string>
     <string name="settings_security_change_password_summary">Изменить ваш пароль</string>
     <string name="settings_security_biometric_title">Биометрическая разблокировка</string> <!-- TODO: machine translated | EN: Biometric Unlock -->
-    <string name="settings_security_biometric_summary">Разблокируйте Photok с помощью биометрической аутентификации.</string> <!-- TODO: machine translated | EN: Unlock Photok with biometric authentication. -->
+    <string name="settings_security_biometric_summary">Разблокируйте Moment с помощью биометрической аутентификации.</string> <!-- TODO: machine translated | EN: Unlock Moment with biometric authentication. -->
     <string name="settings_security_biometric_not_available">Биометрическая разблокировка недоступна</string> <!-- TODO: machine translated | EN: Biometric Unlock is not available -->
     <string name="settings_security_recovery_phrase_title">Фраза восстановления</string> <!-- TODO: machine translated | EN: Recovery Phrase -->
     <string name="settings_security_recovery_phrase_summary">Управляйте фразой восстановления.</string> <!-- TODO: machine translated | EN: Manage your recovery phrase. -->
@@ -183,8 +183,8 @@
     <string name="settings_security_timeout_ten_minute">10 минут</string>
     <string name="settings_security_timeout_never">Никогда</string>
     <string name="settings_security_launch_code_title">Секретный код запуска</string>
-    <string name="settings_security_launch_code_summary">Секретный код для запуска Photok из меню набора номера.</string>
-    <string name="settings_security_launch_code_message">Введите *#*#[ваш код]#*#* в меню набора номера для запуска Photok.</string>
+    <string name="settings_security_launch_code_summary">Секретный код для запуска Moment из меню набора номера.</string>
+    <string name="settings_security_launch_code_message">Введите *#*#[ваш код]#*#* в меню набора номера для запуска Moment.</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="settings_security_hide_app_title">Спрятать приложение</string>
@@ -205,25 +205,25 @@
     <string name="settings_other_title">Прочее</string>
     <string name="settings_other_feedback_title">Обратная связь</string>
     <string name="settings_other_feedback_summary">Отправить письмо мне с отзывом</string>
-    <string name="settings_other_feedback_mail_subject">Отзыв о Photok</string>
-    <string name="settings_other_feedback_mail_body">Напишите отзыв о Photok :)</string>
+    <string name="settings_other_feedback_mail_subject">Отзыв о Moment</string>
+    <string name="settings_other_feedback_mail_body">Напишите отзыв о Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
 
 
     <string name="settings_other_sourcecode_title">Исходный код</string>
-    <string name="settings_other_sourcecode_summary">Внести вклад в Photok</string>
+    <string name="settings_other_sourcecode_summary">Внести вклад в Moment</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">Титры</string>
     <string name="settings_other_credits_summary">Вкладчики и титры</string>
     <string name="settings_other_telemetry_title">Сбор данных</string> <!-- TODO: machine translated | EN: Data collection -->
     <string name="settings_other_telemetry_summary">Управление сбором данных об использовании</string> <!-- TODO: machine translated | EN: Manage collection of usage data -->
     <string name="settings_other_about_title">О приложении</string>
-    <string name="settings_other_about_summary">Информация о Photok</string>
+    <string name="settings_other_about_summary">Информация о Moment</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">Вкладчики</string>
-    <string name="credits_contributors_hint">Посетите Photok на GitHub чтобы увидеть всех вкладчиков</string>
+    <string name="credits_contributors_hint">Посетите Moment на GitHub чтобы увидеть всех вкладчиков</string>
     <string name="credits_icons_title">Иконки</string>
 
     <!-- CHANGE PASSWORD -->
@@ -237,15 +237,15 @@
     <string name="change_password_recovery_phrase_used">Использована фраза восстановления — проверка старого пароля не требуется</string> <!-- TODO: machine translated | EN: Recovery phrase was used — old password check not required -->
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">Спрятать Photok</string>
-    <string name="hide_app_title_show">Показать Photok</string>
-    <string name="hide_app_status_label">Photok сейчас:</string>
+    <string name="hide_app_title_hide">Спрятать Moment</string>
+    <string name="hide_app_title_show">Показать Moment</string>
+    <string name="hide_app_status_label">Moment сейчас:</string>
     <string name="hide_app_status_visible">ВИДЕН</string>
     <string name="hide_app_status_hidden">СКРЫТ</string>
     <string name="hide_app_app_name_stealth">Телефон</string>
-    <string name="hide_app_confirm_hide">Вы действительно хотите спрятать Photok?</string>
-    <string name="hide_app_confirm_show">Вы хотите показать Photok снова?</string>
-    <string name="hide_app_hint">После скрытия, Photok можно будет запустить только с панели набора номера, введя секретный код запуска.</string>
+    <string name="hide_app_confirm_hide">Вы действительно хотите спрятать Moment?</string>
+    <string name="hide_app_confirm_show">Вы хотите показать Moment снова?</string>
+    <string name="hide_app_hint">После скрытия, Moment можно будет запустить только с панели набора номера, введя секретный код запуска.</string>
     <string name="hide_app_hint_current_code">Текущий код запуска:</string>
 
     <!-- BACKUP -->
@@ -342,7 +342,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">Добро пожаловать в</string> <!-- TODO: machine translated | EN: Welcome to -->
-    <string name="migration_initial_explaination">В этой версии Photok используется новый метод шифрования. Чтобы продолжить пользоваться галереей, необходимо выполнить миграцию.</string> <!-- TODO: machine translated | EN: This version of Photok introduces a new encryption method. In order to continue to your gallery, there is a migration required. -->
+    <string name="migration_initial_explaination">В этой версии Moment используется новый метод шифрования. Чтобы продолжить пользоваться галереей, необходимо выполнить миграцию.</string> <!-- TODO: machine translated | EN: This version of Moment introduces a new encryption method. In order to continue to your gallery, there is a migration required. -->
     <string name="migration_initial_button">Начать</string> <!-- TODO: machine translated | EN: Get started -->
 
     <string name="migration_initial_stage_backup_checklist">Резервное копирование данных</string> <!-- TODO: machine translated | EN: Backup your data -->
@@ -370,13 +370,13 @@
 
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">Разблокировать Photok</string> <!-- TODO: machine translated | EN: Unlock Photok -->
+    <string name="biometric_unlock_title">Разблокировать Moment</string> <!-- TODO: machine translated | EN: Unlock Moment -->
     <string name="biometric_unlock_subtitle">Подтвердите личность, чтобы разблокировать</string> <!-- TODO: machine translated | EN: Verify your identity to unlock -->
-    <string name="biometric_unlock_cancel">Использовать пароль Photok</string> <!-- TODO: machine translated | EN: Use Photok password -->
+    <string name="biometric_unlock_cancel">Использовать пароль Moment</string> <!-- TODO: machine translated | EN: Use Moment password -->
 
     <string name="biometric_unlock_setup_title">Включить биометрическую разблокировку</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="biometric_unlock_setup_subtitle">Чтобы включить биометрическую разблокировку, подтвердите личность</string> <!-- TODO: machine translated | EN: To enable biometric unlock, confirm your identity -->
-    <string name="biometric_unlock_error">Не удалось выполнить биометрическую разблокировку. Используйте пароль Photok.</string> <!-- TODO: machine translated | EN: Biometric unlock failed. Use your Photok password. -->
+    <string name="biometric_unlock_error">Не удалось выполнить биометрическую разблокировку. Используйте пароль Moment.</string> <!-- TODO: machine translated | EN: Biometric unlock failed. Use your Moment password. -->
     <string name="biometric_unlock_hint_button">Разблокировать с помощью биометрии</string> <!-- TODO: machine translated | EN: Unlock with biometrics -->
 
     <!-- Sorting -->
@@ -400,8 +400,8 @@
     <string name="video_player_unmute">Включить звук</string> <!-- TODO: machine translated | EN: Unmute -->
 
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">Помогите улучшить Photok</string> <!-- TODO: machine translated | EN: Help improve Photok -->
-    <string name="telemetry_sheet_paragraph_1">Photok может по желанию отправлять анонимную статистику использования, чтобы помочь улучшить приложение.</string> <!-- TODO: machine translated | EN: Photok can optionally send anonymous usage statistics to help improve the app. -->
+    <string name="telemetry_sheet_title">Помогите улучшить Moment</string> <!-- TODO: machine translated | EN: Help improve Moment -->
+    <string name="telemetry_sheet_paragraph_1">Moment может по желанию отправлять анонимную статистику использования, чтобы помочь улучшить приложение.</string> <!-- TODO: machine translated | EN: Moment can optionally send anonymous usage statistics to help improve the app. -->
     <string name="telemetry_sheet_paragraph_2">Обрабатываемые данные полностью анонимны и не позволяют сделать выводы о личной информации.</string> <!-- TODO: machine translated | EN: The data processed is completely anonymized and does not allow any conclusions to be drawn about personal information. -->
     <string name="telemetry_sheet_paragraph_3">Отправка анонимных данных об использовании необязательна и может быть отключена в любое время в настройках.</string> <!-- TODO: machine translated | EN: Sending anonymous usage data is optional and can be turned off at any time in the settings. -->
     <string name="telemetry_learn_more">Узнать больше</string> <!-- TODO: machine translated | EN: Learn more -->
@@ -419,7 +419,7 @@
     <string name="onboarding_password_subtitle">Запомните пароль и храните его в надёжном месте. Сбросить его нельзя.</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">Подтвердите пароль</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">Разблокировка касанием</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">Разблокируйте Photok отпечатком пальца вместо ввода пароля.</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">Разблокируйте Moment отпечатком пальца вместо ввода пароля.</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">Включить биометрическую разблокировку</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">Не сейчас</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">Использовать 12 слов</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
