@@ -72,21 +72,7 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
                             require(value.wrappedVMK == header.wrappedVMK && value.params == header.params) {
                                 "The cloud backup unlock header does not match its encrypted manifest."
                             }
-                            require(value.photos.isNotEmpty()) {
-                                "The cloud backup manifest contains no library files."
-                            }
-                            require(value.photos.count { !it.type.isVideo } == header.photoCount) {
-                                "The cloud backup photo count does not match its encrypted manifest."
-                            }
-                            require(value.photos.count { it.type.isVideo } == header.videoCount) {
-                                "The cloud backup video count does not match its encrypted manifest."
-                            }
-                            require(value.albums.size == header.albumCount) {
-                                "The cloud backup album count does not match its encrypted manifest."
-                            }
-                            require(value.photos.sumOf { it.size.coerceAtLeast(0L) } == header.requiredBytes) {
-                                "The cloud backup size does not match its encrypted manifest."
-                            }
+                            validateManifest(value, header)
                             value
                         }
                     }
@@ -99,6 +85,49 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             Result.failure(error)
+        }
+    }
+
+    private fun validateManifest(value: BackupMetaData.V6, header: BackupMetaData.V7) {
+        require(value.photos.isNotEmpty()) {
+            "The cloud backup manifest contains no library files."
+        }
+        require(value.photos.all { it.uuid.isNotBlank() && it.fileName.isNotBlank() && it.size >= 0L }) {
+            "The cloud backup manifest contains invalid media metadata."
+        }
+        require(value.photos.map { it.uuid }.distinct().size == value.photos.size) {
+            "The cloud backup manifest contains duplicate media identifiers."
+        }
+        require(value.albums.all { it.uuid.isNotBlank() }) {
+            "The cloud backup manifest contains an invalid album identifier."
+        }
+        require(value.albums.map { it.uuid }.distinct().size == value.albums.size) {
+            "The cloud backup manifest contains duplicate album identifiers."
+        }
+
+        val photoIds = value.photos.mapTo(mutableSetOf()) { it.uuid }
+        val albumIds = value.albums.mapTo(mutableSetOf()) { it.uuid }
+        val linkedPairs = value.albumPhotoRefs.map { it.albumUUID to it.photoUUID }
+        require(linkedPairs.distinct().size == linkedPairs.size &&
+            linkedPairs.all { (albumId, photoId) -> albumId in albumIds && photoId in photoIds }
+        ) {
+            "The cloud backup manifest contains invalid album links."
+        }
+
+        val totalBytes = value.photos.fold(0L) { total, photo ->
+            Math.addExact(total, photo.size)
+        }
+        require(value.photos.count { !it.type.isVideo } == header.photoCount) {
+            "The cloud backup photo count does not match its encrypted manifest."
+        }
+        require(value.photos.count { it.type.isVideo } == header.videoCount) {
+            "The cloud backup video count does not match its encrypted manifest."
+        }
+        require(value.albums.size == header.albumCount) {
+            "The cloud backup album count does not match its encrypted manifest."
+        }
+        require(totalBytes == header.requiredBytes) {
+            "The cloud backup size does not match its encrypted manifest."
         }
     }
 
