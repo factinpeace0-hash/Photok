@@ -222,6 +222,11 @@ fun CloudBackupSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Text(
+                        "Incremental backups store only changed media in each new snapshot. Keep older Photok backup snapshots in Google Drive; newer snapshots may need them to restore unchanged files.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
 
