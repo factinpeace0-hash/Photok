@@ -154,10 +154,31 @@ class BackupRoundTripTest {
         cryptoEngine.createEncryptStream(encryptedManifest, sourceSession)!!
             .use { it.write(gson.toJson(manifest).toByteArray()) }
 
+        val header = BackupMetaData.V7(
+            backupVersion = BackupMetaData.CLOUD_BACKUP_VERSION,
+            wrappedVMK = manifest.wrappedVMK,
+            params = manifest.params,
+            photoCount = manifest.photos.count { !it.type.isVideo },
+            videoCount = manifest.photos.count { it.type.isVideo },
+            albumCount = manifest.albums.size,
+            requiredBytes = manifest.photos.sumOf { it.size },
+        )
+        val headerBytes = gson.toJson(header).toByteArray(Charsets.UTF_8)
+        val encryptedManifestBytes = encryptedManifest.toByteArray()
+        val manifestMac = CloudBackupManifestIntegrity.create(sourceSession.vmk, headerBytes).apply {
+            update(encryptedManifestBytes)
+        }.doFinal()
+
         val archiveBytes = ByteArrayOutputStream()
         ZipOutputStream(archiveBytes).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupMetaData.FILE_NAME))
+            zip.write(headerBytes)
+            zip.closeEntry()
             zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME))
-            zip.write(encryptedManifest.toByteArray())
+            zip.write(encryptedManifestBytes)
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_MAC_FILE_NAME))
+            zip.write(manifestMac)
             zip.closeEntry()
         }
 
@@ -168,16 +189,6 @@ class BackupRoundTripTest {
         every { mockedZip.openZipInput(uri) } answers {
             ZipInputStream(ByteArrayInputStream(archiveBytes.toByteArray()))
         }
-
-        val header = BackupMetaData.V7(
-            backupVersion = BackupMetaData.CLOUD_BACKUP_VERSION,
-            wrappedVMK = manifest.wrappedVMK,
-            params = manifest.params,
-            photoCount = manifest.photos.count { !it.type.isVideo },
-            videoCount = manifest.photos.count { it.type.isVideo },
-            albumCount = manifest.albums.size,
-            requiredBytes = manifest.photos.sumOf { it.size.coerceAtLeast(0L) },
-        )
 
         val restored = ReadCloudBackupManifestUseCase(mockedIo, cryptoEngine, gson)(
             uri,
