@@ -39,7 +39,11 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
     private val cryptoEngine: CryptoEngine,
     private val gson: Gson,
 ) {
-    suspend operator fun invoke(uri: Uri, session: Session): Result<BackupMetaData.V6> =
+    suspend operator fun invoke(
+        uri: Uri,
+        header: BackupMetaData.V7,
+        session: Session,
+    ): Result<BackupMetaData.V6> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val zip = requireNotNull(io.zip.openZipInput(uri)) {
@@ -67,6 +71,18 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
                                 }
                                 require(metadata.photos.isNotEmpty()) {
                                     "The cloud backup manifest contains no library files."
+                                }
+                                require(metadata.photos.count { !it.type.isVideo } == header.photoCount) {
+                                    "The cloud backup photo count does not match its encrypted manifest."
+                                }
+                                require(metadata.photos.count { it.type.isVideo } == header.videoCount) {
+                                    "The cloud backup video count does not match its encrypted manifest."
+                                }
+                                require(metadata.albums.size == header.albumCount) {
+                                    "The cloud backup album count does not match its encrypted manifest."
+                                }
+                                require(metadata.photos.sumOf { it.size.coerceAtLeast(0L) } == header.requiredBytes) {
+                                    "The cloud backup size does not match its encrypted manifest."
                                 }
                                 metadata
                             }
