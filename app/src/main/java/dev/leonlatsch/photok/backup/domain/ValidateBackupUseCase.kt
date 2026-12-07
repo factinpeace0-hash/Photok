@@ -43,7 +43,19 @@ class ValidateBackupUseCase @Inject constructor(
             val metaData = readMetaData(uri)
                 ?: return@withContext Result.failure(BackupValidationError.NoMetaData())
 
-            if (metaData.photos.isEmpty() && !containsBackupFiles(uri)) {
+            if (metaData is BackupMetaData.V7 &&
+                (metaData.photoCount < 0 || metaData.videoCount < 0 ||
+                    metaData.albumCount < 0 || metaData.requiredBytes < 0L ||
+                    metaData.wrappedVMK.isBlank())
+            ) {
+                return@withContext Result.failure(BackupValidationError.NoMetaData())
+            }
+
+            val hasDeclaredFiles = when (metaData) {
+                is BackupMetaData.V7 -> metaData.photoCount + metaData.videoCount > 0
+                else -> metaData.photos.isNotEmpty()
+            }
+            if (!hasDeclaredFiles || !containsBackupFiles(uri)) {
                 return@withContext Result.failure(BackupValidationError.NoBackupFiles())
             }
 
@@ -104,8 +116,9 @@ class ValidateBackupUseCase @Inject constructor(
 
             while (entry != null) {
                 val name = entry.name
-                if (name.endsWith(PHOTOK_FILE_EXTENSION) ||
-                    name.endsWith(LEGACY_PHOTOK_FILE_EXTENSION)
+                if (name != "manifest.crypt" &&
+                    (name.endsWith(PHOTOK_FILE_EXTENSION) ||
+                        name.endsWith(LEGACY_PHOTOK_FILE_EXTENSION))
                 ) {
                     return true
                 }
