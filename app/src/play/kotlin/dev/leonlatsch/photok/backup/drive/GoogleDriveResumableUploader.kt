@@ -138,6 +138,9 @@ class GoogleDriveResumableUploader @Inject constructor() {
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
             throw IOException("Could not prepare temporary restore storage.")
         }
+        if (destination.exists() && !destination.delete()) {
+            throw IOException("Could not clear the previous temporary restore file.")
+        }
 
         val chainFiles = mutableListOf<File>()
         val visited = mutableSetOf<String>()
