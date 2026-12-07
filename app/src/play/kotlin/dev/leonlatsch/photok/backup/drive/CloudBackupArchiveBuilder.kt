@@ -218,11 +218,16 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 throw IOException("The encrypted backup manifest is empty.")
             }
 
-            val mediaFingerprints = linkedMapOf<String, String>()
+            val currentMediaFingerprints = linkedMapOf<String, String>()
             photos.forEach { photo ->
                 mediaFiles(photo).forEach { (name, file) ->
-                    mediaFingerprints[name] = fingerprintFile(file, vaultSession)
+                    currentMediaFingerprints[name] = fingerprintFile(file, vaultSession)
                 }
+            }
+            // Carry the complete ancestor index forward, including media from older selective
+            // snapshots. This lets a later "all files" backup reuse media already in the chain.
+            val mediaFingerprints = previousMediaFingerprints.toMutableMap().apply {
+                putAll(currentMediaFingerprints)
             }
             encryptJsonFile(mediaFingerprints, encryptedIndex, vaultSession)
 
@@ -282,7 +287,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 photos.forEach { photo ->
                     mediaFiles(photo).forEach { (name, file) ->
                         val unchanged = effectiveBaseId != null &&
-                            previousMediaFingerprints[name] == mediaFingerprints[name]
+                            previousMediaFingerprints[name] == currentMediaFingerprints[name]
                         if (!unchanged) {
                             zip.putNextEntry(ZipEntry(name))
                             file.inputStream().buffered(128 * 1024).use { it.copyTo(zip, 128 * 1024) }
