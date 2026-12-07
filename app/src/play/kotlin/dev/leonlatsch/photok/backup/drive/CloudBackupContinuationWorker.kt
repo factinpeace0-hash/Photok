@@ -52,7 +52,8 @@ class CloudBackupContinuationWorker(
             applicationContext,
             Dependencies::class.java,
         )
-        if (dependencies.checkpointStore().read() == null) return Result.success()
+        val pendingCheckpoint = dependencies.checkpointStore().read()
+            ?: return Result.success()
 
         // The UI owns the first transfer attempt. If it is still active in this process,
         // leave the unique work queued for a later retry instead of racing its upload.
@@ -66,6 +67,9 @@ class CloudBackupContinuationWorker(
         return try {
             val token = dependencies.authorization().authorizeInBackground(applicationContext)
             val email = dependencies.authorization().getAccountEmail(token)
+            if (!pendingCheckpoint.accountEmail.isNullOrBlank() &&
+                !pendingCheckpoint.accountEmail.equals(email, ignoreCase = true)
+            ) return Result.failure()
             if (dependencies.checkpointStore().read() == null) return Result.success()
             dependencies.coordinator().resume(token, email)
             Result.success()
