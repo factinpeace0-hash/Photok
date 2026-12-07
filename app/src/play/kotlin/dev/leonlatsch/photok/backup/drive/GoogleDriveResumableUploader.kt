@@ -266,7 +266,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
 
     private fun mergeSnapshotChain(chainFiles: List<File>, destination: File) {
         val opened = chainFiles.map { ZipFile(it) }
-        val metadataNames = setOf(
+        val metadataNames = listOf(
             "meta.json",
             "manifest.crypt",
             "manifest.mac",
