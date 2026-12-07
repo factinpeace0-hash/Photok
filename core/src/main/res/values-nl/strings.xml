@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Nieuwe bestanden importeren</string> <!-- TODO: machine translated | EN: Import new files -->
     <string name="import_menu_new_files_description">Importeer foto\'s en video\'s uit je galerij.</string> <!-- TODO: machine translated | EN: Import photos and videos from your gallery. -->
     <string name="import_menu_restore_title">Back-up herstellen</string> <!-- TODO: machine translated | EN: Restore a backup -->
-    <string name="import_menu_restore_description">Herstel een Photok back-up. Bestanden worden toegevoegd aan je huidige bestanden.</string> <!-- TODO: machine translated | EN: Restore a Photok backup. Files will be added to your current files. -->
+    <string name="import_menu_restore_description">Herstel een Moment back-up. Bestanden worden toegevoegd aan je huidige bestanden.</string> <!-- TODO: machine translated | EN: Restore a Moment backup. Files will be added to your current files. -->
     <string name="import_menu_delete_warning">Geïmporteerde bestanden worden verwijderd</string> <!-- TODO: machine translated | EN: Imported files will be deleted -->
     <string name="import_menu_album_tooltip">Bestanden worden na het importeren toegevoegd aan \"%s\"</string> <!-- TODO: machine translated | EN: Files will be added to \"%s\" after importing -->
 
@@ -298,11 +298,11 @@
     <string name="backup_restore_finished_unknown_error">Onbekende fout</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">Back-up kan niet worden geopend</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">Dit bestand kon niet worden geopend. Controleer of het een Photok-back-up is en nog op dit apparaat staat.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">Dit bestand kon niet worden geopend. Controleer of het een Moment-back-up is en nog op dit apparaat staat.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">Geen foto\'s in deze back-up</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">Dit archief bevat geen Photok-bestanden, dus er valt niets te herstellen.</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">Dit archief bevat geen Moment-bestanden, dus er valt niets te herstellen.</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">Back-up is onvolledig</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">Deze back-up heeft geen metadata, dus Photok kan niet zien wat erin zit.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">Deze back-up heeft geen metadata, dus Moment kan niet zien wat erin zit.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">Back-up kan niet worden gelezen</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">Er is iets misgegaan bij het lezen van deze back-up.</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">Foto\'s die al in je kluis staan</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -314,7 +314,7 @@
     <string name="backup_restore_error_incomplete_title">Back-upbestand is onvolledig</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">Dit bestand is afgebroken, waarschijnlijk door een onderbroken download of kopie. Probeer het opnieuw over te zetten.</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">Back-up is te nieuw</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">Deze back-up is gemaakt met een nieuwere versie van Photok (formaat %1$d). Werk Photok bij om hem te herstellen.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">Deze back-up is gemaakt met een nieuwere versie van Moment (formaat %1$d). Werk Moment bij om hem te herstellen.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">%1$d bestand toegevoegd in %2$s.</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">%1$d bestanden toegevoegd in %2$s.</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">%1$d album hersteld.</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
