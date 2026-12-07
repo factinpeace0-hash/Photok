@@ -127,6 +127,8 @@ class CloudBackupCoordinator @Inject constructor(
                             baseBackupId = existingBackup.driveFileId
                             backupGeneration = previousHeader.backupGeneration + 1
                         }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
                     } catch (_: Exception) {
                         // A missing/legacy/unreadable baseline is safe to replace with a new full snapshot.
                         previousMediaFingerprints = emptyMap()
