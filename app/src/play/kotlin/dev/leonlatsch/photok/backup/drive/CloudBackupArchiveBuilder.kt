@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.backup.drive
 import android.app.Application
 import dev.leonlatsch.photok.backup.domain.BackupStrategyImpl
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
+import dev.leonlatsch.photok.model.database.entity.internalFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -59,6 +60,12 @@ class CloudBackupArchiveBuilder @Inject constructor(
         require(photos.isNotEmpty()) { "There are no files to back up." }
         require(selectedPhotoUuids == null || photos.size == selectedPhotoUuids.size) {
             "Some selected files are no longer available in Photok."
+        }
+        val missingPhoto = photos.firstOrNull { photo ->
+            !app.getFileStreamPath(photo.internalFileName).isFile
+        }
+        require(missingPhoto == null) {
+            "A selected library file is missing from local storage. Restore it before creating a cloud backup."
         }
 
         val directory = File(app.filesDir, BACKUP_DIRECTORY)
