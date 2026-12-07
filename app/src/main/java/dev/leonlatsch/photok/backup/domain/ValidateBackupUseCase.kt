@@ -51,7 +51,10 @@ class ValidateBackupUseCase @Inject constructor(
                 metaData = metaData,
                 fileName = io.getFileName(uri).orEmpty(),
                 fileSize = io.getFileSize(uri),
-                requiredBytes = metaData.photos.sumOf { it.size },
+                requiredBytes = when (metaData) {
+                    is BackupMetaData.V7 -> metaData.requiredBytes
+                    else -> metaData.photos.sumOf { it.size }
+                },
                 usableBytes = io.usableInternalBytes(),
             )
 
