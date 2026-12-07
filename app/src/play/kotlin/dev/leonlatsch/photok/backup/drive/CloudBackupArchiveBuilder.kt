@@ -124,6 +124,11 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 String(headerBytes, StandardCharsets.UTF_8),
                 BackupMetaData.V7::class.java,
             ) ?: throw IOException("The previous cloud backup header is empty.")
+            require(header.backupVersion == BackupMetaData.CLOUD_BACKUP_VERSION &&
+                header.backupGeneration in 0..MAX_DELTA_GENERATION
+            ) {
+                "The previous cloud backup snapshot metadata is not supported."
+            }
 
             require(zip.nextEntry?.name == ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME) {
                 "The previous cloud backup manifest is missing."
