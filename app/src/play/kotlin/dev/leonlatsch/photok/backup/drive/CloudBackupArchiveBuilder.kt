@@ -98,16 +98,16 @@ class CloudBackupArchiveBuilder @Inject constructor(
 
             photos.sortedBy { it.uuid }.forEach { photo ->
                 val fileNames = listOf(photo.internalFileName, photo.internalVideoPreviewFileName)
-                fileNames.forEach { fileName ->
+                fileNames.forEach fileLoop@ { fileName ->
                     val file = app.getFileStreamPath(fileName)
                     if (!file.isFile) {
                         if (fileName == photo.internalFileName) {
                             throw IOException("A library file is missing: ${photo.fileName}")
                         }
-                        return@forEach
+                        return@fileLoop
                     }
                     mac.update(fileName.toByteArray(Charsets.UTF_8))
-                    mac.update(0)
+                    mac.update(byteArrayOf(0))
                     mac.update(java.nio.ByteBuffer.allocate(Long.SIZE_BYTES).putLong(file.length()).array())
                     file.inputStream().buffered(128 * 1024).use { input ->
                         val buffer = ByteArray(128 * 1024)
