@@ -270,7 +270,7 @@ class CloudBackupCoordinator @Inject constructor(
             )
             .setInitialDelay(BACKGROUND_CONTINUATION_DELAY_SECONDS, TimeUnit.SECONDS)
             .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
+                BackoffPolicy.LINEAR,
                 BACKGROUND_RETRY_DELAY_SECONDS,
                 TimeUnit.SECONDS,
             )
