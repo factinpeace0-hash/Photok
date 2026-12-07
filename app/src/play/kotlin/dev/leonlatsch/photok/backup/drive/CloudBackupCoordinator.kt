@@ -88,6 +88,28 @@ class CloudBackupCoordinator @Inject constructor(
 
             var uncheckpointedArchive: java.io.File? = null
             try {
+                val contentFingerprint = archiveBuilder.contentFingerprint(selectedPhotoUuids)
+                val existingBackup = uploader.findExistingBackup(accessToken)
+                if (existingBackup?.contentFingerprint == contentFingerprint &&
+                    existingBackup.totalBytes > 0L &&
+                    !existingBackup.md5Checksum.isNullOrBlank()
+                ) {
+                    val unchanged = GoogleDriveResumableUploader.Result(
+                        driveFileId = existingBackup.driveFileId,
+                        uploadedBytes = 0L,
+                        totalBytes = existingBackup.totalBytes,
+                        md5Checksum = existingBackup.md5Checksum,
+                    )
+                    mutableProgress.value = CloudBackupProgress(
+                        stage = CloudBackupProgress.Stage.Complete,
+                        completedBytes = existingBackup.totalBytes,
+                        totalBytes = existingBackup.totalBytes,
+                        driveFileId = existingBackup.driveFileId,
+                        message = "No changes since your last backup. Google Drive is already up to date.",
+                    )
+                    return unchanged
+                }
+
                 val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
                     mutableProgress.value = mutableProgress.value.copy(
                         stage = CloudBackupProgress.Stage.Preparing,
@@ -97,8 +119,13 @@ class CloudBackupCoordinator @Inject constructor(
                 }
                 uncheckpointedArchive = archive
                 val targetDriveFileId =
-                    existingDriveFileId ?: uploader.findExistingBackupFileId(accessToken)
-                val session = uploader.createSession(archive, accessToken, targetDriveFileId)
+                    existingDriveFileId ?: existingBackup?.driveFileId
+                val session = uploader.createSession(
+                    archive = archive,
+                    accessToken = accessToken,
+                    existingDriveFileId = targetDriveFileId,
+                    contentFingerprint = contentFingerprint,
+                )
                 checkpointStore.save(
                     DriveBackupCheckpointStore.Checkpoint(
                         archivePath = archive.absolutePath,
@@ -106,6 +133,7 @@ class CloudBackupCoordinator @Inject constructor(
                         totalBytes = session.totalBytes,
                         driveFileId = session.driveFileId,
                         accountEmail = accountEmail,
+                        contentFingerprint = contentFingerprint,
                     ),
                 )
                 scheduleBackgroundContinuation()
@@ -164,6 +192,7 @@ class CloudBackupCoordinator @Inject constructor(
                         checkpoint.archive,
                         accessToken,
                         existingDriveFileId,
+                        checkpoint.contentFingerprint,
                     )
                     checkpointStore.save(
                         checkpoint.copy(
