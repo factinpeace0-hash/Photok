@@ -76,7 +76,7 @@ class ValidateBackupUseCaseTest {
     }
 
     @Test
-    fun `does not mistake the encrypted manifest for a media payload`() = runTest {
+    fun `rejects a V7 header that declares no media files`() = runTest {
         val archive = cloudArchive(includeMedia = false)
         stubIO(archive, usableBytes = 10_000L)
 
@@ -183,6 +183,8 @@ class ValidateBackupUseCaseTest {
     }
 
     private fun cloudArchive(includeMedia: Boolean): ByteArray {
+        val declaredPhotoCount = if (includeMedia) 2 else 0
+        val declaredVideoCount = if (includeMedia) 1 else 0
         val meta = """
             {
               "backupVersion": 7,
@@ -196,8 +198,8 @@ class ValidateBackupUseCaseTest {
                 "algorithm": "AesCbcPkcs7Padding",
                 "keySize": 256
               },
-              "photoCount": 2,
-              "videoCount": 1,
+              "photoCount": $declaredPhotoCount,
+              "videoCount": $declaredVideoCount,
               "albumCount": 2,
               "requiredBytes": 3000,
               "photos": [],
