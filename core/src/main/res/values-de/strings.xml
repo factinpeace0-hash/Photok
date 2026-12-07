@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Neue Dateien importieren</string>
     <string name="import_menu_new_files_description">Importiere Fotos und Videos aus deiner Galerie.</string>
     <string name="import_menu_restore_title">Ein Backup wiederherstellen</string>
-    <string name="import_menu_restore_description">Stelle ein Photok Backup wieder her. Die Dateien werden zu den aktuellen Dateien hinzugefügt.</string>
+    <string name="import_menu_restore_description">Stelle ein Moment Backup wieder her. Die Dateien werden zu den aktuellen Dateien hinzugefügt.</string>
     <string name="import_menu_delete_warning">Importierte Dateien werden gelöscht</string>
     <string name="import_menu_album_tooltip">Dateien werden nach dem Importieren zu \"%s\" hinzugefügt</string>
 
@@ -205,7 +205,7 @@
 
     <string name="settings_other_title">Andere</string>
     <string name="settings_other_feedback_title">Feedback</string>
-    <string name="settings_other_feedback_summary">Sende ein Feedback über Photok</string>
+    <string name="settings_other_feedback_summary">Sende ein Feedback über Moment</string>
     <string name="settings_other_feedback_mail_subject">Feedback zu Moment</string>
     <string name="settings_other_feedback_mail_body">Schreibe ein Feedback zu Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
@@ -301,11 +301,11 @@
     <string name="backup_restore_finished_unknown_error">Unbekannter Fehler</string>
 
     <string name="backup_restore_error_cannot_open_title">Backup kann nicht geöffnet werden</string>
-    <string name="backup_restore_error_cannot_open_description">Diese Datei konnte nicht geöffnet werden. Stell sicher, dass es ein Photok Backup ist und noch auf diesem Gerät liegt.</string>
+    <string name="backup_restore_error_cannot_open_description">Diese Datei konnte nicht geöffnet werden. Stell sicher, dass es ein Moment Backup ist und noch auf diesem Gerät liegt.</string>
     <string name="backup_restore_error_no_files_title">Keine Fotos in diesem Backup</string>
-    <string name="backup_restore_error_no_files_description">Dieses Archiv enthält keine Photok Dateien, es gibt also nichts wiederherzustellen.</string>
+    <string name="backup_restore_error_no_files_description">Dieses Archiv enthält keine Moment Dateien, es gibt also nichts wiederherzustellen.</string>
     <string name="backup_restore_error_no_metadata_title">Backup ist unvollständig</string>
-    <string name="backup_restore_error_no_metadata_description">Dieses Backup hat keine Metadaten, Photok kann also nicht erkennen, was darin ist.</string>
+    <string name="backup_restore_error_no_metadata_description">Dieses Backup hat keine Metadaten, Moment kann also nicht erkennen, was darin ist.</string>
     <string name="backup_restore_error_unknown_title">Backup kann nicht gelesen werden</string>
     <string name="backup_restore_error_unknown_description">Beim Lesen dieses Backups ist etwas schiefgelaufen.</string>
     <string name="backup_restore_duplicates">Fotos, die schon in deinem Safe sind</string>
@@ -317,7 +317,7 @@
     <string name="backup_restore_error_incomplete_title">Backup-Datei ist unvollständig</string>
     <string name="backup_restore_error_incomplete_description">Diese Datei wurde abgeschnitten, wahrscheinlich durch einen unterbrochenen Download oder Kopiervorgang. Übertrage sie noch mal.</string>
     <string name="backup_restore_error_unsupported_version_title">Backup ist zu neu</string>
-    <string name="backup_restore_error_unsupported_version_description">Dieses Backup wurde mit einer neueren Version von Photok erstellt (Format %1$d). Aktualisiere Photok, um es wiederherzustellen.</string>
+    <string name="backup_restore_error_unsupported_version_description">Dieses Backup wurde mit einer neueren Version von Moment erstellt (Format %1$d). Aktualisiere Moment, um es wiederherzustellen.</string>
     <string name="backup_restore_finished_added_one">%1$d Datei in %2$s hinzugefügt.</string>
     <string name="backup_restore_finished_added">%1$d Dateien in %2$s hinzugefügt.</string>
     <string name="backup_restore_finished_albums_one">%1$d Album wiederhergestellt.</string>
@@ -478,7 +478,7 @@
     <string name="recovery_phrase_new_12_words">12 neue Wiederherstellungswörter</string>
     <string name="recovery_phrase_new_24_words">24 neue Wiederherstellungswörter</string>
     <string name="recovery_phrase_saved_photos_title">In Galerie gespeichert</string>
-    <string name="recovery_phrase_saved_photos_description">Du findest es unter Bilder/Photok. Wenn deine Galerie in die Cloud sichert, wird das Bild auch hochgeladen</string>
+    <string name="recovery_phrase_saved_photos_description">Du findest es unter Bilder/Moment. Wenn deine Galerie in die Cloud sichert, wird das Bild auch hochgeladen</string>
     <string name="recovery_phrase_saved_to_file">In %1$s gespeichert</string>
     <string name="recovery_phrase_saved_as_file">Als Datei gespeichert</string>
     <string name="recovery_phrase_saved_file_description">Du findest sie im ausgewählten Ordner</string>
