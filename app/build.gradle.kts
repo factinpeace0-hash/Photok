@@ -283,9 +283,12 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
 
-    // Google Drive backup authorization (Play distribution only)
+    // Google Drive backup is available in both distributions. OAuth uses Google Play
+    // Services on devices that provide it; the FOSS flavor keeps the dependency explicit.
     playImplementation("com.google.android.gms:play-services-auth:22.0.0")
     playImplementation("androidx.work:work-runtime-ktx:2.11.0")
+    fossImplementation("com.google.android.gms:play-services-auth:22.0.0")
+    fossImplementation("androidx.work:work-runtime-ktx:2.11.0")
 
     // Play Review
     playImplementation("com.google.android.play:review:2.0.2")
