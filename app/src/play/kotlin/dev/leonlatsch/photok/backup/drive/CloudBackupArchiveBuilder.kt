@@ -94,6 +94,20 @@ class CloudBackupArchiveBuilder @Inject constructor(
             mac.doFinal().toHex()
         }
 
+    suspend fun readSnapshotHeader(archive: File): BackupMetaData.V7 =
+        withContext(Dispatchers.IO) {
+            ZipInputStream(archive.inputStream().buffered(64 * 1024)).use { zip ->
+                require(zip.nextEntry?.name == BackupMetaData.FILE_NAME) {
+                    "The previous cloud backup has an invalid header."
+                }
+                val bytes = zip.readBounded(MAX_HEADER_BYTES)
+                gson.fromJson(
+                    String(bytes, StandardCharsets.UTF_8),
+                    BackupMetaData.V7::class.java,
+                ) ?: throw IOException("The previous cloud backup header is empty.")
+            }
+        }
+
     /**
      * Reads the encrypted per-entry index from the most recent cloud snapshot.
      * Older V7 snapshots have no index and are treated as a full-backup baseline.
