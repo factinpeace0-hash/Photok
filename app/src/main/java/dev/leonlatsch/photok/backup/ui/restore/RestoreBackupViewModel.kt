@@ -373,7 +373,7 @@ class RestoreBackupViewModel @AssistedInject constructor(
                 }
 
                 if (metaData is BackupMetaData.V7) {
-                    readCloudBackupManifestUseCase(restoreBackupUri, session)
+                    readCloudBackupManifestUseCase(restoreBackupUri, metaData, session)
                         .onSuccess { manifest -> restoreBackup(manifest, session) }
                         .onFailure { error ->
                             Timber.e(error, "Could not unlock the cloud backup manifest")
