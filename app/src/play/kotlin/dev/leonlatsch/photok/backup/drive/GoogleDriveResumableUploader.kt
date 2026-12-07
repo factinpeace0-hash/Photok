@@ -111,6 +111,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
             ?: throw IOException("Google Drive did not provide the backup size.")
         require(expectedBytes > 0L) { "The Google Drive backup is empty." }
         val expectedMd5 = metadata.optString("md5Checksum").takeIf { it.isNotBlank() && it != "null" }
+            ?: throw IOException("Google Drive did not provide a checksum for this backup.")
 
         val parent = destination.parentFile
         if (parent != null && !parent.exists() && !parent.mkdirs()) {
@@ -344,7 +345,8 @@ class GoogleDriveResumableUploader @Inject constructor() {
     }
 
     private fun verifyChecksum(expectedMd5: String, result: Result) {
-        val remoteMd5 = result.md5Checksum ?: return
+        val remoteMd5 = result.md5Checksum
+            ?: throw IOException("Google Drive completed the upload without providing a checksum.")
         if (!remoteMd5.equals(expectedMd5, ignoreCase = true)) {
             throw IOException("Google Drive checksum verification failed.")
         }
