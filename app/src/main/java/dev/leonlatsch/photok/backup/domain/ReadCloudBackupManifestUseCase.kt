@@ -25,6 +25,8 @@ import dev.leonlatsch.photok.io.IO
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.FilterInputStream
+import java.io.IOException
 import java.io.InputStreamReader
 import java.nio.charset.StandardCharsets
 import javax.inject.Inject
@@ -51,34 +53,35 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
             }
 
             val metadata = zip.use { stream ->
-                var entry = stream.nextEntry
-                while (entry != null) {
-                    if (entry.name == MANIFEST_FILE_NAME) {
-                        val decrypted = requireNotNull(
-                            cryptoEngine.createDecryptStream(stream, session)
-                        ) {
-                            "Could not decrypt the cloud backup manifest."
-                        }
-
-                        return@use decrypted.use { input ->
-                            val value = gson.fromJson(
-                                InputStreamReader(input, StandardCharsets.UTF_8),
-                                BackupMetaData.V6::class.java,
-                            ) ?: error("The encrypted cloud backup manifest is empty.")
-
-                            require(value.backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
-                                "The cloud backup manifest version is not supported."
-                            }
-                            require(value.wrappedVMK == header.wrappedVMK && value.params == header.params) {
-                                "The cloud backup unlock header does not match its encrypted manifest."
-                            }
-                            validateManifest(value, header)
-                            value
-                        }
-                    }
-                    entry = stream.nextEntry
+                require(stream.nextEntry?.name == BackupMetaData.FILE_NAME) {
+                    "The cloud backup header must be the first archive entry."
                 }
-                error("The encrypted cloud backup manifest is missing.")
+                require(stream.nextEntry?.name == MANIFEST_FILE_NAME) {
+                    "The encrypted cloud backup manifest must be the second archive entry."
+                }
+
+                val boundedManifest = LimitedInputStream(stream, MAX_ENCRYPTED_MANIFEST_BYTES)
+                val decrypted = requireNotNull(
+                    cryptoEngine.createDecryptStream(boundedManifest, session)
+                ) {
+                    "Could not decrypt the cloud backup manifest."
+                }
+
+                decrypted.use { input ->
+                    val value = gson.fromJson(
+                        InputStreamReader(input, StandardCharsets.UTF_8),
+                        BackupMetaData.V6::class.java,
+                    ) ?: error("The encrypted cloud backup manifest is empty.")
+
+                    require(value.backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
+                        "The cloud backup manifest version is not supported."
+                    }
+                    require(value.wrappedVMK == header.wrappedVMK && value.params == header.params) {
+                        "The cloud backup unlock header does not match its encrypted manifest."
+                    }
+                    validateManifest(value, header)
+                    value
+                }
             }
             Result.success(metadata)
         } catch (cancelled: CancellationException) {
@@ -131,7 +134,34 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
         }
     }
 
+    private class LimitedInputStream(
+        input: InputStream,
+        private var remaining: Long,
+    ) : FilterInputStream(input) {
+        override fun read(): Int {
+            if (remaining == 0L) {
+                if (super.read() != -1) throw IOException("The encrypted cloud backup manifest is too large.")
+                return -1
+            }
+            val value = super.read()
+            if (value >= 0) remaining--
+            return value
+        }
+
+        override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
+            if (length == 0) return 0
+            if (remaining == 0L) {
+                if (super.read() != -1) throw IOException("The encrypted cloud backup manifest is too large.")
+                return -1
+            }
+            val count = super.read(buffer, offset, minOf(length.toLong(), remaining).toInt())
+            if (count > 0) remaining -= count
+            return count
+        }
+    }
+
     companion object {
         const val MANIFEST_FILE_NAME = "manifest.crypt"
+        private const val MAX_ENCRYPTED_MANIFEST_BYTES = 64L * 1024L * 1024L
     }
 }
