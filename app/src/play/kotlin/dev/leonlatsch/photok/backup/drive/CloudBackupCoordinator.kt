@@ -218,12 +218,13 @@ class CloudBackupCoordinator @Inject constructor(
                 try {
                     uploader.queryStatus(session, accessToken)
                 } catch (_: UploadSessionExpiredException) {
-                    val existingDriveFileId = checkpoint.driveFileId
-                        ?: uploader.findExistingBackupFileId(accessToken)
+                    // A newly-created resumable snapshot has no Drive file ID until
+                    // completion. Never guess the latest file here: it is the immutable
+                    // ancestor of this delta and must not be overwritten.
                     session = uploader.createSession(
                         checkpoint.archive,
                         accessToken,
-                        existingDriveFileId,
+                        checkpoint.driveFileId,
                         checkpoint.contentFingerprint,
                     )
                     checkpointStore.save(
