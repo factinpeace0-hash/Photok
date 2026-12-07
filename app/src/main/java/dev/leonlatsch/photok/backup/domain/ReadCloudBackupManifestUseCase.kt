@@ -69,6 +69,12 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
                                 require(metadata.backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
                                     "The cloud backup manifest version is not supported."
                                 }
+                                require(
+                                    metadata.wrappedVMK == header.wrappedVMK &&
+                                        metadata.params == header.params
+                                ) {
+                                    "The cloud backup unlock header does not match its encrypted manifest."
+                                }
                                 require(metadata.photos.isNotEmpty()) {
                                     "The cloud backup manifest contains no library files."
                                 }
