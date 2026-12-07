@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">En savoir plus</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">zxcvbn4j sur GitHub</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">zxcvbn par Dropbox</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Comment Photok chiffre vos fichiers</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Comment Moment chiffre vos fichiers</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">Déverrouillez votre coffre-fort</string>
@@ -172,7 +172,7 @@
     <string name="settings_security_allow_screenshots_summary">Autoriser les captures d\'écran.</string>
     <string name="settings_security_change_password_summary">Changer votre mot de passe</string>
     <string name="settings_security_biometric_title">Déverrouillage biométrique</string>
-    <string name="settings_security_biometric_summary">Déverrouiller Photok grâce à l\'authentification biométrique.</string>
+    <string name="settings_security_biometric_summary">Déverrouiller Moment grâce à l\'authentification biométrique.</string>
     <string name="settings_security_biometric_not_available">Déverrouillage biométrique non disponible</string>
     <string name="settings_security_recovery_phrase_title">Phrase de récupération</string>
     <string name="settings_security_recovery_phrase_summary">Gérez votre phrase de récupération.</string>
@@ -184,8 +184,8 @@
     <string name="settings_security_timeout_ten_minute">10 minutes</string>
     <string name="settings_security_timeout_never">Jamais</string>
     <string name="settings_security_launch_code_title">Code de démarrage secret</string>
-    <string name="settings_security_launch_code_summary">Code secret pour lancer Photok à partir du clavier téléphonique.</string>
-    <string name="settings_security_launch_code_message">Entrez *#*#[votre code]#*#* dans le clavier téléphonique pour lancer Photok.</string>
+    <string name="settings_security_launch_code_summary">Code secret pour lancer Moment à partir du clavier téléphonique.</string>
+    <string name="settings_security_launch_code_message">Entrez *#*#[votre code]#*#* dans le clavier téléphonique pour lancer Moment.</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="settings_security_hide_app_title">Masquer l\'application</string>
@@ -206,25 +206,25 @@
     <string name="settings_other_title">Autre</string>
     <string name="settings_other_feedback_title">Rétroaction</string>
     <string name="settings_other_feedback_summary">Envoyez-moi un e-mail avec des commentaires</string>
-    <string name="settings_other_feedback_mail_subject">Commentaires à Photok</string>
-    <string name="settings_other_feedback_mail_body">Donnez votre avis sur Photok :)</string>
+    <string name="settings_other_feedback_mail_subject">Commentaires à Moment</string>
+    <string name="settings_other_feedback_mail_body">Donnez votre avis sur Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
 
 
     <string name="settings_other_sourcecode_title">Code source</string>
-    <string name="settings_other_sourcecode_summary">Contribuer à Photok</string>
+    <string name="settings_other_sourcecode_summary">Contribuer à Moment</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">Crédits</string>
     <string name="settings_other_credits_summary">Contributeurs et crédits</string>
     <string name="settings_other_telemetry_title">Collecte de données</string>
     <string name="settings_other_telemetry_summary">Gérer la collecte des données d\'utilisation</string>
     <string name="settings_other_about_title">À propos</string>
-    <string name="settings_other_about_summary">Informations sur Photok</string>
+    <string name="settings_other_about_summary">Informations sur Moment</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">Contributeurs</string>
-    <string name="credits_contributors_hint">Visitez Photok sur GitHub pour voir tous les contributeurs</string>
+    <string name="credits_contributors_hint">Visitez Moment sur GitHub pour voir tous les contributeurs</string>
     <string name="credits_icons_title">Icônes</string>
 
     <!-- CHANGE PASSWORD -->
@@ -238,15 +238,15 @@
     <string name="change_password_recovery_phrase_used">La phrase de récupération a été utilisée — la vérification de l\'ancien mot de passe n\'est pas requise</string>
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">Cacher Photok</string>
-    <string name="hide_app_title_show">Afficher Photok</string>
-    <string name="hide_app_status_label">Photok est actuellement :</string>
+    <string name="hide_app_title_hide">Cacher Moment</string>
+    <string name="hide_app_title_show">Afficher Moment</string>
+    <string name="hide_app_status_label">Moment est actuellement :</string>
     <string name="hide_app_status_visible">VISIBLE</string>
     <string name="hide_app_status_hidden">CACHÉ</string>
     <string name="hide_app_app_name_stealth">Téléphone</string>
-    <string name="hide_app_confirm_hide">Voulez-vous vraiment cacher Photok\u00A0?</string>
-    <string name="hide_app_confirm_show">Voulez-vous afficher à nouveau Photok\u00A0?</string>
-    <string name="hide_app_hint">Une fois caché, Photok ne peut être lancé qu\'à partir du clavier téléphonique avec votre code de démarrage secret.</string>
+    <string name="hide_app_confirm_hide">Voulez-vous vraiment cacher Moment\u00A0?</string>
+    <string name="hide_app_confirm_show">Voulez-vous afficher à nouveau Moment\u00A0?</string>
+    <string name="hide_app_hint">Une fois caché, Moment ne peut être lancé qu\'à partir du clavier téléphonique avec votre code de démarrage secret.</string>
     <string name="hide_app_hint_current_code">Code de lancement actuel :</string>
 
     <!-- BACKUP -->
@@ -343,7 +343,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">Bienvenue dans</string>
-    <string name="migration_initial_explaination">Cette version de Photok introduit une nouvelle méthode de chiffrement. Afin de pouvoir continuer à accéder à votre galerie, une migration est nécessaire.</string>
+    <string name="migration_initial_explaination">Cette version de Moment introduit une nouvelle méthode de chiffrement. Afin de pouvoir continuer à accéder à votre galerie, une migration est nécessaire.</string>
     <string name="migration_initial_button">Commencer</string>
 
     <string name="migration_initial_stage_backup_checklist">Sauvegarder vos données</string>
@@ -371,13 +371,13 @@
 
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">Déverrouiller Photok</string>
+    <string name="biometric_unlock_title">Déverrouiller Moment</string>
     <string name="biometric_unlock_subtitle">Vérifiez votre identité pour déverrouiller</string>
-    <string name="biometric_unlock_cancel">Utiliser le mot de passe Photok</string>
+    <string name="biometric_unlock_cancel">Utiliser le mot de passe Moment</string>
 
     <string name="biometric_unlock_setup_title">Activer le verrouillage biométrique</string>
     <string name="biometric_unlock_setup_subtitle">Pour activer le verrouillage biométrique, confirmez votre identité</string>
-    <string name="biometric_unlock_error">Échec du déverrouillage biométrique. Utilisez votre mot de passe Photok.</string>
+    <string name="biometric_unlock_error">Échec du déverrouillage biométrique. Utilisez votre mot de passe Moment.</string>
     <string name="biometric_unlock_hint_button">Déverrouillage par biométrie</string>
 
     <!-- Sorting -->
@@ -401,8 +401,8 @@
     <string name="video_player_unmute">Activer le son</string>
 
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">Aidez à améliorer Photok</string>
-    <string name="telemetry_sheet_paragraph_1">Photok peut, facultativement, envoyer des statistiques d\'utilisation anonymes afin d\'améliorer l\'application.</string>
+    <string name="telemetry_sheet_title">Aidez à améliorer Moment</string>
+    <string name="telemetry_sheet_paragraph_1">Moment peut, facultativement, envoyer des statistiques d\'utilisation anonymes afin d\'améliorer l\'application.</string>
     <string name="telemetry_sheet_paragraph_2">Les données traitées sont totalement anonymisées et ne permettent pas de tirer de conclusions concernant les informations personnelles.</string>
     <string name="telemetry_sheet_paragraph_3">L\'envoi de données d\'utilisation anonymes est facultatif et peut être désactivé à tout moment dans les paramètres.</string>
     <string name="telemetry_learn_more">En savoir plus</string>
@@ -420,7 +420,7 @@
     <string name="onboarding_password_subtitle">Retenez votre mot de passe et gardez-le en sécurité. Il ne peut pas être réinitialisé.</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">Confirmer le mot de passe</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">Déverrouillez d\'un geste</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">Déverrouillez Photok avec votre empreinte au lieu de saisir votre mot de passe.</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">Déverrouillez Moment avec votre empreinte au lieu de saisir votre mot de passe.</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">Activer le déverrouillage biométrique</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">Pas maintenant</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">Utiliser 12 mots à la place</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
