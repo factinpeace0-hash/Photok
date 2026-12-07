@@ -177,10 +177,17 @@ fun RestoreBackupOverview(
             Row(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.spacingMedium)
             ) {
-                val photos = uiState.validation.metaData.photos
+                val metadata = uiState.validation.metaData
+                val photos = metadata.photos
 
-                val photoCount = remember(photos) { photos.count { !it.type.isVideo } }
-                val videoCount = remember(photos) { photos.count { it.type.isVideo } }
+                val photoCount = remember(metadata) {
+                    if (metadata is BackupMetaData.V7) metadata.photoCount
+                    else photos.count { !it.type.isVideo }
+                }
+                val videoCount = remember(metadata) {
+                    if (metadata is BackupMetaData.V7) metadata.videoCount
+                    else photos.count { it.type.isVideo }
+                }
 
                 StatCard(
                     label = stringResource(R.string.backup_restore_stats_photos),
@@ -204,7 +211,8 @@ fun RestoreBackupOverview(
                 StatCard(
                     label = stringResource(R.string.backup_restore_stats_albums),
                     icon = R.drawable.ic_folder,
-                    stat = uiState.validation.metaData.albums.size.toString(),
+                    stat = (uiState.validation.metaData as? BackupMetaData.V7)?.albumCount
+                        ?.toString() ?: uiState.validation.metaData.albums.size.toString(),
                     modifier = Modifier.weight(1f),
                 )
                 StatCard(
@@ -243,6 +251,7 @@ fun RestoreBackupOverview(
                     is BackupMetaData.V4 -> Algorithm.AesCbcPkcs7Padding
                     is BackupMetaData.V5 -> metadate.params.algorithm
                     is BackupMetaData.V6 -> metadate.params.algorithm
+                    is BackupMetaData.V7 -> metadate.params.algorithm
                 }.value
             )
             HorizontalDivider(
@@ -251,7 +260,9 @@ fun RestoreBackupOverview(
 
             val backupVersion = uiState.validation.metaData.backupVersion
 
-            val subtitle = if (backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
+            val subtitle = if (backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION ||
+                backupVersion == BackupMetaData.CLOUD_BACKUP_VERSION
+            ) {
                 stringResource(R.string.backup_restore_compatibility_up_to_date, backupVersion)
             } else {
                 stringResource(R.string.backup_restore_compatibility_backwards, backupVersion)

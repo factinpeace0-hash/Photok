@@ -79,6 +79,7 @@ import androidx.navigation3.scene.SinglePaneSceneStrategy
 import androidx.navigation3.ui.NavDisplay
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.backup.ui.restore.RestoreBackupScreen
+import dev.leonlatsch.photok.backup.drive.CloudBackupProgressOverlay
 import dev.leonlatsch.photok.devsettings.ui.compose.DevSettingsScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.PreferencesEditorScreen
 import dev.leonlatsch.photok.gallery.albums.detail.ui.compose.AlbumDetailScreen
@@ -354,6 +355,17 @@ fun MainTabsScreen(homeTab: MainTab) {
                     modifier = Modifier.align(Alignment.Center),
                 )
             }
+
+            CloudBackupProgressOverlay(
+                onOpenBackupSettings = { selectedTab = MainTab.Settings },
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(
+                        top = statusBarTopInset + 8.dp,
+                        start = 16.dp,
+                        end = 16.dp,
+                    ),
+            )
         }
     }
 }

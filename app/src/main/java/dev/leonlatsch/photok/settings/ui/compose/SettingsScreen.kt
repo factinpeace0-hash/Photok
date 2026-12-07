@@ -22,8 +22,6 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,10 +86,9 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.R
-import dev.leonlatsch.photok.backup.domain.BackupStrategy
-import dev.leonlatsch.photok.backup.ui.BackupBottomSheetDialogFragment
-import dev.leonlatsch.photok.backup.ui.ConfirmPasswordDialog
 import dev.leonlatsch.photok.databinding.BindingConverters
+import dev.leonlatsch.photok.backup.ui.ConfirmPasswordDialog
+import dev.leonlatsch.photok.backup.drive.CloudBackupSheet
 import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
@@ -99,7 +96,6 @@ import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
-import dev.leonlatsch.photok.other.extensions.launchAndIgnoreTimer
 import dev.leonlatsch.photok.other.extensions.show
 import dev.leonlatsch.photok.other.extensions.startActivityAndIgnoreTimer
 import dev.leonlatsch.photok.other.openUrl
@@ -133,9 +129,8 @@ import dev.leonlatsch.photok.ui.uicomponents.ShimmerProBadge
 val LocalPreferencesValues: ProvidableCompositionLocal<Map<String, *>> =
     compositionLocalOf { emptyMap<String, String>() }
 
-fun createBackupFilename(): String {
-    return "photok_backup_${BindingConverters.millisToFormattedDateConverter(System.currentTimeMillis())}.zip"
-}
+fun createBackupFilename(): String =
+    "photok_backup_${BindingConverters.millisToFormattedDateConverter(System.currentTimeMillis())}.zip"
 
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
@@ -147,22 +142,11 @@ fun SettingsCallbacks(
     val activity = LocalActivity.current as? AppCompatActivity
     val navigator = LocalNavigator.current
 
-    val backupLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
-            uri ?: return@rememberLauncherForActivityResult
-            activity ?: return@rememberLauncherForActivityResult
-
-            BackupBottomSheetDialogFragment.newInstance(
-                uri,
-                BackupStrategy.Name.Default
-            ).show(activity.supportFragmentManager)
-        }
-
     var showSecretLaunchCodeDialog by remember { mutableStateOf(false) }
     var showUsageDataSheet by rememberSaveable { mutableStateOf(false) }
     var showRecoveryPhraseSheet by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordSheet by rememberSaveable { mutableStateOf(false) }
-    var showConfirmPasswordDialogForBackup by rememberSaveable { mutableStateOf(false) }
+    var showCloudBackupSheet by rememberSaveable { mutableStateOf(false) }
     var showConfirmPasswordDialogForReset by rememberSaveable { mutableStateOf(false) }
     var showBruteforceProtectionSheet by rememberSaveable {mutableStateOf(false) }
 
@@ -231,7 +215,7 @@ fun SettingsCallbacks(
         }
 
         viewModel.registerPreferenceCallback(SettingsActionKeys.KEY_ACTION_BACKUP) {
-            showConfirmPasswordDialogForBackup = true
+            showCloudBackupSheet = true
             false
         }
 
@@ -282,22 +266,11 @@ fun SettingsCallbacks(
         onDismissRequest = { showUsageDataSheet = false },
     )
 
-    ConfirmPasswordDialog(
-        visible = showConfirmPasswordDialogForBackup,
-        subtitle = stringResource(R.string.backup_confirm_password),
-        nativeStyle = true,
-        onSuccess = {
-            backupLauncher.launchAndIgnoreTimer(
-                createBackupFilename(),
-                activity = activity,
-            )
-
-            showConfirmPasswordDialogForBackup = false
-        },
-        onDismissRequest = {
-            showConfirmPasswordDialogForBackup = false
-        }
-    )
+    if (showCloudBackupSheet) {
+        CloudBackupSheet(
+            onDismissRequest = { showCloudBackupSheet = false },
+        )
+    }
 
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForReset,

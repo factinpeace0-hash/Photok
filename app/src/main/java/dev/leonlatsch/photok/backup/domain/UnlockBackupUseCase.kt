@@ -55,6 +55,7 @@ class UnlockBackupUseCase @Inject constructor(
             is BackupMetaData.V4 -> createSessionFromV4(uri, metaData.password, password)
             is BackupMetaData.V5 -> createSessionFromV5(password, metaData)
             is BackupMetaData.V6 -> createSessionFromV6(password, metaData)
+            is BackupMetaData.V7 -> createSessionFromV7(password, metaData)
         }
     }
 
@@ -119,6 +120,25 @@ class UnlockBackupUseCase @Inject constructor(
         return VaultSession(
             vmk = vmk,
         )
+    }
+
+    private suspend fun createSessionFromV7(
+        password: String,
+        metaData: BackupMetaData.V7
+    ): Session {
+        val wrappedVmk = Base64.decode(metaData.wrappedVMK)
+
+        val vmk = passwordVaultProtectionHandler.unlock(
+            UnlockRequest.Password(password),
+            VaultProtection(
+                id = "",
+                type = VaultProtectionType.Password,
+                wrappedVMK = wrappedVmk,
+                params = metaData.params,
+            )
+        )
+
+        return VaultSession(vmk = vmk)
     }
 
     private suspend fun createSessionFromV6(

@@ -88,7 +88,30 @@ sealed interface BackupMetaData {
         val params: VaultProtectionParams,
     ) : BackupMetaData
 
+    /**
+     * Cloud-only V7 header. Sensitive library metadata is stored in the encrypted
+     * manifest entry, never in this plaintext ZIP entry.
+     */
+    data class V7(
+        override val photos: List<PhotoBackup> = emptyList(),
+        override val albums: List<AlbumBackup> = emptyList(),
+        override val albumPhotoRefs: List<AlbumPhotoRefBackup> = emptyList(),
+        override val createdAt: Long = System.currentTimeMillis(),
+        override val backupVersion: Int,
+        val wrappedVMK: String,
+        val params: VaultProtectionParams,
+        val photoCount: Int,
+        val videoCount: Int,
+        val albumCount: Int,
+        val requiredBytes: Long,
+        /** Previous immutable Drive snapshot when this archive contains only changed media. */
+        val baseBackupId: String? = null,
+        /** Number of delta links from the full snapshot; periodically reset to bound restore work. */
+        val backupGeneration: Int = 0,
+    ) : BackupMetaData
+
     companion object {
+        const val CLOUD_BACKUP_VERSION = 7
         const val FILE_NAME = "meta.json"
 
         /**

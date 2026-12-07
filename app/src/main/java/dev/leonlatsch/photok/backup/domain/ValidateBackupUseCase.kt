@@ -43,7 +43,24 @@ class ValidateBackupUseCase @Inject constructor(
             val metaData = readMetaData(uri)
                 ?: return@withContext Result.failure(BackupValidationError.NoMetaData())
 
-            if (metaData.photos.isEmpty() && !containsBackupFiles(uri)) {
+            if (metaData is BackupMetaData.V7 &&
+                (metaData.photoCount < 0 || metaData.videoCount < 0 ||
+                    metaData.albumCount < 0 || metaData.requiredBytes < 0L ||
+                    metaData.wrappedVMK.isBlank())
+            ) {
+                return@withContext Result.failure(BackupValidationError.NoMetaData())
+            }
+
+            // V7 carries authenticated-after-unlock aggregate counts in its small header.
+            // Do not stream/decompress the multi-gigabyte media entries just to validate them;
+            // the restore runner reports any missing payload against the decrypted manifest.
+            val hasNoFiles = when (metaData) {
+                is BackupMetaData.V7 ->
+                    metaData.photoCount <= 0 && metaData.videoCount <= 0
+                else ->
+                    metaData.photos.isEmpty() && !containsBackupFiles(uri)
+            }
+            if (hasNoFiles) {
                 return@withContext Result.failure(BackupValidationError.NoBackupFiles())
             }
 
@@ -51,7 +68,10 @@ class ValidateBackupUseCase @Inject constructor(
                 metaData = metaData,
                 fileName = io.getFileName(uri).orEmpty(),
                 fileSize = io.getFileSize(uri),
-                requiredBytes = metaData.photos.sumOf { it.size },
+                requiredBytes = when (metaData) {
+                    is BackupMetaData.V7 -> metaData.requiredBytes
+                    else -> metaData.photos.sumOf { it.size }
+                },
                 usableBytes = io.usableInternalBytes(),
             )
 
@@ -101,8 +121,9 @@ class ValidateBackupUseCase @Inject constructor(
 
             while (entry != null) {
                 val name = entry.name
-                if (name.endsWith(PHOTOK_FILE_EXTENSION) ||
-                    name.endsWith(LEGACY_PHOTOK_FILE_EXTENSION)
+                if (name != "manifest.crypt" &&
+                    (name.endsWith(PHOTOK_FILE_EXTENSION) ||
+                        name.endsWith(LEGACY_PHOTOK_FILE_EXTENSION))
                 ) {
                     return true
                 }

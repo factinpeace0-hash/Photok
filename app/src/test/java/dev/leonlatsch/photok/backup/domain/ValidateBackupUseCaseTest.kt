@@ -64,6 +64,28 @@ class ValidateBackupUseCaseTest {
     }
 
     @Test
+    fun `validates V7 using its encrypted manifest header counts and media sizes`() = runTest {
+        val archive = cloudArchive(includeMedia = true)
+        stubIO(archive, usableBytes = 10_000L)
+
+        val validation = validateBackup(uri).getOrThrow()
+
+        assertTrue(validation.metaData is BackupMetaData.V7)
+        assertEquals(3_000L, validation.requiredBytes)
+        assertEquals(false, validation.notEnoughSpace)
+    }
+
+    @Test
+    fun `rejects a V7 header that declares no media files`() = runTest {
+        val archive = cloudArchive(includeMedia = false)
+        stubIO(archive, usableBytes = 10_000L)
+
+        val error = validateBackup(uri).exceptionOrNull()
+
+        assertTrue("Expected NoBackupFiles, got $error", error is BackupValidationError.NoBackupFiles)
+    }
+
+    @Test
     fun `flags a backup that does not fit into the remaining space`() = runTest {
         val archive = archive(metaFirst = true, photoCount = 2)
         stubIO(archive, usableBytes = 500L)
@@ -158,6 +180,51 @@ class ValidateBackupUseCaseTest {
         every { io.usableInternalBytes() } returns usableBytes
 
         return opened
+    }
+
+    private fun cloudArchive(includeMedia: Boolean): ByteArray {
+        val declaredPhotoCount = if (includeMedia) 2 else 0
+        val declaredVideoCount = if (includeMedia) 1 else 0
+        val meta = """
+            {
+              "backupVersion": 7,
+              "createdAt": 1700000000000,
+              "wrappedVMK": "dmtr",
+              "params": {
+                "salt": null,
+                "iv": "iv",
+                "kdf": "PBKDF2WithHmacSHA256",
+                "kdfIterations": 100000,
+                "algorithm": "AesCbcPkcs7Padding",
+                "keySize": 256
+              },
+              "photoCount": $declaredPhotoCount,
+              "videoCount": $declaredVideoCount,
+              "albumCount": 2,
+              "requiredBytes": 3000,
+              "photos": [],
+              "albums": [],
+              "albumPhotoRefs": []
+            }
+        """.trimIndent()
+
+        val out = ByteArrayOutputStream()
+        ZipOutputStream(out).use { zip ->
+            zip.putNextEntry(ZipEntry(BackupMetaData.FILE_NAME))
+            zip.write(meta.toByteArray())
+            zip.closeEntry()
+
+            zip.putNextEntry(ZipEntry("manifest.crypt"))
+            zip.write(ByteArray(64))
+            zip.closeEntry()
+
+            if (includeMedia) {
+                zip.putNextEntry(ZipEntry("opaque-id.crypt"))
+                zip.write(ByteArray(64))
+                zip.closeEntry()
+            }
+        }
+        return out.toByteArray()
     }
 
     private fun archive(metaFirst: Boolean, photoCount: Int): ByteArray {
