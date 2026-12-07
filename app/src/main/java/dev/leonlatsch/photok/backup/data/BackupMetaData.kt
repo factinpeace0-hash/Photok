@@ -104,6 +104,10 @@ sealed interface BackupMetaData {
         val videoCount: Int,
         val albumCount: Int,
         val requiredBytes: Long,
+        /** Previous immutable Drive snapshot when this archive contains only changed media. */
+        val baseBackupId: String? = null,
+        /** Number of delta links from the full snapshot; periodically reset to bound restore work. */
+        val backupGeneration: Int = 0,
     ) : BackupMetaData
 
     companion object {
