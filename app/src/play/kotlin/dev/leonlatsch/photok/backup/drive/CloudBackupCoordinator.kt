@@ -201,6 +201,7 @@ class CloudBackupCoordinator @Inject constructor(
                         ),
                     )
                 }
+                scheduleBackgroundContinuation()
                 return transfer(session, checkpoint.archive, accessToken)
             } catch (cancelled: CancellationException) {
                 mutableProgress.value = mutableProgress.value.copy(
