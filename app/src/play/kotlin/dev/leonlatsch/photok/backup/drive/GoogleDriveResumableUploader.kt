@@ -252,6 +252,11 @@ class GoogleDriveResumableUploader @Inject constructor() {
             JSONObject(String(bytes, Charsets.UTF_8))
                 .optString("baseBackupId")
                 .takeIf { it.isNotBlank() && it != "null" }
+                ?.also { id ->
+                    require(id.matches(DRIVE_FILE_ID_PATTERN)) {
+                        "The cloud backup contains an invalid ancestor reference."
+                    }
+                }
         }
 
     private fun mergeSnapshotChain(chainFiles: List<File>, destination: File) {
@@ -581,6 +586,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         private const val HTTPS_PORT = 443
         private const val MAX_BACKUP_CHAIN_DEPTH = 20
         private const val MAX_HEADER_BYTES = 64 * 1024
+        private val DRIVE_FILE_ID_PATTERN = Regex("[A-Za-z0-9_-]{10,256}")
     }
 }
 
