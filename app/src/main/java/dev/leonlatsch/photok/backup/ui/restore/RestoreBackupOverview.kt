@@ -260,7 +260,9 @@ fun RestoreBackupOverview(
 
             val backupVersion = uiState.validation.metaData.backupVersion
 
-            val subtitle = if (backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
+            val subtitle = if (backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION ||
+                backupVersion == BackupMetaData.CLOUD_BACKUP_VERSION
+            ) {
                 stringResource(R.string.backup_restore_compatibility_up_to_date, backupVersion)
             } else {
                 stringResource(R.string.backup_restore_compatibility_backwards, backupVersion)
