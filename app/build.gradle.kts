@@ -285,6 +285,7 @@ dependencies {
 
     // Google Drive backup authorization (Play distribution only)
     playImplementation("com.google.android.gms:play-services-auth:22.0.0")
+    playImplementation("androidx.work:work-runtime-ktx:2.11.0")
 
     // Play Review
     playImplementation("com.google.android.play:review:2.0.2")
