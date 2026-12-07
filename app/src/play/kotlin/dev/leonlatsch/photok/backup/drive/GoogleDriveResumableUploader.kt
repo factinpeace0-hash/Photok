@@ -156,6 +156,15 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 throw IOException("The cloud backup history is too deep to restore safely.")
             }
             if (chainFiles.isEmpty()) throw IOException("The Google Drive backup chain is empty.")
+            val chainBytes = chainFiles.fold(0L) { total, file ->
+                Math.addExact(total, file.length())
+            }
+            val availableBytes = parent?.usableSpace ?: Long.MAX_VALUE
+            if (availableBytes < Math.addExact(chainBytes, RESTORE_STORAGE_RESERVE_BYTES)) {
+                throw IOException(
+                    "There is not enough free storage to reconstruct this incremental backup. Free up space and try again.",
+                )
+            }
             mergeSnapshotChain(chainFiles, destination)
             destination
         } finally {
@@ -603,6 +612,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         private const val MAX_BACKUP_GENERATION = 19
         private const val CLOUD_BACKUP_VERSION = 7
         private const val MAX_HEADER_BYTES = 64 * 1024
+        private const val RESTORE_STORAGE_RESERVE_BYTES = 16L * 1024L * 1024L
         private val DRIVE_FILE_ID_PATTERN = Regex("[A-Za-z0-9_-]{10,256}")
     }
 }
