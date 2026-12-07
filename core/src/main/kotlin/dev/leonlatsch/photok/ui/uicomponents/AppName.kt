@@ -36,7 +36,7 @@ fun AppName(
     modifier: Modifier = Modifier,
 ) {
     Text(
-        text = "Photok",
+        text = "Moment",
         fontFamily = FontFamily(Font(R.font.lobster_regular)),
         fontSize = fontSize,
         color = color,
