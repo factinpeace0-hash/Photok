@@ -131,11 +131,6 @@
                 android:value="true" />
         </service>
 
-        <service
-            android:name="androidx.work.impl.foreground.SystemForegroundService"
-            android:foregroundServiceType="dataSync"
-            tools:node="merge" />
-
         <service android:name=".encryption.migration.MigrationService"
             android:foregroundServiceType="dataSync"
             android:exported="false" />
