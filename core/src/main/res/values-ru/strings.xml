@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Импортировать новые файлы</string> <!-- TODO: machine translated | EN: Import new files -->
     <string name="import_menu_new_files_description">Импортируйте фото и видео из вашей галереи.</string> <!-- TODO: machine translated | EN: Import photos and videos from your gallery. -->
     <string name="import_menu_restore_title">Восстановить резервную копию</string> <!-- TODO: machine translated | EN: Restore a backup -->
-    <string name="import_menu_restore_description">Восстановите резервную копию Photok. Файлы будут добавлены к вашим текущим файлам.</string> <!-- TODO: machine translated | EN: Restore a Photok backup. Files will be added to your current files. -->
+    <string name="import_menu_restore_description">Восстановите резервную копию Moment. Файлы будут добавлены к вашим текущим файлам.</string> <!-- TODO: machine translated | EN: Restore a Moment backup. Files will be added to your current files. -->
     <string name="import_menu_delete_warning">Импортированные файлы будут удалены</string> <!-- TODO: machine translated | EN: Imported files will be deleted -->
     <string name="import_menu_album_tooltip">Файлы будут добавлены в \"%s\" после импорта</string> <!-- TODO: machine translated | EN: Files will be added to \"%s\" after importing -->
 
@@ -300,11 +300,11 @@
     <string name="backup_restore_finished_unknown_error">Неизвестная ошибка</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">Не удалось открыть резервную копию</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">Этот файл не удалось открыть. Убедитесь, что это резервная копия Photok и что она доступна на этом устройстве.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">Этот файл не удалось открыть. Убедитесь, что это резервная копия Moment и что она доступна на этом устройстве.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">В этой резервной копии нет фото</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">В этом архиве нет файлов Photok, поэтому восстанавливать нечего.</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">В этом архиве нет файлов Moment, поэтому восстанавливать нечего.</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">Резервная копия неполная</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">В этой резервной копии нет метаданных, поэтому Photok не может определить её содержимое.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">В этой резервной копии нет метаданных, поэтому Moment не может определить её содержимое.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">Не удалось прочитать резервную копию</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">При чтении этой резервной копии произошла ошибка.</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">Фото, которые уже есть в сейфе</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -316,7 +316,7 @@
     <string name="backup_restore_error_incomplete_title">Файл резервной копии неполный</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">Файл обрезан, скорее всего из-за прерванной загрузки или копирования. Попробуйте передать его ещё раз.</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">Резервная копия слишком новая</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">Эта резервная копия создана в более новой версии Photok (формат %1$d). Обновите Photok, чтобы восстановить её.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">Эта резервная копия создана в более новой версии Moment (формат %1$d). Обновите Moment, чтобы восстановить её.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">%1$d файл добавлен за %2$s.</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">%1$d файлов добавлено за %2$s.</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">%1$d альбом восстановлен.</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
