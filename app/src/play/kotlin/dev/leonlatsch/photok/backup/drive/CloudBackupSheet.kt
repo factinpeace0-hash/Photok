@@ -218,7 +218,7 @@ fun CloudBackupSheet(
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        "Your media and complete library manifest are encrypted with your vault key. Google Drive can still see the archive size, aggregate counts and opaque media identifiers.",
+                        "Your media and complete library manifest are encrypted with your vault key. Google Drive can still see aggregate counts, total media size, the backup timestamp and opaque media identifiers.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
