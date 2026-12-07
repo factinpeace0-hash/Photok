@@ -98,13 +98,64 @@ class GoogleDriveResumableUploader @Inject constructor() {
     suspend fun findExistingBackupFileId(accessToken: String): String? =
         findExistingBackup(accessToken)?.driveFileId
 
-    suspend fun downloadLatestBackup(
+    /**
+     * Downloads only the latest immutable snapshot. Used while preparing the next delta.
+     * It deliberately does not expand the chain, so a small daily delta does not need to
+     * download the entire historical media library before upload.
+     */
+    suspend fun downloadLatestBackupSnapshot(
         accessToken: String,
         destination: File,
     ): File = withContext(Dispatchers.IO) {
         val fileId = findExistingBackupFileId(accessToken)
             ?: throw IOException("No Photok cloud backup was found in this Google account.")
+        downloadBackupFileById(accessToken, fileId, destination)
+    }
 
+    /**
+     * Downloads the latest snapshot and its immutable ancestors, then reconstructs a normal
+     * V7 ZIP archive. Existing restore code therefore continues to consume a regular archive.
+     */
+    suspend fun downloadLatestBackup(
+        accessToken: String,
+        destination: File,
+    ): File = withContext(Dispatchers.IO) {
+        val latestId = findExistingBackupFileId(accessToken)
+            ?: throw IOException("No Photok cloud backup was found in this Google account.")
+        val parent = destination.parentFile
+        if (parent != null && !parent.exists() && !parent.mkdirs()) {
+            throw IOException("Could not prepare temporary restore storage.")
+        }
+
+        val chainFiles = mutableListOf<File>()
+        val visited = mutableSetOf<String>()
+        try {
+            var nextId: String? = latestId
+            repeat(MAX_BACKUP_CHAIN_DEPTH) { index ->
+                val id = nextId ?: return@repeat
+                if (!visited.add(id)) throw IOException("The cloud backup snapshot chain contains a cycle.")
+                val chainFile = File(parent, destination.name + ".chain-" + index)
+                chainFile.delete()
+                downloadBackupFileById(accessToken, id, chainFile)
+                chainFiles += chainFile
+                nextId = readBaseBackupId(chainFile)
+            }
+            if (nextId != null) {
+                throw IOException("The cloud backup history is too deep to restore safely.")
+            }
+            if (chainFiles.isEmpty()) throw IOException("The Google Drive backup chain is empty.")
+            mergeSnapshotChain(chainFiles, destination)
+            destination
+        } finally {
+            chainFiles.forEach { it.delete() }
+        }
+    }
+
+    private suspend fun downloadBackupFileById(
+        accessToken: String,
+        fileId: String,
+        destination: File,
+    ): File = withContext(Dispatchers.IO) {
         val metadataConnection = URL("$DRIVE_FILES_URL/$fileId?fields=id,name,size,md5Checksum,appProperties")
             .openConnection() as HttpURLConnection
         val metadata = try {
@@ -122,11 +173,9 @@ class GoogleDriveResumableUploader @Inject constructor() {
         require(metadata.optString("name") == BACKUP_FILE_NAME) {
             "The selected Drive file is not a Photok backup."
         }
-        val appProperties = metadata.optJSONObject("appProperties")
-        require(appProperties?.optString("photokBackup") == "true") {
+        require(metadata.optJSONObject("appProperties")?.optString("photokBackup") == "true") {
             "The selected Drive file is not marked as a Photok backup."
         }
-
         val expectedBytes = metadata.optString("size").toLongOrNull()
             ?: throw IOException("Google Drive did not provide the backup size.")
         require(expectedBytes > 0L) { "The Google Drive backup is empty." }
@@ -139,20 +188,18 @@ class GoogleDriveResumableUploader @Inject constructor() {
         }
         val partial = File(destination.parentFile, destination.name + ".download")
         partial.delete()
-
-        val downloadConnection = URL("$DRIVE_FILES_URL/$fileId?alt=media")
-            .openConnection() as HttpURLConnection
+        val connection = URL("$DRIVE_FILES_URL/$fileId?alt=media").openConnection() as HttpURLConnection
         try {
-            downloadConnection.requestMethod = "GET"
-            downloadConnection.connectTimeout = CONNECT_TIMEOUT_MS
-            downloadConnection.readTimeout = CONNECT_TIMEOUT_MS
-            downloadConnection.setRequestProperty("Authorization", "Bearer $accessToken")
-            val code = downloadConnection.responseCode
-            if (code !in 200..299) throw httpError(downloadConnection, code, "Could not download the Photok backup")
+            connection.requestMethod = "GET"
+            connection.connectTimeout = CONNECT_TIMEOUT_MS
+            connection.readTimeout = CONNECT_TIMEOUT_MS
+            connection.setRequestProperty("Authorization", "Bearer $accessToken")
+            val code = connection.responseCode
+            if (code !in 200..299) throw httpError(connection, code, "Could not download the Photok backup")
 
             val digest = MessageDigest.getInstance("MD5")
             var downloaded = 0L
-            downloadConnection.inputStream.use { input ->
+            connection.inputStream.use { input ->
                 partial.outputStream().buffered(128 * 1024).use { output ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
@@ -167,12 +214,11 @@ class GoogleDriveResumableUploader @Inject constructor() {
                     }
                 }
             }
-
             if (downloaded != expectedBytes) {
                 throw IOException("The downloaded backup is incomplete. Try again on a stable connection.")
             }
-            val actualMd5 = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
-            if (expectedMd5 != null && !actualMd5.equals(expectedMd5, ignoreCase = true)) {
+            val actualMd5 = digest.digest().toHex()
+            if (!actualMd5.equals(expectedMd5, ignoreCase = true)) {
                 throw IOException("Google Drive backup checksum verification failed.")
             }
             if (destination.exists() && !destination.delete()) {
@@ -186,9 +232,89 @@ class GoogleDriveResumableUploader @Inject constructor() {
             partial.delete()
             throw error
         } finally {
-            downloadConnection.disconnect()
+            connection.disconnect()
         }
     }
+
+    private fun readBaseBackupId(archive: File): String? =
+        ZipInputStream(archive.inputStream().buffered(64 * 1024)).use { zip ->
+            require(zip.nextEntry?.name == "meta.json") {
+                "A cloud backup snapshot has an invalid header."
+            }
+            val bytes = zip.readBounded(MAX_HEADER_BYTES)
+            JSONObject(String(bytes, Charsets.UTF_8))
+                .optString("baseBackupId")
+                .takeIf { it.isNotBlank() && it != "null" }
+        }
+
+    private fun mergeSnapshotChain(chainFiles: List<File>, destination: File) {
+        val opened = chainFiles.map { ZipFile(it) }
+        val metadataNames = setOf(
+            "meta.json",
+            "manifest.crypt",
+            "manifest.mac",
+            CloudBackupArchiveBuilder.MEDIA_INDEX_FILE_NAME,
+            CloudBackupArchiveBuilder.MEDIA_INDEX_MAC_FILE_NAME,
+        )
+        val mediaEntries = linkedMapOf<String, Pair<ZipFile, ZipEntry>>()
+        try {
+            opened.forEach { zip ->
+                val entries = zip.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory || entry.name in metadataNames) continue
+                    if (entry.name.contains('/') || entry.name.contains('\\') || entry.name == "." || entry.name == "..") {
+                        throw IOException("The cloud backup contains an invalid media entry name.")
+                    }
+                    mediaEntries.putIfAbsent(entry.name, zip to entry)
+                }
+            }
+
+            val merged = File(destination.parentFile, destination.name + ".merged")
+            merged.delete()
+            ZipOutputStream(merged.outputStream().buffered(128 * 1024)).use { output ->
+                output.setLevel(Deflater.NO_COMPRESSION)
+                val latest = opened.first()
+                metadataNames.forEach { name ->
+                    val entry = latest.getEntry(name) ?: return@forEach
+                    output.putNextEntry(ZipEntry(name))
+                    latest.getInputStream(entry).use { it.copyTo(output, 128 * 1024) }
+                    output.closeEntry()
+                }
+                mediaEntries.forEach { (name, source) ->
+                    output.putNextEntry(ZipEntry(name))
+                    source.first.getInputStream(source.second).use { it.copyTo(output, 128 * 1024) }
+                    output.closeEntry()
+                }
+            }
+            if (destination.exists() && !destination.delete()) {
+                merged.delete()
+                throw IOException("Could not replace the downloaded cloud backup.")
+            }
+            if (!merged.renameTo(destination)) {
+                merged.delete()
+                throw IOException("Could not finalize the reconstructed cloud backup.")
+            }
+        } finally {
+            opened.forEach { runCatching { it.close() } }
+        }
+    }
+
+    private fun InputStream.readBounded(maxBytes: Int): ByteArray {
+        val output = java.io.ByteArrayOutputStream()
+        val buffer = ByteArray(8 * 1024)
+        while (true) {
+            val count = read(buffer)
+            if (count < 0) break
+            if (output.size() + count > maxBytes) throw IOException("Cloud backup header is too large.")
+            output.write(buffer, 0, count)
+        }
+        return output.toByteArray()
+    }
+
+    private fun ByteArray.toHex(): String =
+        joinToString("") { "%02x".format(it.toInt() and 0xff) }
+
 
     suspend fun createSession(
         archive: File,
@@ -446,6 +572,8 @@ class GoogleDriveResumableUploader @Inject constructor() {
         private const val MAX_STAGNANT_CHUNKS = 3
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val HTTPS_PORT = 443
+        private const val MAX_BACKUP_CHAIN_DEPTH = 20
+        private const val MAX_HEADER_BYTES = 64 * 1024
     }
 }
 
