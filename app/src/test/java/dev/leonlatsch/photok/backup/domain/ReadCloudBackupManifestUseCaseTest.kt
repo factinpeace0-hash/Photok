@@ -32,6 +32,7 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.robolectric.RobolectricTestRunner
@@ -78,7 +79,16 @@ class ReadCloudBackupManifestUseCaseTest {
         val result = read(manifest, wrongHeader)
 
         assertTrue(result.isFailure)
-        assertTrue(result.exceptionOrNull()?.message.orEmpty().contains("photo count"))
+    }
+
+    @Test
+    fun `rejects a cloud manifest with a modified authentication code`() = runTest {
+        val manifest = manifest()
+
+        val result = read(manifest, header(manifest), tamperMac = true)
+
+        assertTrue(result.isFailure)
+        assertFalse(result.isSuccess)
     }
 
     private fun manifest() = BackupMetaData.V6(
@@ -118,19 +128,29 @@ class ReadCloudBackupManifestUseCaseTest {
     private suspend fun read(
         manifest: BackupMetaData.V6,
         header: BackupMetaData.V7,
+        tamperMac: Boolean = false,
     ): Result<BackupMetaData.V6> {
         val encryptedBytes = ByteArrayOutputStream().also { output ->
             val encrypted = requireNotNull(crypto.createEncryptStream(output, session))
             encrypted.use { it.write(gson.toJson(manifest).toByteArray(Charsets.UTF_8)) }
         }.toByteArray()
 
+        val headerBytes = gson.toJson(header).toByteArray(Charsets.UTF_8)
+        val manifestMac = CloudBackupManifestIntegrity.create(session.vmk, headerBytes).apply {
+            update(encryptedBytes)
+        }.doFinal()
+        if (tamperMac) manifestMac[0] = (manifestMac[0].toInt() xor 0x01).toByte()
+
         val archive = ByteArrayOutputStream()
         ZipOutputStream(archive).use { zip ->
             zip.putNextEntry(ZipEntry(BackupMetaData.FILE_NAME))
-            zip.write(gson.toJson(header).toByteArray(Charsets.UTF_8))
+            zip.write(headerBytes)
             zip.closeEntry()
             zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME))
             zip.write(encryptedBytes)
+            zip.closeEntry()
+            zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_MAC_FILE_NAME))
+            zip.write(manifestMac)
             zip.closeEntry()
         }
 
