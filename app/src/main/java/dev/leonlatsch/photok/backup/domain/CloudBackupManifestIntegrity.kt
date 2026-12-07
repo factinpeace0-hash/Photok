@@ -24,25 +24,40 @@ import javax.crypto.spec.SecretKeySpec
 /**
  * Adds encrypt-then-MAC integrity to the cloud-only manifest, whose legacy file
  * encryption engine uses AES-CBC without an authentication tag.
+ *
+ * A dedicated, domain-separated key is derived from the VMK so the AES key material
+ * is not reused directly as the HMAC key.
  */
 object CloudBackupManifestIntegrity {
     const val MAC_SIZE_BYTES = 32
     private const val MAC_ALGORITHM = "HmacSHA256"
-    private val DOMAIN = "Photok cloud backup manifest integrity v1\u0000"
-        .toByteArray(StandardCharsets.UTF_8)
+    private val KEY_DERIVATION_DOMAIN =
+        "Photok cloud backup manifest HMAC key v1\u0000".toByteArray(StandardCharsets.UTF_8)
+    private val MESSAGE_DOMAIN =
+        "Photok cloud backup manifest integrity v1\u0000".toByteArray(StandardCharsets.UTF_8)
 
     fun create(vmk: SecretKey, plaintextHeader: ByteArray): Mac {
         val keyBytes = requireNotNull(vmk.encoded) {
             "The vault key cannot be used to authenticate the cloud backup manifest."
         }
-        return try {
-            Mac.getInstance(MAC_ALGORITHM).apply {
+        val derivedKey = try {
+            Mac.getInstance(MAC_ALGORITHM).run {
                 init(SecretKeySpec(keyBytes, MAC_ALGORITHM))
-                update(DOMAIN)
-                update(plaintextHeader)
+                update(KEY_DERIVATION_DOMAIN)
+                doFinal()
             }
         } finally {
             keyBytes.fill(0)
+        }
+
+        return try {
+            Mac.getInstance(MAC_ALGORITHM).apply {
+                init(SecretKeySpec(derivedKey, MAC_ALGORITHM))
+                update(MESSAGE_DOMAIN)
+                update(plaintextHeader)
+            }
+        } finally {
+            derivedKey.fill(0)
         }
     }
 }
