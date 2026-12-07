@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import java.io.OutputStreamWriter
 import java.util.zip.Deflater
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -98,12 +99,18 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 vaultSession,
             ) ?: throw IOException("Could not initialize manifest encryption.")
             encryptedOutput.use { output ->
-                output.write(gson.toJson(manifest).toByteArray(Charsets.UTF_8))
+                OutputStreamWriter(output, Charsets.UTF_8).use { writer ->
+                    gson.toJson(manifest, writer)
+                }
             }
             if (!encryptedManifest.isFile || encryptedManifest.length() <= 0L) {
                 throw IOException("The encrypted backup manifest is empty.")
             }
 
+            val requiredBytes = manifest.photos.fold(0L) { total, photo ->
+                require(photo.size >= 0L) { "The backup contains a file with an invalid size." }
+                Math.addExact(total, photo.size)
+            }
             val header = BackupMetaData.V7(
                 createdAt = manifest.createdAt,
                 backupVersion = BackupMetaData.CLOUD_BACKUP_VERSION,
@@ -112,7 +119,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 photoCount = manifest.photos.count { !it.type.isVideo },
                 videoCount = manifest.photos.count { it.type.isVideo },
                 albumCount = manifest.albums.size,
-                requiredBytes = manifest.photos.sumOf { it.size.coerceAtLeast(0L) },
+                requiredBytes = requiredBytes,
             )
 
             ZipOutputStream(archive.outputStream().buffered(128 * 1024)).use { zip ->
