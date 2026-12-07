@@ -367,9 +367,9 @@ class CloudBackupArchiveBuilder @Inject constructor(
             cryptoEngine.createEncryptStream(destination.outputStream().buffered(128 * 1024), session),
         ) { "Could not initialize cloud backup encryption." }
         encrypted.use { output ->
-            OutputStreamWriter(output, StandardCharsets.UTF_8).use { writer ->
-                gson.toJson(value, writer)
-            }
+            val writer = OutputStreamWriter(output, StandardCharsets.UTF_8)
+            gson.toJson(value, writer)
+            writer.flush()
         }
     }
 
