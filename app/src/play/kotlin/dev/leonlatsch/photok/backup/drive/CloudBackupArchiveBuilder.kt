@@ -224,19 +224,19 @@ class CloudBackupArchiveBuilder @Inject constructor(
                     currentMediaFingerprints[name] = fingerprintFile(file, vaultSession)
                 }
             }
+            val effectiveBaseId = baseBackupId?.takeIf {
+                previousMediaFingerprints.isNotEmpty() && backupGeneration in 1..MAX_DELTA_GENERATION
+            }
             // Carry the complete ancestor index forward, including media from older selective
             // snapshots. This lets a later "all files" backup reuse media already in the chain.
-            val mediaFingerprints = previousMediaFingerprints.toMutableMap().apply {
-                putAll(currentMediaFingerprints)
-            }
+            val mediaFingerprints = (if (effectiveBaseId != null) previousMediaFingerprints else emptyMap())
+                .toMutableMap()
+                .apply { putAll(currentMediaFingerprints) }
             encryptJsonFile(mediaFingerprints, encryptedIndex, vaultSession)
 
             val requiredBytes = manifest.photos.fold(0L) { total, photo ->
                 require(photo.size >= 0L) { "The backup contains a file with an invalid size." }
                 Math.addExact(total, photo.size)
-            }
-            val effectiveBaseId = baseBackupId?.takeIf {
-                previousMediaFingerprints.isNotEmpty() && backupGeneration in 1..MAX_DELTA_GENERATION
             }
             val header = BackupMetaData.V7(
                 createdAt = manifest.createdAt,
