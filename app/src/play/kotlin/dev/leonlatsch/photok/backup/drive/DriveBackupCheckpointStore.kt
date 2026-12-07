@@ -94,9 +94,18 @@ class DriveBackupCheckpointStore @Inject constructor(
     }
 
     fun clear(deleteArchive: Boolean = true) {
-        val checkpoint = read()
+        // Read the stored path independently of read(): an expired or size-mismatched
+        // checkpoint is not resumable, but its private archive still needs cleanup.
+        val archiveToDelete = if (deleteArchive) {
+            preferences.getString(KEY_CHECKPOINT, null)
+                ?.let { raw -> runCatching { File(JSONObject(raw).getString("archivePath")) }.getOrNull() }
+                ?.takeIf(::isManagedArchive)
+        } else {
+            null
+        }
+
         val cleared = preferences.edit().remove(KEY_CHECKPOINT).commit()
-        if (cleared && deleteArchive) checkpoint?.archive?.delete()
+        if (cleared) archiveToDelete?.delete()
     }
 
     private fun isManagedArchive(file: File): Boolean = runCatching {
