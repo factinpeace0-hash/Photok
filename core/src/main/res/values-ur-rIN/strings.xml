@@ -300,11 +300,11 @@
     <string name="backup_restore_finished_unknown_error">نامعلوم مسئلہ</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">بیک اپ کھل نہیں سکا</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">یہ فائل نہیں کھل سکی۔ چیک کریں کہ یہ Photok کا بیک اپ ہے اور اب بھی اس فون میں موجود ہے۔</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">یہ فائل نہیں کھل سکی۔ چیک کریں کہ یہ Moment کا بیک اپ ہے اور اب بھی اس فون میں موجود ہے۔</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">اس بیک اپ میں کوئی تصویر نہیں</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">اس آرکائیو میں Photok کی کوئی فائل نہیں ہے، اس لیے واپس لانے کو کچھ نہیں ہے۔</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">اس آرکائیو میں Moment کی کوئی فائل نہیں ہے، اس لیے واپس لانے کو کچھ نہیں ہے۔</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">بیک اپ ادھورا ہے</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">اس بیک اپ میں کوئی میٹا ڈیٹا نہیں ہے، اس لیے Photok بتا نہیں سکتا کہ اس میں کیا ہے۔</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">اس بیک اپ میں کوئی میٹا ڈیٹا نہیں ہے، اس لیے Moment بتا نہیں سکتا کہ اس میں کیا ہے۔</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">بیک اپ پڑھا نہیں جا سکا</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">اس بیک اپ کو پڑھتے ہوئے کچھ غلط ہو گیا۔</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">وہ تصاویر جو پہلے سے آپ کے سیف میں ہیں</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -316,7 +316,7 @@
     <string name="backup_restore_error_incomplete_title">بیک اپ فائل ادھوری ہے</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">یہ فائل ادھوری رہ گئی، شاید ڈاؤن لوڈ یا کاپی بیچ میں رک گئی تھی۔ اسے دوبارہ منتقل کریں۔</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">بیک اپ بہت نیا ہے</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">یہ بیک اپ Photok کے نئے ورژن سے بنایا گیا ہے (فارمیٹ %1$d)۔ اسے واپس لانے کے لیے Photok اپ ڈیٹ کریں۔</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">یہ بیک اپ Moment کے نئے ورژن سے بنایا گیا ہے (فارمیٹ %1$d)۔ اسے واپس لانے کے لیے Moment اپ ڈیٹ کریں۔</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">%1$d فائل %2$s میں شامل کی گئی۔</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">%1$d فائلیں %2$s میں شامل کی گئیں۔</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">%1$d البم بحال ہوا۔</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
