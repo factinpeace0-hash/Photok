@@ -57,6 +57,44 @@ class ReadBackupMetadataUseCaseTest {
     }
 
     @Test
+    fun `reads a cloud V7 header without exposing the library manifest`() = runTest {
+        val metaData = read(
+            """
+            {
+              "backupVersion": 7,
+              "createdAt": 1700000000000,
+              "wrappedVMK": "dmtr",
+              "params": {
+                "salt": null,
+                "iv": "iv",
+                "kdf": "PBKDF2WithHmacSHA256",
+                "kdfIterations": 100000,
+                "algorithm": "AesCbcPkcs7Padding",
+                "keySize": 256
+              },
+              "photoCount": 4,
+              "videoCount": 2,
+              "albumCount": 3,
+              "requiredBytes": 987654,
+              "photos": [],
+              "albums": [],
+              "albumPhotoRefs": []
+            }
+            """
+        )
+
+        assertTrue(metaData is BackupMetaData.V7)
+        metaData as BackupMetaData.V7
+        assertEquals(7, metaData.backupVersion)
+        assertEquals(4, metaData.photoCount)
+        assertEquals(2, metaData.videoCount)
+        assertEquals(3, metaData.albumCount)
+        assertEquals(987654L, metaData.requiredBytes)
+        assertTrue(metaData.photos.isEmpty())
+        assertTrue(metaData.albums.isEmpty())
+    }
+
+    @Test
     fun `reads a V5 backup`() = runTest {
         val metaData = read(
             """
@@ -94,14 +132,14 @@ class ReadBackupMetadataUseCaseTest {
     @Test
     fun `reports a backup from a newer app as unsupported`() = runTest {
         val error = runCatching {
-            read("""{ "backupVersion": 7, "photos": [] }""")
+            read("""{ "backupVersion": 8, "photos": [] }""")
         }.exceptionOrNull()
 
         assertTrue(
             "Expected UnsupportedVersion, got $error",
             error is BackupValidationError.UnsupportedVersion,
         )
-        assertEquals(7, (error as BackupValidationError.UnsupportedVersion).version)
+        assertEquals(8, (error as BackupValidationError.UnsupportedVersion).version)
     }
 
     private suspend fun read(json: String): BackupMetaData {
