@@ -196,7 +196,7 @@ fun CloudBackupSheet(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        "Back up your private photos and videos to your Google Drive.",
+                        "Choose your full library or only the photos and videos you want to keep safe.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
                     )
