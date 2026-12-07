@@ -27,6 +27,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import timber.log.Timber
 import javax.inject.Inject
@@ -56,6 +57,13 @@ class CloudBackupViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             mutablePhotos.value = photoRepository.findAllPhotosByImportDateDesc()
+        }
+        viewModelScope.launch {
+            coordinator.progress.collect { current ->
+                if (current.stage == CloudBackupProgress.Stage.Complete) {
+                    mutableHasRecoverableBackup.value = checkpointStore.read() != null
+                }
+            }
         }
     }
 
