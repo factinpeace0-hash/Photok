@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">Meer informatie</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">zxcvbn4j op GitHub</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">zxcvbn van Dropbox</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Hoe Photok je bestanden versleutelt</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Hoe Moment je bestanden versleutelt</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">Ontgrendel je kluis</string>
@@ -171,7 +171,7 @@
     <string name="settings_security_allow_screenshots_summary">Sta het maken van screenshots toe.</string>
     <string name="settings_security_change_password_summary">Wijzig je wachtwoord</string>
     <string name="settings_security_biometric_title">Biometrische ontgrendeling</string> <!-- TODO: machine translated | EN: Biometric Unlock -->
-    <string name="settings_security_biometric_summary">Ontgrendel Photok met biometrische authenticatie.</string> <!-- TODO: machine translated | EN: Unlock Photok with biometric authentication. -->
+    <string name="settings_security_biometric_summary">Ontgrendel Moment met biometrische authenticatie.</string> <!-- TODO: machine translated | EN: Unlock Moment with biometric authentication. -->
     <string name="settings_security_biometric_not_available">Biometrische ontgrendeling is niet beschikbaar</string> <!-- TODO: machine translated | EN: Biometric Unlock is not available -->
     <string name="settings_security_recovery_phrase_title">Herstelzin</string> <!-- TODO: machine translated | EN: Recovery Phrase -->
     <string name="settings_security_recovery_phrase_summary">Beheer je herstelzin.</string> <!-- TODO: machine translated | EN: Manage your recovery phrase. -->
@@ -183,8 +183,8 @@
     <string name="settings_security_timeout_ten_minute">10 Minuten</string>
     <string name="settings_security_timeout_never">Nooit</string>
     <string name="settings_security_launch_code_title">Geheime lanceringscode</string>
-    <string name="settings_security_launch_code_summary">Geheime code om Photok te starten vanaf de telefoonkiezer.</string>
-    <string name="settings_security_launch_code_message">Toets *#*#[uw code]#*#* in telefoonkiezer om Photok te starten</string>
+    <string name="settings_security_launch_code_summary">Geheime code om Moment te starten vanaf de telefoonkiezer.</string>
+    <string name="settings_security_launch_code_message">Toets *#*#[uw code]#*#* in telefoonkiezer om Moment te starten</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="settings_security_hide_app_title">Verberg App</string>
@@ -205,23 +205,23 @@
     <string name="settings_other_title">Andere</string>
     <string name="settings_other_feedback_title">Feedback</string>
     <string name="settings_other_feedback_summary">Stuur me een e-mail met feedback</string>
-    <string name="settings_other_feedback_mail_subject">Feedback naar Photok</string>
-    <string name="settings_other_feedback_mail_body">Schrijf feedback over Photok :)</string>
+    <string name="settings_other_feedback_mail_subject">Feedback naar Moment</string>
+    <string name="settings_other_feedback_mail_body">Schrijf feedback over Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
     <string name="settings_other_sourcecode_title">Broncode</string>
-    <string name="settings_other_sourcecode_summary">Bijdragen aan Photok</string>
+    <string name="settings_other_sourcecode_summary">Bijdragen aan Moment</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">Credits</string>
     <string name="settings_other_credits_summary">Bijdragers en credits</string>
     <string name="settings_other_telemetry_title">Gegevensverzameling</string> <!-- TODO: machine translated | EN: Data collection -->
     <string name="settings_other_telemetry_summary">Beheer verzameling van gebruiksgegevens</string> <!-- TODO: machine translated | EN: Manage collection of usage data -->
     <string name="settings_other_about_title">Over</string>
-    <string name="settings_other_about_summary">Informatie over Photok</string>
+    <string name="settings_other_about_summary">Informatie over Moment</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">Bijdragers</string>
-    <string name="credits_contributors_hint">Bezoek Photok op GitHub om alle bijdragers te zien</string>
+    <string name="credits_contributors_hint">Bezoek Moment op GitHub om alle bijdragers te zien</string>
     <string name="credits_icons_title">Icons</string>
 
     <!-- CHANGE PASSWORD -->
@@ -235,15 +235,15 @@
     <string name="change_password_recovery_phrase_used">Herstelzin gebruikt — controle van oud wachtwoord niet vereist</string> <!-- TODO: machine translated | EN: Recovery phrase was used — old password check not required -->
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">Verberg Photok</string>
-    <string name="hide_app_title_show">Toon Photok</string>
-    <string name="hide_app_status_label">Photok is momenteel:</string>
+    <string name="hide_app_title_hide">Verberg Moment</string>
+    <string name="hide_app_title_show">Toon Moment</string>
+    <string name="hide_app_status_label">Moment is momenteel:</string>
     <string name="hide_app_status_visible">ZICHTBAAR</string>
     <string name="hide_app_status_hidden">VERBORGEN</string>
     <string name="hide_app_app_name_stealth">Telefoon</string>
-    <string name="hide_app_confirm_hide">Wil je echt Photok verbergen?</string>
-    <string name="hide_app_confirm_show">Wil je Photok nog eens laten zien?</string>
-    <string name="hide_app_hint">Eenmaal verborgen, kan Photok alleen worden gestart vanaf het toetsenblok van de telefoon, met je geheime startcode.</string>
+    <string name="hide_app_confirm_hide">Wil je echt Moment verbergen?</string>
+    <string name="hide_app_confirm_show">Wil je Moment nog eens laten zien?</string>
+    <string name="hide_app_hint">Eenmaal verborgen, kan Moment alleen worden gestart vanaf het toetsenblok van de telefoon, met je geheime startcode.</string>
     <string name="hide_app_hint_current_code">Huidige startcode:</string>
 
     <!-- BACKUP -->
@@ -340,7 +340,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">Welkom bij</string> <!-- TODO: machine translated | EN: Welcome to -->
-    <string name="migration_initial_explaination">Deze versie van Photok introduceert een nieuwe versleutelingsmethode. Om verder te gaan naar je galerij, is een migratie vereist.</string> <!-- TODO: machine translated | EN: This version of Photok introduces a new encryption method. In order to continue to your gallery, there is a migration required. -->
+    <string name="migration_initial_explaination">Deze versie van Moment introduceert een nieuwe versleutelingsmethode. Om verder te gaan naar je galerij, is een migratie vereist.</string> <!-- TODO: machine translated | EN: This version of Moment introduces a new encryption method. In order to continue to your gallery, there is a migration required. -->
     <string name="migration_initial_button">Aan de slag</string> <!-- TODO: machine translated | EN: Get started -->
 
     <string name="migration_initial_stage_backup_checklist">Maak een back-up van je gegevens</string> <!-- TODO: machine translated | EN: Backup your data -->
@@ -368,13 +368,13 @@
 
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">Ontgrendel Photok</string> <!-- TODO: machine translated | EN: Unlock Photok -->
+    <string name="biometric_unlock_title">Ontgrendel Moment</string> <!-- TODO: machine translated | EN: Unlock Moment -->
     <string name="biometric_unlock_subtitle">Verifieer je identiteit om te ontgrendelen</string> <!-- TODO: machine translated | EN: Verify your identity to unlock -->
-    <string name="biometric_unlock_cancel">Gebruik Photok-wachtwoord</string> <!-- TODO: machine translated | EN: Use Photok password -->
+    <string name="biometric_unlock_cancel">Gebruik Moment-wachtwoord</string> <!-- TODO: machine translated | EN: Use Moment password -->
 
     <string name="biometric_unlock_setup_title">Biometrische ontgrendeling inschakelen</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="biometric_unlock_setup_subtitle">Bevestig je identiteit om biometrische ontgrendeling in te schakelen</string> <!-- TODO: machine translated | EN: To enable biometric unlock, confirm your identity -->
-    <string name="biometric_unlock_error">Biometrische ontgrendeling mislukt. Gebruik je Photok-wachtwoord.</string> <!-- TODO: machine translated | EN: Biometric unlock failed. Use your Photok password. -->
+    <string name="biometric_unlock_error">Biometrische ontgrendeling mislukt. Gebruik je Moment-wachtwoord.</string> <!-- TODO: machine translated | EN: Biometric unlock failed. Use your Moment password. -->
     <string name="biometric_unlock_hint_button">Ontgrendelen met biometrie</string> <!-- TODO: machine translated | EN: Unlock with biometrics -->
 
     <!-- Sorting -->
@@ -398,8 +398,8 @@
     <string name="video_player_unmute">Dempen opheffen</string> <!-- TODO: machine translated | EN: Unmute -->
 
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">Help Photok verbeteren</string> <!-- TODO: machine translated | EN: Help improve Photok -->
-    <string name="telemetry_sheet_paragraph_1">Photok kan optioneel anonieme gebruiksstatistieken versturen om de app te helpen verbeteren.</string> <!-- TODO: machine translated | EN: Photok can optionally send anonymous usage statistics to help improve the app. -->
+    <string name="telemetry_sheet_title">Help Moment verbeteren</string> <!-- TODO: machine translated | EN: Help improve Moment -->
+    <string name="telemetry_sheet_paragraph_1">Moment kan optioneel anonieme gebruiksstatistieken versturen om de app te helpen verbeteren.</string> <!-- TODO: machine translated | EN: Moment can optionally send anonymous usage statistics to help improve the app. -->
     <string name="telemetry_sheet_paragraph_2">De verwerkte gegevens zijn volledig geanonimiseerd en laten geen conclusies toe over persoonlijke informatie.</string> <!-- TODO: machine translated | EN: The data processed is completely anonymized and does not allow any conclusions to be drawn about personal information. -->
     <string name="telemetry_sheet_paragraph_3">Het verzenden van anonieme gebruiksgegevens is optioneel en kan op elk moment worden uitgeschakeld in de instellingen.</string> <!-- TODO: machine translated | EN: Sending anonymous usage data is optional and can be turned off at any time in the settings. -->
     <string name="telemetry_learn_more">Meer informatie</string> <!-- TODO: machine translated | EN: Learn more -->
@@ -417,7 +417,7 @@
     <string name="onboarding_password_subtitle">Onthoud je wachtwoord en bewaar het goed. Het kan niet worden hersteld.</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">Bevestig wachtwoord</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">Ontgrendel met één aanraking</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">Ontgrendel Photok met je vingerafdruk in plaats van je wachtwoord te typen.</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">Ontgrendel Moment met je vingerafdruk in plaats van je wachtwoord te typen.</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">Biometrische ontgrendeling inschakelen</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">Niet nu</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">Gebruik 12 woorden</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
