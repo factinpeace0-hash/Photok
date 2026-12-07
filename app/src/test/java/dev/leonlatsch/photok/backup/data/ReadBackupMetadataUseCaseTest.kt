@@ -84,14 +84,14 @@ class ReadBackupMetadataUseCaseTest {
         )
 
         assertTrue(metaData is BackupMetaData.V7)
-        metaData as BackupMetaData.V7
-        assertEquals(7, metaData.backupVersion)
-        assertEquals(4, metaData.photoCount)
-        assertEquals(2, metaData.videoCount)
-        assertEquals(3, metaData.albumCount)
-        assertEquals(987654L, metaData.requiredBytes)
-        assertTrue(metaData.photos.isEmpty())
-        assertTrue(metaData.albums.isEmpty())
+        val cloudMetadata = metaData as BackupMetaData.V7
+        assertEquals(7, cloudMetadata.backupVersion)
+        assertEquals(4, cloudMetadata.photoCount)
+        assertEquals(2, cloudMetadata.videoCount)
+        assertEquals(3, cloudMetadata.albumCount)
+        assertEquals(987654L, cloudMetadata.requiredBytes)
+        assertTrue(cloudMetadata.photos.isEmpty())
+        assertTrue(cloudMetadata.albums.isEmpty())
     }
 
     @Test
