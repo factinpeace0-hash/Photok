@@ -51,11 +51,14 @@ class ValidateBackupUseCase @Inject constructor(
                 return@withContext Result.failure(BackupValidationError.NoMetaData())
             }
 
-            val hasDeclaredFiles = when (metaData) {
-                is BackupMetaData.V7 -> metaData.photoCount + metaData.videoCount > 0
-                else -> metaData.photos.isNotEmpty()
+            val containsMediaFiles = containsBackupFiles(uri)
+            val hasNoFiles = when (metaData) {
+                is BackupMetaData.V7 ->
+                    metaData.photoCount + metaData.videoCount <= 0 || !containsMediaFiles
+                else ->
+                    metaData.photos.isEmpty() && !containsMediaFiles
             }
-            if (!hasDeclaredFiles || !containsBackupFiles(uri)) {
+            if (hasNoFiles) {
                 return@withContext Result.failure(BackupValidationError.NoBackupFiles())
             }
 
