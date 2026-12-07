@@ -113,6 +113,12 @@ class GoogleDriveResumableUploader @Inject constructor() {
         downloadBackupFileById(accessToken, fileId, destination)
     }
 
+    suspend fun downloadBackupSnapshot(
+        accessToken: String,
+        driveFileId: String,
+        destination: File,
+    ): File = downloadBackupFileById(accessToken, driveFileId, destination)
+
     /**
      * Downloads the latest snapshot and its immutable ancestors, then reconstructs a normal
      * V7 ZIP archive. Existing restore code therefore continues to consume a regular archive.
