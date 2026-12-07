@@ -17,7 +17,14 @@
 package dev.leonlatsch.photok.backup.drive
 
 import android.app.Application
+import com.google.gson.Gson
+import dev.leonlatsch.photok.backup.data.BackupMetaData
 import dev.leonlatsch.photok.backup.domain.BackupStrategyImpl
+import dev.leonlatsch.photok.backup.domain.DumpDatabaseUseCase
+import dev.leonlatsch.photok.backup.domain.ReadCloudBackupManifestUseCase
+import dev.leonlatsch.photok.encryption.domain.SessionRepository
+import dev.leonlatsch.photok.encryption.domain.crypto.CryptoEngine
+import dev.leonlatsch.photok.encryption.domain.models.VaultSession
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
 import dev.leonlatsch.photok.model.database.entity.internalFileName
 import kotlinx.coroutines.Dispatchers
@@ -25,21 +32,24 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.util.zip.Deflater
+import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Builds a normal Photok V6 archive in app-private persistent storage.
- *
- * Media payloads remain in the vault's existing encrypted format. The V6 manifest retains
- * photo metadata, album definitions and album-to-photo links. For selected backups only the
- * selected photo records and their album links are included.
+ * Builds a cloud-only V7 archive. The plaintext header contains only unlock parameters and
+ * aggregate counts. The complete logical manifest is encrypted with the active vault key.
+ * Regular local V6 backups are deliberately unchanged.
  */
 @Singleton
 class CloudBackupArchiveBuilder @Inject constructor(
     private val app: Application,
     private val photoRepository: PhotoRepository,
+    private val dumpDatabaseUseCase: DumpDatabaseUseCase,
+    private val gson: Gson,
+    private val sessionRepository: SessionRepository,
+    private val cryptoEngine: CryptoEngine,
     private val backupStrategy: BackupStrategyImpl,
 ) {
 
@@ -52,11 +62,8 @@ class CloudBackupArchiveBuilder @Inject constructor(
         }
 
         val allPhotos = photoRepository.findAllPhotosByImportDateDesc()
-        val photos = if (selectedPhotoUuids == null) {
-            allPhotos
-        } else {
-            allPhotos.filter { it.uuid in selectedPhotoUuids }
-        }
+        val photos = if (selectedPhotoUuids == null) allPhotos
+        else allPhotos.filter { it.uuid in selectedPhotoUuids }
         require(photos.isNotEmpty()) { "There are no files to back up." }
         require(selectedPhotoUuids == null || photos.size == selectedPhotoUuids.size) {
             "Some selected files are no longer available in Photok."
@@ -68,19 +75,57 @@ class CloudBackupArchiveBuilder @Inject constructor(
             "A selected library file is missing from local storage. Restore it before creating a cloud backup."
         }
 
+        val session = sessionRepository.get()
+            ?: throw IOException("Unlock Photok before creating a cloud backup.")
+        val vaultSession = session as? VaultSession
+            ?: throw IOException("The active vault session cannot encrypt a cloud backup.")
+        val manifest = dumpDatabaseUseCase(
+            BackupMetaData.CURRENT_BACKUP_VERSION,
+            selectedPhotoUuids,
+        ) as? BackupMetaData.V6 ?: throw IOException("Could not prepare the cloud backup manifest.")
+
         val directory = File(app.filesDir, BACKUP_DIRECTORY)
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create the temporary backup directory.")
         }
         val archive = File(directory, GoogleDriveResumableUploader.BACKUP_FILE_NAME)
+        val encryptedManifest = File(directory, ENCRYPTED_MANIFEST_TEMP_FILE)
+        encryptedManifest.delete()
 
         try {
-            ZipOutputStream(archive.outputStream().buffered(128 * 1024)).use { zip ->
-                // Vault files are already encrypted; recompressing them only wastes CPU.
-                zip.setLevel(Deflater.NO_COMPRESSION)
+            val encryptedOutput = cryptoEngine.createEncryptStream(
+                encryptedManifest.outputStream().buffered(128 * 1024),
+                vaultSession,
+            ) ?: throw IOException("Could not initialize manifest encryption.")
+            encryptedOutput.use { output ->
+                output.write(gson.toJson(manifest).toByteArray(Charsets.UTF_8))
+            }
+            if (!encryptedManifest.isFile || encryptedManifest.length() <= 0L) {
+                throw IOException("The encrypted backup manifest is empty.")
+            }
 
-                backupStrategy.createMetaFileInBackup(zip, selectedPhotoUuids)
-                    .getOrElse { throw IOException("Could not write the backup manifest.", it) }
+            val header = BackupMetaData.V7(
+                createdAt = manifest.createdAt,
+                backupVersion = BackupMetaData.CLOUD_BACKUP_VERSION,
+                wrappedVMK = manifest.wrappedVMK,
+                params = manifest.params,
+                photoCount = manifest.photos.count { !it.type.isVideo },
+                videoCount = manifest.photos.count { it.type.isVideo },
+                albumCount = manifest.albums.size,
+                requiredBytes = manifest.photos.sumOf { it.size.coerceAtLeast(0L) },
+            )
+
+            ZipOutputStream(archive.outputStream().buffered(128 * 1024)).use { zip ->
+                zip.setLevel(Deflater.NO_COMPRESSION)
+                zip.putNextEntry(ZipEntry(BackupMetaData.FILE_NAME))
+                zip.write(gson.toJson(header).toByteArray(Charsets.UTF_8))
+                zip.closeEntry()
+
+                zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME))
+                encryptedManifest.inputStream().buffered(128 * 1024).use { input ->
+                    input.copyTo(zip, 128 * 1024)
+                }
+                zip.closeEntry()
 
                 photos.forEachIndexed { index, photo ->
                     backupStrategy.writePhotoToBackup(photo, zip)
@@ -96,10 +141,13 @@ class CloudBackupArchiveBuilder @Inject constructor(
         } catch (error: Exception) {
             archive.delete()
             throw error
+        } finally {
+            encryptedManifest.delete()
         }
     }
 
     companion object {
         private const val BACKUP_DIRECTORY = "drive-backups"
+        private const val ENCRYPTED_MANIFEST_TEMP_FILE = "cloud-manifest-encrypted.tmp"
     }
 }
