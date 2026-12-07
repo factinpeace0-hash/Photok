@@ -53,16 +53,23 @@ class GoogleDriveResumableUploader @Inject constructor() {
         val md5Checksum: String?,
     )
 
+    data class ExistingBackup(
+        val driveFileId: String,
+        val contentFingerprint: String?,
+        val totalBytes: Long,
+        val md5Checksum: String?,
+    )
+
     sealed interface Status {
         data class Incomplete(val nextByte: Long) : Status
         data class Complete(val result: Result) : Status
     }
 
-    suspend fun findExistingBackupFileId(accessToken: String): String? =
+    suspend fun findExistingBackup(accessToken: String): ExistingBackup? =
         withContext(Dispatchers.IO) {
             val query = "name = '$BACKUP_FILE_NAME' and appProperties has { key = 'photokBackup' and value = 'true' } and trashed = false"
             val endpoint = "$DRIVE_FILES_URL?q=${URLEncoder.encode(query, "UTF-8")}" +
-                "&spaces=drive&pageSize=1&orderBy=modifiedTime%20desc&fields=files(id,name)"
+                "&spaces=drive&pageSize=1&orderBy=modifiedTime%20desc&fields=files(id,name,size,md5Checksum,appProperties)"
             val connection = URL(endpoint).openConnection() as HttpURLConnection
             try {
                 connection.requestMethod = "GET"
@@ -72,12 +79,24 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 val code = connection.responseCode
                 if (code !in 200..299) throw httpError(connection, code, "Could not find the existing Photok backup")
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
-                val files = JSONObject(body).optJSONArray("files")
-                files?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() && it != "null" }
+                val file = JSONObject(body).optJSONArray("files")?.optJSONObject(0) ?: return@withContext null
+                val id = file.optString("id").takeIf { it.isNotBlank() && it != "null" }
+                    ?: return@withContext null
+                val properties = file.optJSONObject("appProperties")
+                ExistingBackup(
+                    driveFileId = id,
+                    contentFingerprint = properties?.optString("contentFingerprint")
+                        ?.takeIf { it.isNotBlank() && it != "null" },
+                    totalBytes = file.optString("size").toLongOrNull() ?: 0L,
+                    md5Checksum = file.optString("md5Checksum").takeIf { it.isNotBlank() && it != "null" },
+                )
             } finally {
                 connection.disconnect()
             }
         }
+
+    suspend fun findExistingBackupFileId(accessToken: String): String? =
+        findExistingBackup(accessToken)?.driveFileId
 
     suspend fun downloadLatestBackup(
         accessToken: String,
@@ -175,6 +194,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         archive: File,
         accessToken: String,
         existingDriveFileId: String? = null,
+        contentFingerprint: String? = null,
     ): Session = withContext(Dispatchers.IO) {
         require(archive.isFile && archive.length() > 0L) { "Backup archive is missing or empty." }
         require(accessToken.isNotBlank()) { "Google authorization is required." }
@@ -201,7 +221,14 @@ class GoogleDriveResumableUploader @Inject constructor() {
             val metadata = JSONObject()
                 .put("name", BACKUP_FILE_NAME)
                 .put("mimeType", ARCHIVE_MIME_TYPE)
-                .put("appProperties", JSONObject().put("photokBackup", "true"))
+                .put(
+                    "appProperties",
+                    JSONObject()
+                        .put("photokBackup", "true")
+                        .apply {
+                            contentFingerprint?.let { put("contentFingerprint", it) }
+                        },
+                )
             val metadataBytes = metadata.toString().toByteArray(Charsets.UTF_8)
             connection.setFixedLengthStreamingMode(metadataBytes.size)
             connection.outputStream.use { it.write(metadataBytes) }
