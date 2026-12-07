@@ -28,6 +28,7 @@ import dev.leonlatsch.photok.encryption.domain.crypto.CryptoEngine
 import dev.leonlatsch.photok.encryption.domain.models.VaultSession
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
 import dev.leonlatsch.photok.model.database.entity.internalFileName
+import dev.leonlatsch.photok.model.database.entity.internalVideoPreviewFileName
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -54,6 +55,72 @@ class CloudBackupArchiveBuilder @Inject constructor(
     private val cryptoEngine: CryptoEngine,
     private val backupStrategy: BackupStrategyImpl,
 ) {
+
+
+    /**
+     * Stable, vault-keyed fingerprint of the selected logical backup and encrypted media.
+     * It intentionally excludes the backup timestamp and ZIP/encryption randomness, allowing
+     * Drive to skip an upload when the library has not changed since the last snapshot.
+     */
+    suspend fun contentFingerprint(selectedPhotoUuids: Set<String>? = null): String =
+        withContext(Dispatchers.IO) {
+            require(selectedPhotoUuids == null || selectedPhotoUuids.isNotEmpty()) {
+                "Select at least one file to back up."
+            }
+            val allPhotos = photoRepository.findAllPhotosByImportDateDesc()
+            val photos = if (selectedPhotoUuids == null) allPhotos
+            else allPhotos.filter { it.uuid in selectedPhotoUuids }
+            require(photos.isNotEmpty()) { "There are no files to back up." }
+            require(selectedPhotoUuids == null || photos.size == selectedPhotoUuids.size) {
+                "Some selected files are no longer available in Photok."
+            }
+            val session = sessionRepository.get()
+                ?: throw IOException("Unlock Photok before creating a cloud backup.")
+            val vaultSession = session as? VaultSession
+                ?: throw IOException("The active vault session cannot fingerprint a cloud backup.")
+            val manifest = dumpDatabaseUseCase(
+                BackupMetaData.CURRENT_BACKUP_VERSION,
+                selectedPhotoUuids,
+            ) as? BackupMetaData.V6
+                ?: throw IOException("Could not prepare the cloud backup manifest.")
+
+            val canonicalManifest = manifest.copy(
+                photos = manifest.photos.sortedBy { it.uuid },
+                albums = manifest.albums.sortedBy { it.uuid },
+                albumPhotoRefs = manifest.albumPhotoRefs.sortedWith(
+                    compareBy({ it.albumUUID }, { it.photoUUID }, { it.linkedAt }),
+                ),
+                createdAt = 0L,
+            )
+            val fingerprintHeader = "Photok cloud snapshot fingerprint v1\u0000".toByteArray(Charsets.UTF_8)
+            val mac = CloudBackupManifestIntegrity.create(vaultSession.vmk, fingerprintHeader)
+            mac.update(gson.toJson(canonicalManifest).toByteArray(Charsets.UTF_8))
+
+            photos.sortedBy { it.uuid }.forEach { photo ->
+                val fileNames = listOf(photo.internalFileName, photo.internalVideoPreviewFileName)
+                fileNames.forEach { fileName ->
+                    val file = app.getFileStreamPath(fileName)
+                    if (!file.isFile) {
+                        if (fileName == photo.internalFileName) {
+                            throw IOException("A library file is missing: ${photo.fileName}")
+                        }
+                        return@forEach
+                    }
+                    mac.update(fileName.toByteArray(Charsets.UTF_8))
+                    mac.update(0)
+                    mac.update(java.nio.ByteBuffer.allocate(Long.SIZE_BYTES).putLong(file.length()).array())
+                    file.inputStream().buffered(128 * 1024).use { input ->
+                        val buffer = ByteArray(128 * 1024)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            mac.update(buffer, 0, count)
+                        }
+                    }
+                }
+            }
+            mac.doFinal().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        }
 
     suspend fun build(
         selectedPhotoUuids: Set<String>? = null,
