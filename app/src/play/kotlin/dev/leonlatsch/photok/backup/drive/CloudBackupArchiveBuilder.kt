@@ -154,12 +154,23 @@ class CloudBackupArchiveBuilder @Inject constructor(
             val decrypted = requireNotNull(
                 cryptoEngine.createDecryptStream(ByteArrayInputStream(encryptedIndex), vaultSession),
             ) { "Could not decrypt the previous cloud backup media index." }
-            InputStreamReader(decrypted, StandardCharsets.UTF_8).use { reader ->
+            val index = InputStreamReader(decrypted, StandardCharsets.UTF_8).use { reader ->
                 gson.fromJson<Map<String, String>>(
                     reader,
                     object : TypeToken<Map<String, String>>() {}.type,
                 ) ?: emptyMap()
             }
+            require(index.size <= MAX_MEDIA_INDEX_ENTRIES) {
+                "The previous cloud backup media index contains too many entries."
+            }
+            require(index.all { (name, fingerprint) ->
+                name.matches(MEDIA_ENTRY_NAME_PATTERN) &&
+                    !name.contains("..") &&
+                    fingerprint.matches(FINGERPRINT_PATTERN)
+            }) {
+                "The previous cloud backup media index contains invalid entries."
+            }
+            index
         }
     }
 
@@ -283,7 +294,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
         }
     }
 
-    private suspend fun selectedPhotos(selectedPhotoUuids: Set<String>?) : List<dev.leonlatsch.photok.model.database.entity.Photo> {
+    private suspend fun selectedPhotos(selectedPhotoUuids: Set<String>?): List<dev.leonlatsch.photok.model.database.entity.Photo> {
         require(selectedPhotoUuids == null || selectedPhotoUuids.isNotEmpty()) {
             "Select at least one file to back up."
         }
@@ -309,7 +320,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
     ): List<Pair<String, File>> {
         return listOf(photo.internalFileName, photo.internalVideoPreviewFileName)
             .map { name -> name to app.getFileStreamPath(name) }
-            .filter { (name, file) -> file.isFile && file.length() >= 0L }
+            .filter { (_, file) -> file.isFile }
             .also { files ->
                 if (files.none { it.first == photo.internalFileName }) {
                     throw IOException("A library file is missing: ${photo.fileName}")
@@ -394,6 +405,9 @@ class CloudBackupArchiveBuilder @Inject constructor(
         private const val ENCRYPTED_INDEX_TEMP_FILE = "cloud-media-index-encrypted.tmp"
         private const val MAX_HEADER_BYTES = 64 * 1024
         private const val MAX_ENCRYPTED_INDEX_BYTES = 64 * 1024 * 1024
+        private const val MAX_MEDIA_INDEX_ENTRIES = 500_000
+        private val MEDIA_ENTRY_NAME_PATTERN = Regex("[A-Za-z0-9._-]{1,256}")
+        private val FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
         private const val MAX_DELTA_GENERATION = 19
         private val FINGERPRINT_DOMAIN =
             "Photok cloud snapshot fingerprint v1\u0000".toByteArray(StandardCharsets.UTF_8)
