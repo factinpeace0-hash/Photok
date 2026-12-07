@@ -47,6 +47,7 @@ class ReadBackupMetadataUseCase @Inject constructor(
                 4 -> gson.fromJson(json, BackupMetaData.V4::class.java)
                 5 -> gson.fromJson(json, BackupMetaData.V5::class.java)
                 6 -> gson.fromJson(json, BackupMetaData.V6::class.java)
+                7 -> gson.fromJson(json, BackupMetaData.V7::class.java)
 
                 else -> throw BackupValidationError.UnsupportedVersion(header.backupVersion)
             }
