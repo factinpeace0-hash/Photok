@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">Pelajari lebih lanjut</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">zxcvbn4j di GitHub</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">zxcvbn oleh Dropbox</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Cara Photok mengenkripsi filemu</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Cara Moment mengenkripsi filemu</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">Buka kunci brankasmu</string>
@@ -171,7 +171,7 @@
     <string name="settings_security_allow_screenshots_summary">Izinkan pengambilan tangkapan layar.</string>
     <string name="settings_security_change_password_summary">Ubah kata sandimu</string>
     <string name="settings_security_biometric_title">Buka Kunci Biometrik</string>
-    <string name="settings_security_biometric_summary">Buka kunci Photok dengan autentikasi biometrik.</string>
+    <string name="settings_security_biometric_summary">Buka kunci Moment dengan autentikasi biometrik.</string>
     <string name="settings_security_biometric_not_available">Buka Kunci Biometrik tidak tersedia</string>
     <string name="settings_security_recovery_phrase_title">Frasa Pemulihan</string>
     <string name="settings_security_recovery_phrase_summary">Kelola frasa pemulihanmu.</string>
@@ -183,8 +183,8 @@
     <string name="settings_security_timeout_ten_minute">10 Menit</string>
     <string name="settings_security_timeout_never">Tidak Pernah</string>
     <string name="settings_security_launch_code_title">Kode Rahasia Peluncuran</string>
-    <string name="settings_security_launch_code_summary">Kode rahasia untuk meluncurkan Photok dari aplikasi dialer ponselmu.</string>
-    <string name="settings_security_launch_code_message">Masukkan *#*#[kodemu]#*#* di aplikasi dialer ponselmu untuk meluncurkan Photok.</string>
+    <string name="settings_security_launch_code_summary">Kode rahasia untuk meluncurkan Moment dari aplikasi dialer ponselmu.</string>
+    <string name="settings_security_launch_code_message">Masukkan *#*#[kodemu]#*#* di aplikasi dialer ponselmu untuk meluncurkan Moment.</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="settings_security_hide_app_title">Sembunyikan Aplikasi</string>
@@ -205,25 +205,25 @@
     <string name="settings_other_title">Lainnya</string>
     <string name="settings_other_feedback_title">Masukan</string>
     <string name="settings_other_feedback_summary">Kirim email berisi masukan ke saya</string>
-    <string name="settings_other_feedback_mail_subject">Masukan untuk Photok</string>
-    <string name="settings_other_feedback_mail_body">Tulis masukanmu tentang Photok :)</string>
+    <string name="settings_other_feedback_mail_subject">Masukan untuk Moment</string>
+    <string name="settings_other_feedback_mail_body">Tulis masukanmu tentang Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
 
 
     <string name="settings_other_sourcecode_title">Kode Sumber</string>
-    <string name="settings_other_sourcecode_summary">Berkontribusi pada Photok</string>
+    <string name="settings_other_sourcecode_summary">Berkontribusi pada Moment</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">Kredit</string>
     <string name="settings_other_credits_summary">Kontributor dan kredit</string>
     <string name="settings_other_telemetry_title">Pengumpulan data</string>
     <string name="settings_other_telemetry_summary">Kelola pengumpulan data penggunaan</string>
     <string name="settings_other_about_title">Tentang</string>
-    <string name="settings_other_about_summary">Informasi tentang Photok</string>
+    <string name="settings_other_about_summary">Informasi tentang Moment</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">Kontributor</string>
-    <string name="credits_contributors_hint">Kunjungi Photok di GitHub untuk melihat semua kontributor</string>
+    <string name="credits_contributors_hint">Kunjungi Moment di GitHub untuk melihat semua kontributor</string>
     <string name="credits_icons_title">Ikon</string>
 
     <!-- CHANGE PASSWORD -->
@@ -237,15 +237,15 @@
     <string name="change_password_recovery_phrase_used">Frasa pemulihan telah dipakai — kata sandi lama tidak perlu diperiksa</string>
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">Sembunyikan Photok</string>
-    <string name="hide_app_title_show">Tampilkan Photok</string>
-    <string name="hide_app_status_label">Photok saat ini:</string>
+    <string name="hide_app_title_hide">Sembunyikan Moment</string>
+    <string name="hide_app_title_show">Tampilkan Moment</string>
+    <string name="hide_app_status_label">Moment saat ini:</string>
     <string name="hide_app_status_visible">TERLIHAT</string>
     <string name="hide_app_status_hidden">TERSEMBUNYI</string>
     <string name="hide_app_app_name_stealth">Dialer</string>
-    <string name="hide_app_confirm_hide">Kamu yakin ingin menyembunyikan Photok?</string>
-    <string name="hide_app_confirm_show">Kamu yakin ingin menampilkan Photok lagi?</string>
-    <string name="hide_app_hint">Setelah disembunyikan, Photok hanya bisa dijalankan dari dial pad di aplikasi dialer pada ponselmu, dengan kode rahasia peluncuranmu.</string>
+    <string name="hide_app_confirm_hide">Kamu yakin ingin menyembunyikan Moment?</string>
+    <string name="hide_app_confirm_show">Kamu yakin ingin menampilkan Moment lagi?</string>
+    <string name="hide_app_hint">Setelah disembunyikan, Moment hanya bisa dijalankan dari dial pad di aplikasi dialer pada ponselmu, dengan kode rahasia peluncuranmu.</string>
     <string name="hide_app_hint_current_code">Kode peluncuran saat ini:</string>
 
     <!-- BACKUP -->
@@ -342,7 +342,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">Selamat datang di</string>
-    <string name="migration_initial_explaination">Versi Photok ini memperkenalkan metode enkripsi baru. Untuk melanjutkan ke galerimu, kamu perlu melakukan migrasi ke metode enkripsi ini.</string>
+    <string name="migration_initial_explaination">Versi Moment ini memperkenalkan metode enkripsi baru. Untuk melanjutkan ke galerimu, kamu perlu melakukan migrasi ke metode enkripsi ini.</string>
     <string name="migration_initial_button">Mulai</string>
 
     <string name="migration_initial_stage_backup_checklist">Cadangkan datamu</string>
@@ -369,14 +369,14 @@
     <string name="notification_channel_background_tasks">Tugas Latar Belakang</string>
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">Buka Kunci Photok</string>
+    <string name="biometric_unlock_title">Buka Kunci Moment</string>
     <string name="biometric_unlock_subtitle">Verifikasi identitasmu untuk membuka kunci</string>
-    <string name="biometric_unlock_cancel">Pakai kata sandi Photok</string>
+    <string name="biometric_unlock_cancel">Pakai kata sandi Moment</string>
 
     <string name="biometric_unlock_setup_title">Aktifkan buka kunci biometrik</string>
     <string name="biometric_unlock_setup_subtitle">Konfirmasi identitasmu untuk mengaktifkan buka kunci biometrik</string>
 
-    <string name="biometric_unlock_error">Buka kunci biometrik gagal. Pakai kata sandi Photok kamu.</string>
+    <string name="biometric_unlock_error">Buka kunci biometrik gagal. Pakai kata sandi Moment kamu.</string>
     <string name="biometric_unlock_hint_button">Buka kunci dengan biometrik</string>
 
     <!-- Sorting -->
@@ -400,8 +400,8 @@
     <string name="video_player_unmute">Aktifkan Suara</string>
 
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">Bantu tingkatkan Photok</string>
-    <string name="telemetry_sheet_paragraph_1">Photok bisa mengirim statistik penggunaan anonim untuk membantu meningkatkan aplikasi.</string>
+    <string name="telemetry_sheet_title">Bantu tingkatkan Moment</string>
+    <string name="telemetry_sheet_paragraph_1">Moment bisa mengirim statistik penggunaan anonim untuk membantu meningkatkan aplikasi.</string>
     <string name="telemetry_sheet_paragraph_2">Data yang diproses sepenuhnya dianonimkan dan tidak memungkinkan penarikan kesimpulan apa pun tentang informasi pribadimu.</string>
     <string name="telemetry_sheet_paragraph_3">Mengirim data penggunaan anonim itu bersifat opsional dan bisa dimatikan kapan saja di pengaturan.</string>
     <string name="telemetry_learn_more">Pelajari lebih lanjut</string>
@@ -419,7 +419,7 @@
     <string name="onboarding_password_subtitle">Ingat kata sandimu dan simpan dengan aman. Kata sandi tidak bisa diatur ulang.</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">Konfirmasi kata sandi</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">Buka kunci dengan sentuhan</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">Buka kunci Photok dengan sidik jarimu tanpa mengetik kata sandi.</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">Buka kunci Moment dengan sidik jarimu tanpa mengetik kata sandi.</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">Aktifkan buka kunci biometrik</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">Nanti saja</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">Gunakan 12 kata</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
