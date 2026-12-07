@@ -17,10 +17,12 @@
 package dev.leonlatsch.photok.backup.domain
 
 import android.content.Context
+import android.net.Uri
 import androidx.room.Room
 import com.google.gson.GsonBuilder
 import dev.leonlatsch.photok.backup.data.BackupMetaData
 import dev.leonlatsch.photok.backup.data.ReadBackupMetadataUseCase
+import dev.leonlatsch.photok.backup.domain.ReadCloudBackupManifestUseCase
 import dev.leonlatsch.photok.backup.data.toBackup
 import dev.leonlatsch.photok.encryption.domain.crypto.CbcCryptoEngine
 import dev.leonlatsch.photok.encryption.domain.crypto.KeyGen
@@ -143,6 +145,47 @@ class BackupRoundTripTest {
                 bytes,
             )
         }
+    }
+
+    @Test
+    fun `cloud V7 manifest is encrypted and can be recovered after vault unlock`() = runTest {
+        val manifest = metaData()
+        val encryptedManifest = ByteArrayOutputStream()
+        cryptoEngine.createEncryptStream(encryptedManifest, sourceSession)!!
+            .use { it.write(gson.toJson(manifest).toByteArray()) }
+
+        val archiveBytes = ByteArrayOutputStream()
+        ZipOutputStream(archiveBytes).use { zip ->
+            zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME))
+            zip.write(encryptedManifest.toByteArray())
+            zip.closeEntry()
+        }
+
+        val uri = Uri.parse("content://test/cloud-v7.zip")
+        val mockedIo = mockk<IO>()
+        val mockedZip = mockk<IO.Zip>()
+        every { mockedIo.zip } returns mockedZip
+        every { mockedZip.openZipInput(uri) } answers {
+            ZipInputStream(ByteArrayInputStream(archiveBytes.toByteArray()))
+        }
+
+        val header = BackupMetaData.V7(
+            backupVersion = BackupMetaData.CLOUD_BACKUP_VERSION,
+            wrappedVMK = manifest.wrappedVMK,
+            params = manifest.params,
+            photoCount = manifest.photos.count { !it.type.isVideo },
+            videoCount = manifest.photos.count { it.type.isVideo },
+            albumCount = manifest.albums.size,
+            requiredBytes = manifest.photos.sumOf { it.size.coerceAtLeast(0L) },
+        )
+
+        val restored = ReadCloudBackupManifestUseCase(mockedIo, cryptoEngine, gson)(
+            uri,
+            header,
+            sourceSession,
+        ).getOrThrow()
+
+        assertEquals(manifest, restored)
     }
 
     @Test
