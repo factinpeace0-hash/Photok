@@ -35,6 +35,7 @@ import dev.leonlatsch.photok.backup.domain.RestoreBackupV3
 import dev.leonlatsch.photok.backup.domain.RestoreBackupV4
 import dev.leonlatsch.photok.backup.domain.RestoreBackupV5
 import dev.leonlatsch.photok.backup.domain.RestoreBackupV6
+import dev.leonlatsch.photok.backup.domain.ReadCloudBackupManifestUseCase
 import dev.leonlatsch.photok.backup.domain.RestoreDuplicates
 import dev.leonlatsch.photok.backup.domain.RestoreProgress
 import dev.leonlatsch.photok.backup.domain.RestoreResult
@@ -164,6 +165,7 @@ class RestoreBackupViewModel @AssistedInject constructor(
     @Assisted(RESTORE_BACKUP_URI) private val restoreBackupUri: Uri,
     private val validateBackupUseCase: ValidateBackupUseCase,
     private var unlockBackupUseCase: UnlockBackupUseCase,
+    private val readCloudBackupManifestUseCase: ReadCloudBackupManifestUseCase,
     private val photoRepository: PhotoRepository,
     private val io: IO,
     private val inAppReview: InAppReview,
@@ -370,7 +372,16 @@ class RestoreBackupViewModel @AssistedInject constructor(
                     )
                 }
 
-                restoreBackup(metaData, session)
+                if (metaData is BackupMetaData.V7) {
+                    readCloudBackupManifestUseCase(restoreBackupUri, session)
+                        .onSuccess { manifest -> restoreBackup(manifest, session) }
+                        .onFailure { error ->
+                            Timber.e(error, "Could not unlock the cloud backup manifest")
+                            reopenFailed.value = true
+                        }
+                } else {
+                    restoreBackup(metaData, session)
+                }
             }
             .onFailure {
                 inputs.update { it.copy(unlocking = false, wrongPassword = true) }
@@ -425,6 +436,8 @@ class RestoreBackupViewModel @AssistedInject constructor(
 
             is BackupMetaData.V6 ->
                 runner.run(v6Strategy, metaData, zipInputStream, session, duplicates)
+
+            is BackupMetaData.V7 -> error("Cloud backup V7 must be unlocked before restoring.")
         }
 
         zipInputStream.use { zipInputStream ->
