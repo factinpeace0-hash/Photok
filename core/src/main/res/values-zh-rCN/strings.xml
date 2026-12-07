@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">了解更多</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">GitHub 上的 zxcvbn4j</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">Dropbox 出品的 zxcvbn</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Photok 如何加密你的文件</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Moment 如何加密你的文件</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">解锁你的文件库</string>
@@ -171,7 +171,7 @@
     <string name="settings_security_allow_screenshots_summary">允许截屏。</string>
     <string name="settings_security_change_password_summary">更改你的密码</string>
     <string name="settings_security_biometric_title">生物特征解锁</string>
-    <string name="settings_security_biometric_summary">使用生物识别解锁 Photok</string>
+    <string name="settings_security_biometric_summary">使用生物识别解锁 Moment</string>
     <string name="settings_security_biometric_not_available">生物特征解锁不可用</string>
     <string name="settings_security_recovery_phrase_title">恢复短语</string>
     <string name="settings_security_recovery_phrase_summary">管理恢复短语</string>
@@ -183,8 +183,8 @@
     <string name="settings_security_timeout_ten_minute">10 分钟</string>
     <string name="settings_security_timeout_never">永不</string>
     <string name="settings_security_launch_code_title">秘密启动代码</string>
-    <string name="settings_security_launch_code_summary">从拨号器启动 Photok 的秘密代码</string>
-    <string name="settings_security_launch_code_message">在拨号器中输入 *#*#[your code]#*#* 来启动 Photok</string>
+    <string name="settings_security_launch_code_summary">从拨号器启动 Moment 的秘密代码</string>
+    <string name="settings_security_launch_code_message">在拨号器中输入 *#*#[your code]#*#* 来启动 Moment</string>
     <string name="settings_security_hide_app_title">隐藏应用</string>
     <string name="settings_security_hide_app_summary">在应用抽屉中隐藏应用图标</string>
 
@@ -203,25 +203,25 @@
     <string name="settings_other_title">其他</string>
     <string name="settings_other_feedback_title">反馈</string>
     <string name="settings_other_feedback_summary">给我发送一封带反馈的电子邮件</string>
-    <string name="settings_other_feedback_mail_subject">向 Photok 提供反馈</string>
-    <string name="settings_other_feedback_mail_body">写一则 Photok 的反馈 :)</string>
+    <string name="settings_other_feedback_mail_subject">向 Moment 提供反馈</string>
+    <string name="settings_other_feedback_mail_body">写一则 Moment 的反馈 :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
 
 
     <string name="settings_other_sourcecode_title">源代码</string>
-    <string name="settings_other_sourcecode_summary">给 Photok 作贡献</string>
+    <string name="settings_other_sourcecode_summary">给 Moment 作贡献</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">致谢</string>
     <string name="settings_other_credits_summary">贡献者和致谢</string>
     <string name="settings_other_telemetry_title">数据收集</string>
     <string name="settings_other_telemetry_summary">管理使用情况数据收集</string>
     <string name="settings_other_about_title">关于</string>
-    <string name="settings_other_about_summary">有关 Photok 的信息</string>
+    <string name="settings_other_about_summary">有关 Moment 的信息</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">贡献者</string>
-    <string name="credits_contributors_hint">访问 Github 上的 Photok 代码库查看所有贡献者</string>
+    <string name="credits_contributors_hint">访问 Github 上的 Moment 代码库查看所有贡献者</string>
     <string name="credits_icons_title">图标</string>
 
     <!-- CHANGE PASSWORD -->
@@ -235,15 +235,15 @@
     <string name="change_password_recovery_phrase_used">使用了恢复短语 — 无需检查旧密码</string>
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">隐藏 Photok</string>
-    <string name="hide_app_title_show">显示 Photok</string>
-    <string name="hide_app_status_label">Photok 当前状态：</string>
+    <string name="hide_app_title_hide">隐藏 Moment</string>
+    <string name="hide_app_title_show">显示 Moment</string>
+    <string name="hide_app_status_label">Moment 当前状态：</string>
     <string name="hide_app_status_visible">可见</string>
     <string name="hide_app_status_hidden">隐藏</string>
     <string name="hide_app_app_name_stealth">电话</string>
-    <string name="hide_app_confirm_hide">你真想隐藏 Photok 吗？</string>
-    <string name="hide_app_confirm_show">你想再次显示 Photok 吗？</string>
-    <string name="hide_app_hint">一旦隐藏起来，Photok 只能用你的秘密启动代码从手机拨号器启动。</string>
+    <string name="hide_app_confirm_hide">你真想隐藏 Moment 吗？</string>
+    <string name="hide_app_confirm_show">你想再次显示 Moment 吗？</string>
+    <string name="hide_app_hint">一旦隐藏起来，Moment 只能用你的秘密启动代码从手机拨号器启动。</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="hide_app_hint_current_code">当前启动代码：</string>
@@ -342,7 +342,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">欢迎来到</string>
-    <string name="migration_initial_explaination">此版 Photok 引入新的加密方法。为了继续使用现有图库，需要进行迁移。</string>
+    <string name="migration_initial_explaination">此版 Moment 引入新的加密方法。为了继续使用现有图库，需要进行迁移。</string>
     <string name="migration_initial_button">开始</string>
 
     <string name="migration_initial_stage_backup_checklist">备份数据</string>
@@ -370,13 +370,13 @@
 
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">解锁 Photok</string>
+    <string name="biometric_unlock_title">解锁 Moment</string>
     <string name="biometric_unlock_subtitle">验证身份以解锁</string>
-    <string name="biometric_unlock_cancel">使用 Photok 密码</string>
+    <string name="biometric_unlock_cancel">使用 Moment 密码</string>
 
     <string name="biometric_unlock_setup_title">启用生物特征解锁</string>
     <string name="biometric_unlock_setup_subtitle">要启用生物特征解锁，请确认身份</string>
-    <string name="biometric_unlock_error">生物特征解锁失败了。请使用 Photok 密码。</string>
+    <string name="biometric_unlock_error">生物特征解锁失败了。请使用 Moment 密码。</string>
     <string name="biometric_unlock_hint_button">用生物特征解锁</string>
 
     <!-- Sorting -->
@@ -400,8 +400,8 @@
     <string name="video_player_unmute">取消静音</string>
 
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">帮助改进 Photok</string>
-    <string name="telemetry_sheet_paragraph_1">Photok 可以可选地发送匿名的使用统计数据帮助改进应用。</string>
+    <string name="telemetry_sheet_title">帮助改进 Moment</string>
+    <string name="telemetry_sheet_paragraph_1">Moment 可以可选地发送匿名的使用统计数据帮助改进应用。</string>
     <string name="telemetry_sheet_paragraph_2">所处理的数据完全匿名不允许得出任何有关个人数据的结论。</string>
     <string name="telemetry_sheet_paragraph_3">发送匿名的使用情况数据是可选的，可随时在设置中关闭。</string>
     <string name="telemetry_learn_more">了解更多</string>
@@ -419,7 +419,7 @@
     <string name="onboarding_password_subtitle">记住你的密码并妥善保管。密码无法重置。</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">确认密码</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">轻触即可解锁</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">用指纹解锁 Photok，无需输入密码。</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">用指纹解锁 Moment，无需输入密码。</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">启用生物特征解锁</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">以后再说</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">改用 12 个单词</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
