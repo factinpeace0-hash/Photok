@@ -371,6 +371,10 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 .put("name", BACKUP_FILE_NAME)
                 .put("mimeType", ARCHIVE_MIME_TYPE)
                 .put(
+                    "description",
+                    "Encrypted Photok backup snapshot. Earlier snapshots may be required to restore unchanged media; keep them in Google Drive.",
+                )
+                .put(
                     "appProperties",
                     JSONObject()
                         .put("photokBackup", "true")
