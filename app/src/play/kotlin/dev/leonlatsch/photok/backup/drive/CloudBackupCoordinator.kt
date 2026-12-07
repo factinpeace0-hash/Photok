@@ -119,7 +119,7 @@ class CloudBackupCoordinator @Inject constructor(
                 }
                 if (previousSnapshot != null) {
                     try {
-                        uploader.downloadLatestBackupSnapshot(accessToken, previousSnapshot)
+                        uploader.downloadBackupSnapshot(accessToken, existingBackup.driveFileId, previousSnapshot)
                         val previousHeader = archiveBuilder.readSnapshotHeader(previousSnapshot)
                         val previousIndex = archiveBuilder.readMediaIndex(previousSnapshot)
                         if (previousIndex.isNotEmpty() && previousHeader.backupGeneration < MAX_DELTA_GENERATION) {
