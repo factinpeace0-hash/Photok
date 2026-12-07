@@ -99,9 +99,9 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 vaultSession,
             ) ?: throw IOException("Could not initialize manifest encryption.")
             encryptedOutput.use { output ->
-                OutputStreamWriter(output, Charsets.UTF_8).use { writer ->
-                    gson.toJson(manifest, writer)
-                }
+                val writer = OutputStreamWriter(output, Charsets.UTF_8)
+                gson.toJson(manifest, writer)
+                writer.flush()
             }
             if (!encryptedManifest.isFile || encryptedManifest.length() <= 0L) {
                 throw IOException("The encrypted backup manifest is empty.")
