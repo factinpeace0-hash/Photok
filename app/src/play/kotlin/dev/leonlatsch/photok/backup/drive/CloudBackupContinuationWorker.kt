@@ -17,8 +17,14 @@
 package dev.leonlatsch.photok.backup.drive
 
 import android.content.Context
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.pm.ServiceInfo
+import android.os.Build
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.EntryPoint
 import dagger.hilt.InstallIn
@@ -39,7 +45,10 @@ class CloudBackupContinuationWorker(
     params: WorkerParameters,
 ) : CoroutineWorker(appContext, params) {
 
+    override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo()
+
     override suspend fun doWork(): Result {
+        setForeground(createForegroundInfo())
         val dependencies = EntryPointAccessors.fromApplication(
             applicationContext,
             Dependencies::class.java,
@@ -49,6 +58,7 @@ class CloudBackupContinuationWorker(
         return try {
             val token = dependencies.authorization().authorizeInBackground(applicationContext)
             val email = dependencies.authorization().getAccountEmail(token)
+            if (dependencies.checkpointStore().read() == null) return Result.success()
             dependencies.coordinator().resume(token, email)
             Result.success()
         } catch (cancelled: CancellationException) {
@@ -56,10 +66,44 @@ class CloudBackupContinuationWorker(
         } catch (_: AuthorizationNeedsUserActionException) {
             Result.failure()
         } catch (_: IOException) {
-            Result.retry()
+            if (dependencies.checkpointStore().read() == null) Result.success() else Result.retry()
         } catch (_: Exception) {
             Result.retry()
         }
+    }
+
+    private fun createForegroundInfo(): ForegroundInfo {
+        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    NOTIFICATION_CHANNEL_ID,
+                    "Cloud backup",
+                    NotificationManager.IMPORTANCE_LOW,
+                ),
+            )
+        }
+        val notification = NotificationCompat.Builder(applicationContext, NOTIFICATION_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_upload)
+            .setContentTitle("Photok cloud backup")
+            .setContentText("Securely uploading your backup to Google Drive")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .build()
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            ForegroundInfo(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+            )
+        } else {
+            ForegroundInfo(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private companion object {
+        const val NOTIFICATION_CHANNEL_ID = "photok_cloud_backup"
+        const val NOTIFICATION_ID = 7314
     }
 
     @EntryPoint
