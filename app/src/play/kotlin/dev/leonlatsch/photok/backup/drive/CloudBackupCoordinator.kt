@@ -21,6 +21,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import dagger.hilt.android.qualifiers.ApplicationContext
+import android.content.Context
+import java.util.concurrent.TimeUnit
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -58,6 +67,7 @@ class CloudBackupCoordinator @Inject constructor(
     private val archiveBuilder: CloudBackupArchiveBuilder,
     private val uploader: GoogleDriveResumableUploader,
     private val checkpointStore: DriveBackupCheckpointStore,
+    @ApplicationContext private val context: Context,
 ) {
     private val mutex = Mutex()
     private val mutableProgress = MutableStateFlow(CloudBackupProgress())
@@ -98,6 +108,7 @@ class CloudBackupCoordinator @Inject constructor(
                         accountEmail = accountEmail,
                     ),
                 )
+                scheduleBackgroundContinuation()
                 return transfer(session, archive, accessToken)
             } catch (cancelled: CancellationException) {
                 if (checkpointStore.read() == null) uncheckpointedArchive?.delete()
@@ -184,6 +195,37 @@ class CloudBackupCoordinator @Inject constructor(
         if (mutableProgress.value.stage == CloudBackupProgress.Stage.Complete) {
             mutableProgress.value = CloudBackupProgress()
         }
+    }
+
+
+    private fun scheduleBackgroundContinuation() {
+        val request = OneTimeWorkRequestBuilder<CloudBackupContinuationWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build(),
+            )
+            .setInitialDelay(BACKGROUND_CONTINUATION_DELAY_SECONDS, TimeUnit.SECONDS)
+            .setBackoffCriteria(
+                BackoffPolicy.EXPONENTIAL,
+                BACKGROUND_RETRY_DELAY_SECONDS,
+                TimeUnit.SECONDS,
+            )
+            .addTag(BACKGROUND_CONTINUATION_TAG)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            BACKGROUND_CONTINUATION_WORK,
+            ExistingWorkPolicy.KEEP,
+            request,
+        )
+    }
+
+    companion object {
+        private const val BACKGROUND_CONTINUATION_WORK = "photok-drive-backup-continuation"
+        private const val BACKGROUND_CONTINUATION_TAG = "photok-drive-backup"
+        private const val BACKGROUND_CONTINUATION_DELAY_SECONDS = 20L
+        private const val BACKGROUND_RETRY_DELAY_SECONDS = 30L
     }
 
     private suspend fun transfer(
