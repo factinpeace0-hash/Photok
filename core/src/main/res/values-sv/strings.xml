@@ -68,7 +68,7 @@
     <string name="setup_password_crack_time_info_learn_more">Läs mer</string> <!-- TODO: machine translated | EN: Learn more -->
     <string name="setup_password_crack_time_info_link_zxcvbn4j">zxcvbn4j på GitHub</string> <!-- TODO: machine translated | EN: zxcvbn4j on GitHub -->
     <string name="setup_password_crack_time_info_link_zxcvbn">zxcvbn av Dropbox</string> <!-- TODO: machine translated | EN: zxcvbn by Dropbox -->
-    <string name="setup_password_crack_time_info_link_encryption">Så krypterar Photok dina filer</string> <!-- TODO: machine translated | EN: How Photok encrypts your files -->
+    <string name="setup_password_crack_time_info_link_encryption">Så krypterar Moment dina filer</string> <!-- TODO: machine translated | EN: How Moment encrypts your files -->
 
     <!-- UNLOCK -->
     <string name="unlock_title">Lås upp ditt valv</string>
@@ -171,7 +171,7 @@
     <string name="settings_security_allow_screenshots_summary">Tillåt att ta skärmdumpar.</string>
     <string name="settings_security_change_password_summary">Byt ditt lösenord</string>
     <string name="settings_security_biometric_title">Biometrisk upplåsning</string>
-    <string name="settings_security_biometric_summary">Lås upp Photok med biometrisk autentisering.</string>
+    <string name="settings_security_biometric_summary">Lås upp Moment med biometrisk autentisering.</string>
     <string name="settings_security_biometric_not_available">Biometrisk upplåsning är inte tillgänglig</string>
     <string name="settings_security_recovery_phrase_title">Återställningsfras</string>
     <string name="settings_security_recovery_phrase_summary">Hantera din återställningsfras.</string>
@@ -183,8 +183,8 @@
     <string name="settings_security_timeout_ten_minute">10 minuter</string>
     <string name="settings_security_timeout_never">Aldrig</string>
     <string name="settings_security_launch_code_title">Hemlig startkod</string>
-    <string name="settings_security_launch_code_summary">Hemlig kod för att starta Photok från telefonens knappsats.</string>
-    <string name="settings_security_launch_code_message">Ange *#*#[din kod]#*#* i telefonens knappsats för att starta Photok.</string>
+    <string name="settings_security_launch_code_summary">Hemlig kod för att starta Moment från telefonens knappsats.</string>
+    <string name="settings_security_launch_code_message">Ange *#*#[din kod]#*#* i telefonens knappsats för att starta Moment.</string>
     <string name="settings_security_launch_code_prefix">*#*#</string>
     <string name="settings_security_launch_code_suffix">#*#*</string>
     <string name="settings_security_hide_app_title">Dölj app</string>
@@ -205,25 +205,25 @@
     <string name="settings_other_title">Övrigt</string>
     <string name="settings_other_feedback_title">Feedback</string>
     <string name="settings_other_feedback_summary">Skicka ett mejl med feedback</string>
-    <string name="settings_other_feedback_mail_subject">Feedback till Photok</string>
-    <string name="settings_other_feedback_mail_body">Skriv feedback om Photok :)</string>
+    <string name="settings_other_feedback_mail_subject">Feedback till Moment</string>
+    <string name="settings_other_feedback_mail_body">Skriv feedback om Moment :)</string>
     <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
 
 
 
     <string name="settings_other_sourcecode_title">Källkod</string>
-    <string name="settings_other_sourcecode_summary">Bidra till Photok</string>
+    <string name="settings_other_sourcecode_summary">Bidra till Moment</string>
     <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
     <string name="settings_other_credits_title">Tack</string>
     <string name="settings_other_credits_summary">Bidragsgivare och erkännanden</string>
     <string name="settings_other_telemetry_title">Datainsamling</string>
     <string name="settings_other_telemetry_summary">Hantera insamling av användningsdata</string>
     <string name="settings_other_about_title">Om</string>
-    <string name="settings_other_about_summary">Information om Photok</string>
+    <string name="settings_other_about_summary">Information om Moment</string>
 
     <!-- CREDITS -->
     <string name="credits_contributors_title">Bidragsgivare</string>
-    <string name="credits_contributors_hint">Besök Photok på GitHub för att se alla bidragsgivare</string>
+    <string name="credits_contributors_hint">Besök Moment på GitHub för att se alla bidragsgivare</string>
     <string name="credits_icons_title">Ikoner</string>
 
     <!-- CHANGE PASSWORD -->
@@ -237,15 +237,15 @@
     <string name="change_password_recovery_phrase_used">Återställningsfras användes — kontroll av gammalt lösenord behövs inte</string>
 
     <!-- HIDE APP -->
-    <string name="hide_app_title_hide">Dölj Photok</string>
-    <string name="hide_app_title_show">Visa Photok</string>
-    <string name="hide_app_status_label">Photok är just nu:</string>
+    <string name="hide_app_title_hide">Dölj Moment</string>
+    <string name="hide_app_title_show">Visa Moment</string>
+    <string name="hide_app_status_label">Moment är just nu:</string>
     <string name="hide_app_status_visible">SYNLIG</string>
     <string name="hide_app_status_hidden">DOLD</string>
     <string name="hide_app_app_name_stealth">Telefon</string>
-    <string name="hide_app_confirm_hide">Vill du verkligen dölja Photok?</string>
-    <string name="hide_app_confirm_show">Vill du visa Photok igen?</string>
-    <string name="hide_app_hint">När den är dold kan Photok bara startas från telefonens knappsats med din hemliga startkod.</string>
+    <string name="hide_app_confirm_hide">Vill du verkligen dölja Moment?</string>
+    <string name="hide_app_confirm_show">Vill du visa Moment igen?</string>
+    <string name="hide_app_hint">När den är dold kan Moment bara startas från telefonens knappsats med din hemliga startkod.</string>
     <string name="hide_app_hint_current_code">Nuvarande startkod:</string>
 
     <!-- BACKUP -->
@@ -342,7 +342,7 @@
 
     <!-- Migration -->
     <string name="migration_initial_title_welcome">Välkommen till</string>
-    <string name="migration_initial_explaination">Den här versionen av Photok introducerar en ny krypteringsmetod. För att fortsätta till ditt galleri krävs en migrering.</string>
+    <string name="migration_initial_explaination">Den här versionen av Moment introducerar en ny krypteringsmetod. För att fortsätta till ditt galleri krävs en migrering.</string>
     <string name="migration_initial_button">Kom igång</string>
 
     <string name="migration_initial_stage_backup_checklist">Säkerhetskopiera dina data</string>
@@ -370,14 +370,14 @@
 
 
     <!-- Biometric -->
-    <string name="biometric_unlock_title">Lås upp Photok</string>
+    <string name="biometric_unlock_title">Lås upp Moment</string>
     <string name="biometric_unlock_subtitle">Verifiera din identitet för att låsa upp</string>
-    <string name="biometric_unlock_cancel">Använd Photok-lösenord</string>
+    <string name="biometric_unlock_cancel">Använd Moment-lösenord</string>
 
     <string name="biometric_unlock_setup_title">Aktivera biometrisk upplåsning</string>
     <string name="biometric_unlock_setup_subtitle">För att aktivera biometrisk upplåsning, bekräfta din identitet</string>
 
-    <string name="biometric_unlock_error">Biometrisk upplåsning misslyckades. Använd ditt Photok-lösenord.</string>
+    <string name="biometric_unlock_error">Biometrisk upplåsning misslyckades. Använd ditt Moment-lösenord.</string>
     <string name="biometric_unlock_hint_button">Lås upp med biometri</string>
 
     <!-- Sorting -->
@@ -401,8 +401,8 @@
     <string name="video_player_unmute">Ljud på</string>
     
     <!-- Telemetry -->
-    <string name="telemetry_sheet_title">Hjälp till att förbättra Photok</string>
-    <string name="telemetry_sheet_paragraph_1">Om du vill kan Photok skicka anonym användningsstatistik för att förbättra appen.</string>
+    <string name="telemetry_sheet_title">Hjälp till att förbättra Moment</string>
+    <string name="telemetry_sheet_paragraph_1">Om du vill kan Moment skicka anonym användningsstatistik för att förbättra appen.</string>
     <string name="telemetry_sheet_paragraph_2">Den behandlade datan är helt anonymiserad och tillåter inga slutsatser om personlig information.</string>
     <string name="telemetry_sheet_paragraph_3">Att skicka anonym användningsdata är valfritt och kan stängas av när som helst i inställningarna.</string>
     <string name="telemetry_learn_more">Läs mer</string>
@@ -420,7 +420,7 @@
     <string name="onboarding_password_subtitle">Kom ihåg ditt lösenord och förvara det säkert. Det kan inte återställas.</string> <!-- TODO: machine translated | EN: Remember your password and keep it safe. It cannot be reset. -->
     <string name="onboarding_password_confirm_label">Bekräfta lösenord</string> <!-- TODO: machine translated | EN: Confirm password -->
     <string name="onboarding_biometric_title">Lås upp med en beröring</string> <!-- TODO: machine translated | EN: Unlock with a touch -->
-    <string name="onboarding_biometric_subtitle">Lås upp Photok med fingeravtryck i stället för att skriva ditt lösenord.</string> <!-- TODO: machine translated | EN: Unlock Photok with your fingerprint instead of typing your password. -->
+    <string name="onboarding_biometric_subtitle">Lås upp Moment med fingeravtryck i stället för att skriva ditt lösenord.</string> <!-- TODO: machine translated | EN: Unlock Moment with your fingerprint instead of typing your password. -->
     <string name="onboarding_biometric_enable">Aktivera biometrisk upplåsning</string> <!-- TODO: machine translated | EN: Enable biometric unlock -->
     <string name="onboarding_not_now">Inte nu</string> <!-- TODO: machine translated | EN: Not now -->
     <string name="onboarding_recovery_phrase_use_12_words">Använd 12 ord i stället</string> <!-- TODO: machine translated | EN: Use 12 words instead -->
