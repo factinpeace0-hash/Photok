@@ -57,6 +57,9 @@ class DriveBackupCheckpointStore @Inject constructor(
             "The Google Drive upload session URL is invalid."
         }
         require(checkpoint.totalBytes > 0L)
+        require(checkpoint.archive.isFile && checkpoint.archive.length() == checkpoint.totalBytes) {
+            "The backup archive is missing or changed before its resume checkpoint was saved."
+        }
         check(
             preferences.edit().putString(
                 KEY_CHECKPOINT,
@@ -75,7 +78,7 @@ class DriveBackupCheckpointStore @Inject constructor(
 
     fun read(): Checkpoint? {
         val raw = preferences.getString(KEY_CHECKPOINT, null) ?: return null
-        return runCatching {
+        val checkpoint = runCatching {
             val json = JSONObject(raw)
             Checkpoint(
                 archivePath = json.getString("archivePath"),
@@ -84,13 +87,19 @@ class DriveBackupCheckpointStore @Inject constructor(
                 driveFileId = json.optString("driveFileId").takeIf { it.isNotBlank() && it != "null" },
                 accountEmail = json.optString("accountEmail").takeIf { it.isNotBlank() && it != "null" },
             )
-        }.getOrNull()?.takeIf { checkpoint ->
-            isTrustedUploadSessionUri(checkpoint.sessionUri) &&
-                isManagedArchive(checkpoint.archive) &&
-                checkpoint.totalBytes > 0L &&
-                checkpoint.archive.isFile &&
-                checkpoint.archive.length() == checkpoint.totalBytes
+        }.getOrNull()
+        val isValid = checkpoint?.let {
+            isTrustedUploadSessionUri(it.sessionUri) &&
+                isManagedArchive(it.archive) &&
+                it.totalBytes > 0L &&
+                it.archive.isFile &&
+                it.archive.length() == it.totalBytes
+        } == true
+        if (!isValid) {
+            clear(deleteArchive = true)
+            return null
         }
+        return checkpoint
     }
 
     fun clear(deleteArchive: Boolean = true) {
