@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Yeni dosyaları içe aktar</string>
     <string name="import_menu_new_files_description">Galeri\'nizden fotoğraf ve videoları içe aktarın.</string>
     <string name="import_menu_restore_title">Yedeklemeyi geri yükle</string>
-    <string name="import_menu_restore_description">Photok yedeklemesini geri yükleyin. Dosyalar mevcut dosyalarınıza eklenecektir.</string>
+    <string name="import_menu_restore_description">Moment yedeklemesini geri yükleyin. Dosyalar mevcut dosyalarınıza eklenecektir.</string>
     <string name="import_menu_delete_warning">İçe aktarılan dosyalar silinecektir</string>
     <string name="import_menu_album_tooltip"> Dosyalar içe aktarıldıktan sonra \"%s\" konumuna eklenecektir.</string>
 
@@ -299,11 +299,11 @@
     <string name="backup_restore_finished_unknown_error">Bilinmeyen hata</string>
 
     <string name="backup_restore_error_cannot_open_title">Yedekleme açılamıyor</string> 
-    <string name="backup_restore_error_cannot_open_description">Bu dosya açılamadı. Bir Photok yedeklemesi olduğundan ve bu cihazda hâlâ mevcut olduğundan emin olun.</string> 
+    <string name="backup_restore_error_cannot_open_description">Bu dosya açılamadı. Bir Moment yedeklemesi olduğundan ve bu cihazda hâlâ mevcut olduğundan emin olun.</string> 
     <string name="backup_restore_error_no_files_title">Bu yedeklemede fotoğraf yok</string> 
-    <string name="backup_restore_error_no_files_description">Bu arşiv hiçbir Photok dosyası içermiyor, bu yüzden geri yüklenecek bir şey yok.</string>
+    <string name="backup_restore_error_no_files_description">Bu arşiv hiçbir Moment dosyası içermiyor, bu yüzden geri yüklenecek bir şey yok.</string>
     <string name="backup_restore_error_no_metadata_title">Yedekleme eksik</string>
-    <string name="backup_restore_error_no_metadata_description">Bu yedeklemede meta veri yok, bu yüzden Photok içinde ne olduğunu belirleyemiyor.</string>
+    <string name="backup_restore_error_no_metadata_description">Bu yedeklemede meta veri yok, bu yüzden Moment içinde ne olduğunu belirleyemiyor.</string>
     <string name="backup_restore_error_unknown_title">Yedekleme okunamıyor</string>
     <string name="backup_restore_error_unknown_description">Bu yedekleme okunurken bir şeyler ters gitti.</string>
     <string name="backup_restore_duplicates">Kasanızda zaten bulunan fotoğraflar</string> 
@@ -315,7 +315,7 @@
     <string name="backup_restore_error_incomplete_title">Yedekleme dosyası eksik</string> 
     <string name="backup_restore_error_incomplete_description">Bu dosya yarıda kesilmiş, büyük olasılıkla indirme veya kopyalama işlemi yarım kalmış. Dosyayı tekrar aktarmayı deneyin.</string> 
     <string name="backup_restore_error_unsupported_version_title">Yedekleme çok yeni</string> 
-    <string name="backup_restore_error_unsupported_version_description">Bu yedekleme Photok\'un daha yeni bir sürümüyle oluşturulmuş (format %1$d). Geri yüklemek için Photok\'u güncelleyin.</string> 
+    <string name="backup_restore_error_unsupported_version_description">Bu yedekleme Moment\'un daha yeni bir sürümüyle oluşturulmuş (format %1$d). Geri yüklemek için Moment\'u güncelleyin.</string> 
     <string name="backup_restore_finished_added_one">%1$d dosya %2$s içinde eklendi.</string>
     <string name="backup_restore_finished_added">%1$d dosya %2$s içinde eklendi.</string> 
     <string name="backup_restore_finished_albums_one">%1$d albüm geri yüklendi.</string> 
