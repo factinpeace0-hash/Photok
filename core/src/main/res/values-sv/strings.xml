@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Importera nya filer</string>
     <string name="import_menu_new_files_description">Importera foton och videor från ditt galleri.</string>
     <string name="import_menu_restore_title">Återställ en säkerhetskopia</string>
-    <string name="import_menu_restore_description">Återställ en Photok-säkerhetskopia. Filer läggs till bland dina nuvarande filer.</string>
+    <string name="import_menu_restore_description">Återställ en Moment-säkerhetskopia. Filer läggs till bland dina nuvarande filer.</string>
     <string name="import_menu_delete_warning">Importerade filer kommer att raderas</string>
     <string name="import_menu_album_tooltip">Filer läggs till i \"%s\" efter import</string>
 
@@ -300,11 +300,11 @@
     <string name="backup_restore_finished_unknown_error">Okänt fel</string>
 
     <string name="backup_restore_error_cannot_open_title">Säkerhetskopian kan inte öppnas</string>
-    <string name="backup_restore_error_cannot_open_description">Filen kunde inte öppnas. Kontrollera att det är en Photok-säkerhetskopia och att den fortfarande finns på enheten.</string>
+    <string name="backup_restore_error_cannot_open_description">Filen kunde inte öppnas. Kontrollera att det är en Moment-säkerhetskopia och att den fortfarande finns på enheten.</string>
     <string name="backup_restore_error_no_files_title">Inga foton i den här säkerhetskopian</string>
-    <string name="backup_restore_error_no_files_description">Det här arkivet innehåller inga Photok-filer, så det finns inget att återställa.</string>
+    <string name="backup_restore_error_no_files_description">Det här arkivet innehåller inga Moment-filer, så det finns inget att återställa.</string>
     <string name="backup_restore_error_no_metadata_title">Säkerhetskopian är ofullständig</string>
-    <string name="backup_restore_error_no_metadata_description">Den här säkerhetskopian saknar metadata, så Photok kan inte se vad som finns i den.</string>
+    <string name="backup_restore_error_no_metadata_description">Den här säkerhetskopian saknar metadata, så Moment kan inte se vad som finns i den.</string>
     <string name="backup_restore_error_unknown_title">Säkerhetskopian kan inte läsas</string>
     <string name="backup_restore_error_unknown_description">Något gick fel när säkerhetskopian lästes.</string>
     <string name="backup_restore_duplicates">Foton som redan finns i ditt valv</string>
@@ -316,7 +316,7 @@
     <string name="backup_restore_error_incomplete_title">Säkerhetskopian är ofullständig</string>
     <string name="backup_restore_error_incomplete_description">Filen är avbruten, troligen på grund av en avbruten nedladdning eller kopiering. Försök överföra den igen.</string>
     <string name="backup_restore_error_unsupported_version_title">Säkerhetskopian är för ny</string>
-    <string name="backup_restore_error_unsupported_version_description">Den här säkerhetskopian skapades med en nyare version av Photok (format %1$d). Uppdatera Photok för att återställa den.</string>
+    <string name="backup_restore_error_unsupported_version_description">Den här säkerhetskopian skapades med en nyare version av Moment (format %1$d). Uppdatera Moment för att återställa den.</string>
     <string name="backup_restore_finished_added_one">%1$d fil tillagd på %2$s.</string>
     <string name="backup_restore_finished_added">%1$d filer tillagda på %2$s.</string>
     <string name="backup_restore_finished_albums_one">%1$d album återställt.</string>
