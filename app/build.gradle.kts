@@ -37,7 +37,7 @@ android {
     compileSdk = VersionCodes.CINNAMON_BUN
 
     defaultConfig {
-        applicationId = "dev.leonlatsch.photok"
+        applicationId = "com.bistle.moment"
         minSdk = VersionCodes.P
         targetSdk = VersionCodes.CINNAMON_BUN
 
@@ -47,7 +47,7 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
         base {
-            archivesName = "photok-$versionName"
+            archivesName = "moment-$versionName"
         }
     }
 

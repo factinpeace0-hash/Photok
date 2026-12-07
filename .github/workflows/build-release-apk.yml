@@ -1,4 +1,4 @@
-name: Build FOSS Release APK
+name: Build Moment FOSS Release APK
 
 on:
   workflow_dispatch:
@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: photok-release-apk-${{ github.ref }}
+  group: moment-release-apk-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
       - name: Build optimized FOSS release APK
         run: |
           chmod +x ./gradlew
-          BUILD_LOG="$RUNNER_TEMP/photok-release-build.log"
+          BUILD_LOG="$RUNNER_TEMP/moment-release-build.log"
 
           for attempt in 1 2 3; do
             set +e
@@ -117,7 +117,7 @@ jobs:
       - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: Photok-FOSS-Release-APK
+          name: Moment-FOSS-Release-APK
           path: |
             app/build/outputs/apk/foss/release/*.apk
             app/build/outputs/apk/foss/release/*.apk.sha256
