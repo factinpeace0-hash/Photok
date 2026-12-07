@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">استيراد ملفات جديدة</string> <!-- TODO: machine translated | EN: Import new files -->
     <string name="import_menu_new_files_description">استيراد الصور ومقاطع الفيديو من معرض الصور الخاص بك.</string> <!-- TODO: machine translated | EN: Import photos and videos from your gallery. -->
     <string name="import_menu_restore_title">استعادة نسخة احتياطية</string> <!-- TODO: machine translated | EN: Restore a backup -->
-    <string name="import_menu_restore_description">استعادة نسخة احتياطية من Photok. ستتم إضافة الملفات إلى ملفاتك الحالية.</string> <!-- TODO: machine translated | EN: Restore a Photok backup. Files will be added to your current files. -->
+    <string name="import_menu_restore_description">استعادة نسخة احتياطية من Moment. ستتم إضافة الملفات إلى ملفاتك الحالية.</string> <!-- TODO: machine translated | EN: Restore a Moment backup. Files will be added to your current files. -->
     <string name="import_menu_delete_warning">سيتم حذف الملفات المستوردة</string> <!-- TODO: machine translated | EN: Imported files will be deleted -->
     <string name="import_menu_album_tooltip">ستتم إضافة الملفات إلى \"%s\" بعد الاستيراد</string> <!-- TODO: machine translated | EN: Files will be added to \"%s\" after importing -->
 
@@ -299,11 +299,11 @@
     <string name="backup_restore_finished_unknown_error">خطأ غير معروف</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">تعذّر فتح النسخة الاحتياطية</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">تعذّر فتح هذا الملف. تأكد من أنه نسخة احتياطية من Photok وأنه ما زال متوفراً على هذا الجهاز.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">تعذّر فتح هذا الملف. تأكد من أنه نسخة احتياطية من Moment وأنه ما زال متوفراً على هذا الجهاز.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">لا توجد صور في هذه النسخة الاحتياطية</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">لا يحتوي هذا الأرشيف على أي ملفات Photok، لذا لا يوجد ما يمكن استعادته.</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">لا يحتوي هذا الأرشيف على أي ملفات Moment، لذا لا يوجد ما يمكن استعادته.</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">النسخة الاحتياطية غير مكتملة</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">لا تحتوي هذه النسخة الاحتياطية على بيانات وصفية، لذا لا يستطيع Photok معرفة محتواها.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">لا تحتوي هذه النسخة الاحتياطية على بيانات وصفية، لذا لا يستطيع Moment معرفة محتواها.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">تعذّرت قراءة النسخة الاحتياطية</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">حدث خطأ ما أثناء قراءة هذه النسخة الاحتياطية.</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">صور موجودة بالفعل في خزنتك</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -315,7 +315,7 @@
     <string name="backup_restore_error_incomplete_title">ملف النسخة الاحتياطية غير مكتمل</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">هذا الملف مبتور، على الأرجح بسبب تنزيل أو نسخ متوقف. أعد نقله مرة أخرى.</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">النسخة الاحتياطية أحدث من التطبيق</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">أُنشئت هذه النسخة الاحتياطية بإصدار أحدث من Photok (التنسيق %1$d). حدّث Photok لاستعادتها.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">أُنشئت هذه النسخة الاحتياطية بإصدار أحدث من Moment (التنسيق %1$d). حدّث Moment لاستعادتها.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">تمت إضافة %1$d ملف في %2$s.</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">تمت إضافة %1$d ملفات في %2$s.</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">تمت استعادة %1$d ألبوم.</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
