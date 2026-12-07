@@ -101,10 +101,18 @@ class CloudBackupArchiveBuilder @Inject constructor(
                     "The previous cloud backup has an invalid header."
                 }
                 val bytes = zip.readBounded(MAX_HEADER_BYTES)
-                gson.fromJson(
+                val header = gson.fromJson(
                     String(bytes, StandardCharsets.UTF_8),
                     BackupMetaData.V7::class.java,
                 ) ?: throw IOException("The previous cloud backup header is empty.")
+                require(
+                    header.backupVersion == BackupMetaData.CLOUD_BACKUP_VERSION &&
+                        header.backupGeneration in 0..MAX_DELTA_GENERATION &&
+                        (header.baseBackupId == null || header.baseBackupId.matches(DRIVE_FILE_ID_PATTERN)),
+                ) {
+                    "The previous cloud backup snapshot metadata is invalid."
+                }
+                header
             }
         }
 
@@ -413,6 +421,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
         private const val MAX_MEDIA_INDEX_ENTRIES = 500_000
         private val MEDIA_ENTRY_NAME_PATTERN = Regex("[A-Za-z0-9._-]{1,256}")
         private val FINGERPRINT_PATTERN = Regex("[0-9a-f]{64}")
+        private val DRIVE_FILE_ID_PATTERN = Regex("[A-Za-z0-9_-]{10,256}")
         private const val MAX_DELTA_GENERATION = 19
         private val FINGERPRINT_DOMAIN =
             "Photok cloud snapshot fingerprint v1\u0000".toByteArray(StandardCharsets.UTF_8)
