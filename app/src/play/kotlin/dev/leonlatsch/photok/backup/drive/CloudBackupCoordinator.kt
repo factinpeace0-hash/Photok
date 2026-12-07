@@ -31,6 +31,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import android.content.Context
 import java.util.concurrent.TimeUnit
 import java.io.IOException
+import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -110,7 +111,38 @@ class CloudBackupCoordinator @Inject constructor(
                     return unchanged
                 }
 
-                val archive = archiveBuilder.build(selectedPhotoUuids) { completed, total ->
+                var previousMediaFingerprints: Map<String, String> = emptyMap()
+                var baseBackupId: String? = null
+                var backupGeneration = 0
+                val previousSnapshot = existingBackup?.let {
+                    File(context.filesDir, "drive-backups/previous-snapshot.zip")
+                }
+                if (previousSnapshot != null) {
+                    try {
+                        uploader.downloadLatestBackupSnapshot(accessToken, previousSnapshot)
+                        val previousHeader = archiveBuilder.readSnapshotHeader(previousSnapshot)
+                        val previousIndex = archiveBuilder.readMediaIndex(previousSnapshot)
+                        if (previousIndex.isNotEmpty() && previousHeader.backupGeneration < MAX_DELTA_GENERATION) {
+                            previousMediaFingerprints = previousIndex
+                            baseBackupId = existingBackup.driveFileId
+                            backupGeneration = previousHeader.backupGeneration + 1
+                        }
+                    } catch (_: Exception) {
+                        // A missing/legacy/unreadable baseline is safe to replace with a new full snapshot.
+                        previousMediaFingerprints = emptyMap()
+                        baseBackupId = null
+                        backupGeneration = 0
+                    } finally {
+                        previousSnapshot.delete()
+                    }
+                }
+
+                val archive = archiveBuilder.build(
+                    selectedPhotoUuids = selectedPhotoUuids,
+                    previousMediaFingerprints = previousMediaFingerprints,
+                    baseBackupId = baseBackupId,
+                    backupGeneration = backupGeneration,
+                ) { completed, total ->
                     mutableProgress.value = mutableProgress.value.copy(
                         stage = CloudBackupProgress.Stage.Preparing,
                         completedItems = completed,
@@ -118,12 +150,12 @@ class CloudBackupCoordinator @Inject constructor(
                     )
                 }
                 uncheckpointedArchive = archive
-                val targetDriveFileId =
-                    existingDriveFileId ?: existingBackup?.driveFileId
+                // Every delta is an immutable Drive file. Updating the previous file would
+                // destroy the ancestor needed to reconstruct unchanged media during restore.
                 val session = uploader.createSession(
                     archive = archive,
                     accessToken = accessToken,
-                    existingDriveFileId = targetDriveFileId,
+                    existingDriveFileId = null,
                     contentFingerprint = contentFingerprint,
                 )
                 checkpointStore.save(
@@ -255,6 +287,7 @@ class CloudBackupCoordinator @Inject constructor(
         private const val BACKGROUND_CONTINUATION_WORK = "photok-drive-backup-continuation"
         private const val BACKGROUND_CONTINUATION_TAG = "photok-drive-backup"
         private const val BACKGROUND_CONTINUATION_DELAY_SECONDS = 20L
+        private const val MAX_DELTA_GENERATION = 19
         private const val BACKGROUND_RETRY_DELAY_SECONDS = 30L
     }
 
