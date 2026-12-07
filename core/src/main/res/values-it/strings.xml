@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">Importa nuovi file</string>
     <string name="import_menu_new_files_description">Importa foto e video dalla tua galleria.</string>
     <string name="import_menu_restore_title">Ripristina un backup</string>
-    <string name="import_menu_restore_description">Ripristina un backup Photok. I file verranno aggiunti ai tuoi file attuali.</string>
+    <string name="import_menu_restore_description">Ripristina un backup Moment. I file verranno aggiunti ai tuoi file attuali.</string>
     <string name="import_menu_delete_warning">I file importati verranno eliminati</string>
     <string name="import_menu_album_tooltip">I file verranno aggiunti a \"%s\" dopo l\'importazione</string> <!-- TODO: machine translated | EN: Files will be added to \"%s\" after importing -->
 
@@ -300,11 +300,11 @@
     <string name="backup_restore_finished_unknown_error">Errore sconosciuto</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">Impossibile aprire il backup</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">Impossibile aprire questo file. Assicurati che sia un backup Photok e che sia ancora disponibile su questo dispositivo.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">Impossibile aprire questo file. Assicurati che sia un backup Moment e che sia ancora disponibile su questo dispositivo.</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">Nessuna foto in questo backup</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">Questo archivio non contiene file Photok, quindi non c\'è nulla da ripristinare.</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">Questo archivio non contiene file Moment, quindi non c\'è nulla da ripristinare.</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">Il backup è incompleto</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">Questo backup non ha metadati, quindi Photok non può sapere cosa contiene.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">Questo backup non ha metadati, quindi Moment non può sapere cosa contiene.</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">Impossibile leggere il backup</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">Si è verificato un errore durante la lettura di questo backup.</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">Foto già presenti nella tua Safe</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -316,7 +316,7 @@
     <string name="backup_restore_error_incomplete_title">Il file di backup è incompleto</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">Questo file è stato troncato, probabilmente a causa di un download o di una copia interrotti. Prova a trasferirlo di nuovo.</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">Il backup è troppo recente</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">Questo backup è stato creato con una versione più recente di Photok (formato %1$d). Aggiorna Photok per ripristinarlo.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">Questo backup è stato creato con una versione più recente di Moment (formato %1$d). Aggiorna Moment per ripristinarlo.</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">%1$d file aggiunto in %2$s.</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">%1$d file aggiunti in %2$s.</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">%1$d album ripristinato.</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
