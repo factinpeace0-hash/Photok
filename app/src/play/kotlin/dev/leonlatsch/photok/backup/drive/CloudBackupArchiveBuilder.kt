@@ -20,6 +20,7 @@ import android.app.Application
 import com.google.gson.Gson
 import dev.leonlatsch.photok.backup.data.BackupMetaData
 import dev.leonlatsch.photok.backup.domain.BackupStrategyImpl
+import dev.leonlatsch.photok.backup.domain.CloudBackupManifestIntegrity
 import dev.leonlatsch.photok.backup.domain.DumpDatabaseUseCase
 import dev.leonlatsch.photok.backup.domain.ReadCloudBackupManifestUseCase
 import dev.leonlatsch.photok.encryption.domain.SessionRepository
@@ -122,16 +123,29 @@ class CloudBackupArchiveBuilder @Inject constructor(
                 requiredBytes = requiredBytes,
             )
 
+            val headerBytes = gson.toJson(header).toByteArray(Charsets.UTF_8)
+            val manifestMac = CloudBackupManifestIntegrity.create(vaultSession.vmk, headerBytes)
+
             ZipOutputStream(archive.outputStream().buffered(128 * 1024)).use { zip ->
                 zip.setLevel(Deflater.NO_COMPRESSION)
                 zip.putNextEntry(ZipEntry(BackupMetaData.FILE_NAME))
-                zip.write(gson.toJson(header).toByteArray(Charsets.UTF_8))
+                zip.write(headerBytes)
                 zip.closeEntry()
 
                 zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_FILE_NAME))
                 encryptedManifest.inputStream().buffered(128 * 1024).use { input ->
-                    input.copyTo(zip, 128 * 1024)
+                    val buffer = ByteArray(128 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        manifestMac.update(buffer, 0, count)
+                        zip.write(buffer, 0, count)
+                    }
                 }
+                zip.closeEntry()
+
+                zip.putNextEntry(ZipEntry(ReadCloudBackupManifestUseCase.MANIFEST_MAC_FILE_NAME))
+                zip.write(manifestMac.doFinal())
                 zip.closeEntry()
 
                 photos.forEachIndexed { index, photo ->
