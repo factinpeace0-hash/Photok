@@ -91,6 +91,25 @@ class ReadCloudBackupManifestUseCaseTest {
         assertFalse(result.isSuccess)
     }
 
+    @Test
+    fun `rejects a cloud manifest encrypted for a different vault key`() = runTest {
+        val manifest = manifest()
+        val otherSession = VaultSession(SecretKeySpec(ByteArray(32) { (it + 1).toByte() }, "AES"))
+
+        val result = read(manifest, header(manifest), readSession = otherSession)
+
+        assertTrue(result.isFailure)
+    }
+
+    @Test
+    fun `rejects modified encrypted manifest bytes`() = runTest {
+        val manifest = manifest()
+
+        val result = read(manifest, header(manifest), tamperManifest = true)
+
+        assertTrue(result.isFailure)
+    }
+
     private fun manifest() = BackupMetaData.V6(
         photos = listOf(
             PhotoBackup(
@@ -129,6 +148,8 @@ class ReadCloudBackupManifestUseCaseTest {
         manifest: BackupMetaData.V6,
         header: BackupMetaData.V7,
         tamperMac: Boolean = false,
+        tamperManifest: Boolean = false,
+        readSession: VaultSession = session,
     ): Result<BackupMetaData.V6> {
         val encryptedBytes = ByteArrayOutputStream().also { output ->
             val encrypted = requireNotNull(crypto.createEncryptStream(output, session))
@@ -140,6 +161,8 @@ class ReadCloudBackupManifestUseCaseTest {
             update(encryptedBytes)
         }.doFinal()
         if (tamperMac) manifestMac[0] = (manifestMac[0].toInt() xor 0x01).toByte()
+        if (tamperManifest) encryptedBytes[encryptedBytes.lastIndex] =
+            (encryptedBytes.last().toInt() xor 0x01).toByte()
 
         val archive = ByteArrayOutputStream()
         ZipOutputStream(archive).use { zip ->
@@ -161,6 +184,6 @@ class ReadCloudBackupManifestUseCaseTest {
             ZipInputStream(ByteArrayInputStream(archive.toByteArray()))
         }
 
-        return ReadCloudBackupManifestUseCase(io, crypto, gson)(uri, header, session)
+        return ReadCloudBackupManifestUseCase(io, crypto, gson)(uri, header, readSession)
     }
 }
