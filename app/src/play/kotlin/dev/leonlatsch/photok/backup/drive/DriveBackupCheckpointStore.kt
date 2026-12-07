@@ -20,6 +20,7 @@ import android.content.Context
 import dagger.hilt.android.qualifiers.ApplicationContext
 import org.json.JSONObject
 import java.io.File
+import java.net.URI
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,12 +28,15 @@ import javax.inject.Singleton
  * Persists only resumable-transfer metadata. OAuth access tokens are never written to disk.
  *
  * The archive must live in app-private files storage (not cache) until the transfer completes.
+ * The resumable URL is later used with a fresh OAuth token, so it must remain on Google's
+ * HTTPS upload hosts before that token is attached to a request.
  */
 @Singleton
 class DriveBackupCheckpointStore @Inject constructor(
     @ApplicationContext context: Context,
 ) {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val archiveDirectory = File(context.filesDir, BACKUP_DIRECTORY).canonicalFile
 
     data class Checkpoint(
         val archivePath: String,
@@ -46,14 +50,18 @@ class DriveBackupCheckpointStore @Inject constructor(
     }
 
     fun save(checkpoint: Checkpoint) {
-        require(checkpoint.archivePath.isNotBlank())
-        require(checkpoint.sessionUri.startsWith("https://"))
+        require(isManagedArchive(checkpoint.archive)) {
+            "The backup archive must be stored in Photok's private backup directory."
+        }
+        require(isTrustedUploadSessionUri(checkpoint.sessionUri)) {
+            "The Google Drive upload session URL is invalid."
+        }
         require(checkpoint.totalBytes > 0L)
         check(
             preferences.edit().putString(
                 KEY_CHECKPOINT,
                 JSONObject()
-                    .put("archivePath", checkpoint.archivePath)
+                    .put("archivePath", checkpoint.archive.canonicalPath)
                     .put("sessionUri", checkpoint.sessionUri)
                     .put("totalBytes", checkpoint.totalBytes)
                     .put("driveFileId", checkpoint.driveFileId)
@@ -77,7 +85,11 @@ class DriveBackupCheckpointStore @Inject constructor(
                 accountEmail = json.optString("accountEmail").takeIf { it.isNotBlank() && it != "null" },
             )
         }.getOrNull()?.takeIf { checkpoint ->
-            checkpoint.archive.isFile && checkpoint.archive.length() == checkpoint.totalBytes
+            isTrustedUploadSessionUri(checkpoint.sessionUri) &&
+                isManagedArchive(checkpoint.archive) &&
+                checkpoint.totalBytes > 0L &&
+                checkpoint.archive.isFile &&
+                checkpoint.archive.length() == checkpoint.totalBytes
         }
     }
 
@@ -87,8 +99,25 @@ class DriveBackupCheckpointStore @Inject constructor(
         if (cleared && deleteArchive) checkpoint?.archive?.delete()
     }
 
+    private fun isManagedArchive(file: File): Boolean = runCatching {
+        file.canonicalFile.parentFile == archiveDirectory
+    }.getOrDefault(false)
+
+    private fun isTrustedUploadSessionUri(value: String): Boolean = runCatching {
+        val uri = URI(value)
+        val host = uri.host ?: return@runCatching false
+        uri.scheme.equals("https", ignoreCase = true) &&
+            (host.equals(GOOGLE_APIS_HOST, ignoreCase = true) ||
+                host.endsWith(".$GOOGLE_APIS_HOST", ignoreCase = true)) &&
+            uri.userInfo == null &&
+            (uri.port == -1 || uri.port == HTTPS_PORT)
+    }.getOrDefault(false)
+
     companion object {
         private const val PREFERENCES_NAME = "drive_backup_checkpoint"
         private const val KEY_CHECKPOINT = "checkpoint"
+        private const val BACKUP_DIRECTORY = "drive-backups"
+        private const val GOOGLE_APIS_HOST = "googleapis.com"
+        private const val HTTPS_PORT = 443
     }
 }
