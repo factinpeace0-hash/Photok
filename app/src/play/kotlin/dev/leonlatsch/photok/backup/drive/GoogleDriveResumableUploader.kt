@@ -25,6 +25,7 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URI
 import java.net.URLEncoder
 import java.security.MessageDigest
 import javax.inject.Inject
@@ -381,12 +382,17 @@ class GoogleDriveResumableUploader @Inject constructor() {
     }
 
     private fun validateSessionUri(uri: String) {
-        val parsed = runCatching { URL(uri) }.getOrElse {
+        val parsed = runCatching { URI(uri) }.getOrElse {
             throw IOException("Invalid Google Drive upload session.", it)
         }
+        val host = parsed.host
         require(
-            parsed.protocol == "https" &&
-                (parsed.host == "googleapis.com" || parsed.host.endsWith(".googleapis.com")),
+            parsed.scheme.equals("https", ignoreCase = true) &&
+                !host.isNullOrBlank() &&
+                (host.equals("googleapis.com", ignoreCase = true) ||
+                    host.endsWith(".googleapis.com", ignoreCase = true)) &&
+                parsed.userInfo == null &&
+                (parsed.port == -1 || parsed.port == HTTPS_PORT),
         ) {
             "Unexpected Google Drive upload session host."
         }
@@ -412,6 +418,7 @@ class GoogleDriveResumableUploader @Inject constructor() {
         private const val CHUNK_SIZE = 8 * 1024 * 1024
         private const val MAX_STAGNANT_CHUNKS = 3
         private const val CONNECT_TIMEOUT_MS = 30_000
+        private const val HTTPS_PORT = 443
     }
 }
 
