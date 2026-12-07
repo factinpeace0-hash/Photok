@@ -44,6 +44,7 @@ class DriveBackupCheckpointStore @Inject constructor(
         val totalBytes: Long,
         val driveFileId: String?,
         val accountEmail: String?,
+        val contentFingerprint: String? = null,
     ) {
         val archive: File
             get() = File(archivePath)
@@ -69,6 +70,7 @@ class DriveBackupCheckpointStore @Inject constructor(
                     .put("totalBytes", checkpoint.totalBytes)
                     .put("driveFileId", checkpoint.driveFileId)
                     .put("accountEmail", checkpoint.accountEmail)
+                    .put("contentFingerprint", checkpoint.contentFingerprint)
                     .toString(),
             ).commit(),
         ) {
@@ -86,6 +88,7 @@ class DriveBackupCheckpointStore @Inject constructor(
                 totalBytes = json.getLong("totalBytes"),
                 driveFileId = json.optString("driveFileId").takeIf { it.isNotBlank() && it != "null" },
                 accountEmail = json.optString("accountEmail").takeIf { it.isNotBlank() && it != "null" },
+                contentFingerprint = json.optString("contentFingerprint").takeIf { it.isNotBlank() && it != "null" },
             )
         }.getOrNull()
         val isValid = checkpoint?.let {
