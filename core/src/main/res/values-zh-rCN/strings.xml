@@ -97,7 +97,7 @@
     <string name="import_menu_new_files_title">导入新文件</string>
     <string name="import_menu_new_files_description">从图库中导入相片和视频</string>
     <string name="import_menu_restore_title">恢复备份</string>
-    <string name="import_menu_restore_description">恢复 Photok 备份。恢复的文件将被添加至当前文件中。</string>
+    <string name="import_menu_restore_description">恢复 Moment 备份。恢复的文件将被添加至当前文件中。</string>
     <string name="import_menu_delete_warning">导入的文件将被删除</string>
     <string name="import_menu_album_tooltip">导入后文件将被添加到 \"%s\"</string>
 
@@ -300,11 +300,11 @@
     <string name="backup_restore_finished_unknown_error">未知错误</string> <!-- TODO: machine translated | EN: Unknown error -->
 
     <string name="backup_restore_error_cannot_open_title">无法打开备份</string> <!-- TODO: machine translated | EN: Backup can not be opened -->
-    <string name="backup_restore_error_cannot_open_description">无法打开此文件。确认它是 Photok 备份，并且仍在此设备上。</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Photok backup and still available on this device. -->
+    <string name="backup_restore_error_cannot_open_description">无法打开此文件。确认它是 Moment 备份，并且仍在此设备上。</string> <!-- TODO: machine translated | EN: This file could not be opened. Make sure it is a Moment backup and still available on this device. -->
     <string name="backup_restore_error_no_files_title">此备份中没有照片</string> <!-- TODO: machine translated | EN: No photos in this backup -->
-    <string name="backup_restore_error_no_files_description">此归档文件不包含任何 Photok 文件，没有可恢复的内容。</string> <!-- TODO: machine translated | EN: This archive does not contain any Photok files, so there is nothing to restore. -->
+    <string name="backup_restore_error_no_files_description">此归档文件不包含任何 Moment 文件，没有可恢复的内容。</string> <!-- TODO: machine translated | EN: This archive does not contain any Moment files, so there is nothing to restore. -->
     <string name="backup_restore_error_no_metadata_title">备份不完整</string> <!-- TODO: machine translated | EN: Backup is incomplete -->
-    <string name="backup_restore_error_no_metadata_description">此备份没有元数据，Photok 无法得知其中的内容。</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Photok can not tell what is inside it. -->
+    <string name="backup_restore_error_no_metadata_description">此备份没有元数据，Moment 无法得知其中的内容。</string> <!-- TODO: machine translated | EN: This backup has no metadata, so Moment can not tell what is inside it. -->
     <string name="backup_restore_error_unknown_title">无法读取备份</string> <!-- TODO: machine translated | EN: Backup can not be read -->
     <string name="backup_restore_error_unknown_description">读取此备份时出错。</string> <!-- TODO: machine translated | EN: Something went wrong while reading this backup. -->
     <string name="backup_restore_duplicates">保险库中已有的照片</string> <!-- TODO: machine translated | EN: Photos already in your Vault -->
@@ -316,7 +316,7 @@
     <string name="backup_restore_error_incomplete_title">备份文件不完整</string> <!-- TODO: machine translated | EN: Backup file is incomplete -->
     <string name="backup_restore_error_incomplete_description">此文件被截断了，很可能是下载或复制中断导致的。重新传输一次试试。</string> <!-- TODO: machine translated | EN: This file was cut short, most likely by an interrupted download or copy. Try transferring it again. -->
     <string name="backup_restore_error_unsupported_version_title">备份版本过新</string> <!-- TODO: machine translated | EN: Backup is too new -->
-    <string name="backup_restore_error_unsupported_version_description">此备份由更新版本的 Photok 创建（格式 %1$d）。更新 Photok 后才能恢复。</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Photok (format %1$d). Update Photok to restore it. -->
+    <string name="backup_restore_error_unsupported_version_description">此备份由更新版本的 Moment 创建（格式 %1$d）。更新 Moment 后才能恢复。</string> <!-- TODO: machine translated | EN: This backup was created with a newer version of Moment (format %1$d). Update Moment to restore it. -->
     <string name="backup_restore_finished_added_one">已在 %2$s 内添加 %1$d 个文件。</string> <!-- TODO: machine translated | EN: %1$d file added in %2$s. -->
     <string name="backup_restore_finished_added">已在 %2$s 内添加 %1$d 个文件。</string> <!-- TODO: machine translated | EN: %1$d files added in %2$s. -->
     <string name="backup_restore_finished_albums_one">已恢复 %1$d 个相册。</string> <!-- TODO: machine translated | EN: %1$d album restored. -->
