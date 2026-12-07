@@ -22,6 +22,7 @@ import dev.leonlatsch.photok.backup.data.BackupMetaData
 import dev.leonlatsch.photok.encryption.domain.crypto.CryptoEngine
 import dev.leonlatsch.photok.encryption.domain.models.Session
 import dev.leonlatsch.photok.io.IO
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.InputStreamReader
@@ -43,63 +44,63 @@ class ReadCloudBackupManifestUseCase @Inject constructor(
         uri: Uri,
         header: BackupMetaData.V7,
         session: Session,
-    ): Result<BackupMetaData.V6> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                val zip = requireNotNull(io.zip.openZipInput(uri)) {
-                    "Could not open the cloud backup archive."
-                }
-
-                zip.use { stream ->
-                    var entry = stream.nextEntry
-                    while (entry != null) {
-                        if (entry.name == MANIFEST_FILE_NAME) {
-                            val decrypted = requireNotNull(
-                                cryptoEngine.createDecryptStream(stream, session)
-                            ) {
-                                "Could not decrypt the cloud backup manifest."
-                            }
-
-                            return@use decrypted.use { input ->
-                                val metadata = gson.fromJson(
-                                    InputStreamReader(input, StandardCharsets.UTF_8),
-                                    BackupMetaData.V6::class.java,
-                                ) ?: error("The encrypted cloud backup manifest is empty.")
-
-                                require(metadata.backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
-                                    "The cloud backup manifest version is not supported."
-                                }
-                                require(
-                                    metadata.wrappedVMK == header.wrappedVMK &&
-                                        metadata.params == header.params
-                                ) {
-                                    "The cloud backup unlock header does not match its encrypted manifest."
-                                }
-                                require(metadata.photos.isNotEmpty()) {
-                                    "The cloud backup manifest contains no library files."
-                                }
-                                require(metadata.photos.count { !it.type.isVideo } == header.photoCount) {
-                                    "The cloud backup photo count does not match its encrypted manifest."
-                                }
-                                require(metadata.photos.count { it.type.isVideo } == header.videoCount) {
-                                    "The cloud backup video count does not match its encrypted manifest."
-                                }
-                                require(metadata.albums.size == header.albumCount) {
-                                    "The cloud backup album count does not match its encrypted manifest."
-                                }
-                                require(metadata.photos.sumOf { it.size.coerceAtLeast(0L) } == header.requiredBytes) {
-                                    "The cloud backup size does not match its encrypted manifest."
-                                }
-                                metadata
-                            }
-                        }
-                        entry = stream.nextEntry
-                    }
-
-                    error("The encrypted cloud backup manifest is missing.")
-                }
+    ): Result<BackupMetaData.V6> = withContext(Dispatchers.IO) {
+        try {
+            val zip = requireNotNull(io.zip.openZipInput(uri)) {
+                "Could not open the cloud backup archive."
             }
+
+            val metadata = zip.use { stream ->
+                var entry = stream.nextEntry
+                while (entry != null) {
+                    if (entry.name == MANIFEST_FILE_NAME) {
+                        val decrypted = requireNotNull(
+                            cryptoEngine.createDecryptStream(stream, session)
+                        ) {
+                            "Could not decrypt the cloud backup manifest."
+                        }
+
+                        return@use decrypted.use { input ->
+                            val value = gson.fromJson(
+                                InputStreamReader(input, StandardCharsets.UTF_8),
+                                BackupMetaData.V6::class.java,
+                            ) ?: error("The encrypted cloud backup manifest is empty.")
+
+                            require(value.backupVersion == BackupMetaData.CURRENT_BACKUP_VERSION) {
+                                "The cloud backup manifest version is not supported."
+                            }
+                            require(value.wrappedVMK == header.wrappedVMK && value.params == header.params) {
+                                "The cloud backup unlock header does not match its encrypted manifest."
+                            }
+                            require(value.photos.isNotEmpty()) {
+                                "The cloud backup manifest contains no library files."
+                            }
+                            require(value.photos.count { !it.type.isVideo } == header.photoCount) {
+                                "The cloud backup photo count does not match its encrypted manifest."
+                            }
+                            require(value.photos.count { it.type.isVideo } == header.videoCount) {
+                                "The cloud backup video count does not match its encrypted manifest."
+                            }
+                            require(value.albums.size == header.albumCount) {
+                                "The cloud backup album count does not match its encrypted manifest."
+                            }
+                            require(value.photos.sumOf { it.size.coerceAtLeast(0L) } == header.requiredBytes) {
+                                "The cloud backup size does not match its encrypted manifest."
+                            }
+                            value
+                        }
+                    }
+                    entry = stream.nextEntry
+                }
+                error("The encrypted cloud backup manifest is missing.")
+            }
+            Result.success(metadata)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            Result.failure(error)
         }
+    }
 
     companion object {
         const val MANIFEST_FILE_NAME = "manifest.crypt"
