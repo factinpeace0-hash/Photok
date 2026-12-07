@@ -254,8 +254,14 @@ class GoogleDriveResumableUploader @Inject constructor() {
                 "A cloud backup snapshot has an invalid header."
             }
             val bytes = zip.readBounded(MAX_HEADER_BYTES)
-            JSONObject(String(bytes, Charsets.UTF_8))
-                .optString("baseBackupId")
+            val header = JSONObject(String(bytes, Charsets.UTF_8))
+            require(
+                header.optInt("backupVersion") == CLOUD_BACKUP_VERSION &&
+                    header.optInt("backupGeneration") in 0..MAX_BACKUP_GENERATION,
+            ) {
+                "The cloud backup snapshot header is not supported."
+            }
+            header.optString("baseBackupId")
                 .takeIf { it.isNotBlank() && it != "null" }
                 ?.also { id ->
                     require(id.matches(DRIVE_FILE_ID_PATTERN)) {
@@ -590,6 +596,8 @@ class GoogleDriveResumableUploader @Inject constructor() {
         private const val CONNECT_TIMEOUT_MS = 30_000
         private const val HTTPS_PORT = 443
         private const val MAX_BACKUP_CHAIN_DEPTH = 20
+        private const val MAX_BACKUP_GENERATION = 19
+        private const val CLOUD_BACKUP_VERSION = 7
         private const val MAX_HEADER_BYTES = 64 * 1024
         private val DRIVE_FILE_ID_PATTERN = Regex("[A-Za-z0-9_-]{10,256}")
     }
