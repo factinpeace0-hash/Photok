@@ -48,13 +48,21 @@ class CloudBackupContinuationWorker(
     override suspend fun getForegroundInfo(): ForegroundInfo = createForegroundInfo()
 
     override suspend fun doWork(): Result {
-        setForeground(createForegroundInfo())
         val dependencies = EntryPointAccessors.fromApplication(
             applicationContext,
             Dependencies::class.java,
         )
         if (dependencies.checkpointStore().read() == null) return Result.success()
 
+        // The UI owns the first transfer attempt. If it is still active in this process,
+        // leave the unique work queued for a later retry instead of racing its upload.
+        if (dependencies.coordinator().progress.value.stage in setOf(
+                CloudBackupProgress.Stage.Preparing,
+                CloudBackupProgress.Stage.Uploading,
+            )
+        ) return Result.retry()
+
+        setForeground(createForegroundInfo())
         return try {
             val token = dependencies.authorization().authorizeInBackground(applicationContext)
             val email = dependencies.authorization().getAccountEmail(token)
