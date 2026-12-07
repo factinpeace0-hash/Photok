@@ -26,12 +26,15 @@ import com.google.android.gms.common.api.ApiException
 import com.google.android.gms.common.api.Scope
 import com.google.android.gms.tasks.Task
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import javax.inject.Inject
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 /**
  * Requests Drive access only after the user explicitly starts a backup.
@@ -41,6 +44,34 @@ import javax.inject.Inject
  * back to [resultFromIntent].
  */
 class GoogleDriveAuthorization @Inject constructor() {
+
+    /**
+     * Obtains a fresh token without UI for a previously-authorized account.
+     * If Google requires account selection or renewed consent, background work must stop
+     * and let the user resume from the app; no token is persisted.
+     */
+    suspend fun authorizeInBackground(context: Context): String {
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(
+                listOf(
+                    Scope(DRIVE_FILE_SCOPE),
+                    Scope(EMAIL_SCOPE),
+                ),
+            )
+            .build()
+        val result = suspendCancellableCoroutine<AuthorizationResult> { continuation ->
+            Identity.getAuthorizationClient(context).authorize(request)
+                .addOnSuccessListener { value ->
+                    if (continuation.isActive) continuation.resume(value)
+                }
+                .addOnFailureListener { error ->
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+        }
+        if (result.hasResolution()) throw AuthorizationNeedsUserActionException()
+        return result.accessToken?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Google authorization expired. Open Photok to reconnect Google Drive.")
+    }
 
     fun authorize(activity: Activity): Task<AuthorizationResult> {
         val request = AuthorizationRequest.builder()
@@ -83,3 +114,8 @@ class GoogleDriveAuthorization @Inject constructor() {
         private const val USER_INFO_URL = "https://www.googleapis.com/oauth2/v3/userinfo"
     }
 }
+
+
+class AuthorizationNeedsUserActionException : IOException(
+    "Google Drive needs your attention. Open Photok and resume the backup."
+)
