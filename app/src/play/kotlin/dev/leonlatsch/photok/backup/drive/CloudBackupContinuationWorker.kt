@@ -17,7 +17,6 @@
 package dev.leonlatsch.photok.backup.drive
 
 import android.content.Context
-import androidx.hilt.work.HiltWorker
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import dagger.hilt.android.EntryPointAccessors
