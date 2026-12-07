@@ -51,9 +51,12 @@ class ValidateBackupUseCase @Inject constructor(
                 return@withContext Result.failure(BackupValidationError.NoMetaData())
             }
 
+            // V7 carries authenticated-after-unlock aggregate counts in its small header.
+            // Do not stream/decompress the multi-gigabyte media entries just to validate them;
+            // the restore runner reports any missing payload against the decrypted manifest.
             val hasNoFiles = when (metaData) {
                 is BackupMetaData.V7 ->
-                    metaData.photoCount + metaData.videoCount <= 0 || !containsBackupFiles(uri)
+                    metaData.photoCount <= 0 && metaData.videoCount <= 0
                 else ->
                     metaData.photos.isEmpty() && !containsBackupFiles(uri)
             }
