@@ -62,7 +62,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
@@ -91,6 +90,7 @@ import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
+import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.ui.findWindow
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
@@ -219,6 +219,21 @@ fun ImageViewerScreen(
         var entryTransitionCompleted by remember(photoUuid) { mutableStateOf(false) }
         var controlsReady by remember(photoUuid) { mutableStateOf(false) }
         var isFilmstripInteractionActive by remember(photoUuid) { mutableStateOf(false) }
+        var isVideoScrubberInteractionActive by remember(currentItem?.photo?.uuid) {
+            mutableStateOf(false)
+        }
+        var isVideoScrubberExpanded by remember(currentItem?.photo?.uuid) {
+            mutableStateOf(false)
+        }
+
+        LaunchedEffect(isVideoScrubberInteractionActive, isVideoScrubberExpanded) {
+            if (!isVideoScrubberInteractionActive && isVideoScrubberExpanded) {
+                delay(850L)
+                if (!isVideoScrubberInteractionActive) {
+                    isVideoScrubberExpanded = false
+                }
+            }
+        }
 
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
@@ -314,8 +329,8 @@ fun ImageViewerScreen(
         val isCurrentVideo = currentItem is ImageViewerItem.Video
         val morphEligible = !isCurrentVideo || MORPH_FOR_VIDEOS
 
-        // Keep low-resolution thumbnails visible while the user is moving quickly.
-        // Full-resolution decryption/decoding starts only after the selected page settles.
+        // Decode the selected original while the entry morph is running, but keep the
+        // cached thumbnail visible until the morph settles and the original is ready.
         var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
             mutableStateOf<String?>(null)
         }
@@ -323,10 +338,7 @@ fun ImageViewerScreen(
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             fullResolutionPhotoUuid = null
             if (!entryTransitionCompleted) return@LaunchedEffect
-            val targetUuid = currentItem?.photo?.uuid ?: return@LaunchedEffect
-            // Keep the lightweight thumbnail visible throughout the source-to-viewer morph.
-            delay(100L)
-            fullResolutionPhotoUuid = targetUuid
+            fullResolutionPhotoUuid = currentItem?.photo?.uuid
         }
 
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
@@ -567,8 +579,10 @@ fun ImageViewerScreen(
                                 data = EncryptedImageRequestData.Thumbnail(
                                     uuid = item.photo.uuid,
                                     type = item.photo.type,
+                                    priority = EncryptedImageLoadPriority.IMMEDIATE,
                                 ),
                                 placeholder = android.R.color.black,
+                                priority = EncryptedImageLoadPriority.IMMEDIATE,
                             ),
                             contentDescription = null,
                             modifier = Modifier
@@ -660,7 +674,8 @@ fun ImageViewerScreen(
                             when (item) {
                                 is ImageViewerItem.Image -> ImageViewerImagePage(
                                     item = item,
-                                    isCurrentItem = item.photo.uuid == fullResolutionPhotoUuid,
+                                    isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
+                                    showFullResolution = item.photo.uuid == fullResolutionPhotoUuid,
                                     uiState = viewerUiState,
                                     handleUiEvent = handleUiEvent,
                                 )
@@ -672,6 +687,14 @@ fun ImageViewerScreen(
                                     player = player,
                                     uiState = viewerUiState,
                                     handleUiEvent = handleUiEvent,
+                                    isScrubberExpanded = isVideoScrubberExpanded,
+                                    onScrubberInteractionStart = {
+                                        isVideoScrubberExpanded = true
+                                        isVideoScrubberInteractionActive = true
+                                    },
+                                    onScrubberInteractionEnd = {
+                                        isVideoScrubberInteractionActive = false
+                                    },
                                 )
                             }
                         }
@@ -702,6 +725,7 @@ fun ImageViewerScreen(
                             videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,
                             onSeekVideo = { position -> player?.seekTo(position) },
+                            isVideoScrubberExpanded = isVideoScrubberExpanded,
                             keepFilmstripVisible = isFilmstripInteractionActive,
                             onFilmstripInteractionChange = { active ->
                                 isFilmstripInteractionActive = active
@@ -728,24 +752,6 @@ fun ImageViewerScreen(
 
         // Keep native system bars stable. Tying them to the controls invokes Android's
         // slide-in/slide-out animation and changes the insets under the controls.
-        // TEMP DEBUG STATE STRIP: take a screenshot when the bug happens. Remove after diagnosing.
-        Box(modifier = Modifier.fillMaxSize()) {
-            androidx.compose.material3.Text(
-                text = "DBG items=${uiState.items.size} cur=${currentItem?.photo?.uuid?.take(4)} " +
-                    "arg=${photoUuid.take(4)} full=${fullResolutionPhotoUuid?.take(4)}\n" +
-                    "page=${pagerState.currentPage}/${pagerState.settledPage} init=$pagerInitialized " +
-                    "entry=$entryTransitionCompleted ctrl=$controlsReady dismiss=$dismissingViewer\n" +
-                    "player=${exoPlayerState.playbackState} playing=${exoPlayerState.isPlaying} " +
-                    "video=$isCurrentVideo",
-                color = Color.Yellow,
-                fontSize = 9.sp,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(top = 48.dp, start = 4.dp)
-                    .background(Color.Black.copy(alpha = 0.6f)),
-            )
-        }
-
         StatusBarBackground(Color.Black)
         NavigationBarBackground(Color.Black)
         ImageViewerSystemBarsVisibility(visible = true)

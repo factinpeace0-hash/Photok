@@ -40,6 +40,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -134,6 +135,7 @@ fun ImageViewerControls(
     videoPosition: () -> Long = { 0L },
     videoDuration: Long = 0L,
     onSeekVideo: (Long) -> Unit = {},
+    isVideoScrubberExpanded: Boolean = false,
     keepFilmstripVisible: Boolean = false,
     onFilmstripInteractionChange: (Boolean) -> Unit = {},
 ) {
@@ -380,9 +382,11 @@ fun ImageViewerControls(
                             modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp),
                             horizontalArrangement = Arrangement.End,
                         ) {
-                            ViewerControlSurface(isVideo = isVideo,modifier = Modifier.height(26.dp), shape = CircleShape) {
-                                VideoTimePill(position = videoPosition, duration = videoDuration)
-                            }
+                            VideoTimePill(
+                                position = videoPosition,
+                                duration = videoDuration,
+                                isExpanded = isVideoScrubberExpanded,
+                            )
                         }
                     }
                 }
@@ -550,16 +554,57 @@ fun ImageViewerControls(
 }
 
 @Composable
-private fun VideoTimePill(position: () -> Long, duration: Long) {
+private fun VideoTimePill(
+    position: () -> Long,
+    duration: Long,
+    isExpanded: Boolean,
+) {
     val currentPosition = position().coerceIn(0L, duration.coerceAtLeast(0L))
-    Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text = "${currentPosition.toVideoTime()}/${duration.coerceAtLeast(0L).toVideoTime()}",
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-            maxLines = 1,
-        )
+    val scale = remember { Animatable(1f) }
+
+    LaunchedEffect(isExpanded) {
+        if (isExpanded) {
+            scale.animateTo(
+                targetValue = 1.3f,
+                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+            )
+            while (true) {
+                scale.animateTo(
+                    targetValue = 1.285f,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 150f),
+                )
+                scale.animateTo(
+                    targetValue = 1.3f,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 150f),
+                )
+            }
+        } else {
+            scale.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(dampingRatio = 0.86f, stiffness = 480f),
+            )
+        }
+    }
+
+    ViewerControlSurface(
+        isVideo = true,
+        modifier = Modifier
+            .height(26.dp)
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            },
+        shape = CircleShape,
+    ) {
+        Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+            Text(
+                text = "${currentPosition.toVideoTime()}/${duration.coerceAtLeast(0L).toVideoTime()}",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Medium,
+                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                maxLines = 1,
+            )
+        }
     }
 }
 
