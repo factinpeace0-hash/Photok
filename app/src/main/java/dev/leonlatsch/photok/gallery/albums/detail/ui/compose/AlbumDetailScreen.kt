@@ -139,69 +139,74 @@ private fun AlbumDetailScreen(viewModel: AlbumDetailViewModel) {
                 windowInsets = WindowInsets.statusBars,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    AnimatedVisibility(
-                        visible = !isImageViewerOverlayVisible && multiSelectionState.isActive.value.not(),
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            var showSortMenu by remember { mutableStateOf(false) }
+                    var showSortMenu by remember { mutableStateOf(false) }
 
-                            SortingMenuIconButton(
-                                config = SortConfig.Album,
-                                sort = uiState.sort,
-                                onClick = { showSortMenu = true }
-                            )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!isImageViewerOverlayVisible) {
                             SelectionModePill(multiSelectionState)
+                        }
 
-                            SortingMenu(
-                                config = SortConfig.Album,
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                                sort = uiState.sort,
-                                onSortChanged = { viewModel.handleUiEvent(AlbumDetailUiEvent.SortChanged(it)) },
-                            )
+                        AnimatedVisibility(
+                            visible = !isImageViewerOverlayVisible && multiSelectionState.isActive.value.not(),
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                SortingMenuIconButton(
+                                    config = SortConfig.Album,
+                                    sort = uiState.sort,
+                                    onClick = { showSortMenu = true }
+                                )
 
-                            if (uiState.albumId != SpecialAlbums.FAVOURITES_UUID) {
-                                IconButton(onClick = { showMore = true }) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_more),
-                                        contentDescription = stringResource(R.string.common_more)
-                                    )
-                                }
+                                SortingMenu(
+                                    config = SortConfig.Album,
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                    sort = uiState.sort,
+                                    onSortChanged = { viewModel.handleUiEvent(AlbumDetailUiEvent.SortChanged(it)) },
+                                )
 
-                                RoundedDropdownMenu(
-                                    expanded = showMore,
-                                    onDismissRequest = { showMore = false },
-                                    modifier = Modifier.animateContentSize()
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.common_delete)) },
-                                        onClick = {
-                                            showMore = false
-                                            showConfirmDeleteDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_delete),
-                                                contentDescription = stringResource(R.string.common_delete)
-                                            )
-                                        }
-                                    )
+                                if (uiState.albumId != SpecialAlbums.FAVOURITES_UUID) {
+                                    IconButton(onClick = { showMore = true }) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.ic_more),
+                                            contentDescription = stringResource(R.string.common_more)
+                                        )
+                                    }
 
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.common_rename)) },
-                                        onClick = {
-                                            showMore = false
-                                            showRenameDialog = true
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                painter = painterResource(R.drawable.ic_edit),
-                                                contentDescription = stringResource(R.string.common_rename),
-                                            )
-                                        }
-                                    )
+                                    RoundedDropdownMenu(
+                                        expanded = showMore,
+                                        onDismissRequest = { showMore = false },
+                                        modifier = Modifier.animateContentSize()
+                                    ) {
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.common_delete)) },
+                                            onClick = {
+                                                showMore = false
+                                                showConfirmDeleteDialog = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_delete),
+                                                    contentDescription = stringResource(R.string.common_delete)
+                                                )
+                                            }
+                                        )
+
+                                        DropdownMenuItem(
+                                            text = { Text(stringResource(R.string.common_rename)) },
+                                            onClick = {
+                                                showMore = false
+                                                showRenameDialog = true
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.ic_edit),
+                                                    contentDescription = stringResource(R.string.common_rename),
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
