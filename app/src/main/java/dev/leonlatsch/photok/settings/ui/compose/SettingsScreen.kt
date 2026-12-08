@@ -312,7 +312,8 @@ fun SettingsScreen() {
     var showRestoreChoices by rememberSaveable { mutableStateOf(false) }
     var showCreateChoices by rememberSaveable { mutableStateOf(false) }
     var showLocalBackupExport by rememberSaveable { mutableStateOf(false) }
-    var cloudBackupMode by rememberSaveable { mutableStateOf<CloudBackupSheetMode?>(null) }
+    var showCloudBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var cloudBackupMode by rememberSaveable { mutableStateOf(CloudBackupSheetMode.Create) }
 
     val localRestorePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -345,62 +346,66 @@ fun SettingsScreen() {
         )
     }
 
-    if (showRestoreChoices) {
-        SettingsBackupChoiceDialog(
-            title = "Restore backup",
-            description = "Choose where your encrypted Moment backup is stored.",
-            firstLabel = "Restore locally",
-            secondLabel = "Restore from Google",
-            firstIcon = R.drawable.ic_folder,
-            secondIcon = R.drawable.ic_database,
-            firstAccent = Color(0xFF29A8FF),
-            secondAccent = Color(0xFF9B70FF),
-            onFirst = {
-                showRestoreChoices = false
-                localRestorePicker.launch(
-                    arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
-                )
-            },
-            onSecond = {
-                showRestoreChoices = false
-                cloudBackupMode = CloudBackupSheetMode.Restore
-            },
-            onDismiss = { showRestoreChoices = false },
-        )
-    }
+    SettingsBackupChoiceDialog(
+        visible = showRestoreChoices,
+        title = "Restore backup",
+        description = "Choose where your encrypted Moment backup is stored.",
+        firstLabel = "Restore locally",
+        secondLabel = "Restore from Google",
+        firstIcon = R.drawable.ic_folder,
+        secondIcon = R.drawable.ic_database,
+        firstAccent = Color(0xFF29A8FF),
+        secondAccent = Color(0xFF9B70FF),
+        onFirst = {
+            showRestoreChoices = false
+            localRestorePicker.launch(
+                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
+            )
+        },
+        onSecond = {
+            showRestoreChoices = false
+            cloudBackupMode = CloudBackupSheetMode.Restore
+            showCloudBackupDialog = true
+        },
+        onDismiss = { showRestoreChoices = false },
+    )
 
-    if (showCreateChoices) {
-        SettingsBackupChoiceDialog(
-            title = "Create backup",
-            description = "Create a private encrypted copy of your Moment library.",
-            firstLabel = "Create Google Online Backup",
-            secondLabel = "Save encrypted backup in phone",
-            firstIcon = R.drawable.ic_database,
-            secondIcon = R.drawable.ic_folder,
-            firstAccent = Color(0xFF16CFA3),
-            secondAccent = Color(0xFFFF9B45),
-            onFirst = {
-                showCreateChoices = false
-                cloudBackupMode = CloudBackupSheetMode.Create
-            },
-            onSecond = {
-                showCreateChoices = false
-                showLocalBackupExport = true
-            },
-            onDismiss = { showCreateChoices = false },
-        )
-    }
+    SettingsBackupChoiceDialog(
+        visible = showCreateChoices,
+        title = "Create backup",
+        description = "Create a private encrypted copy of your Moment library.",
+        firstLabel = "Create Google Online Backup",
+        secondLabel = "Save encrypted backup in phone",
+        firstIcon = R.drawable.ic_database,
+        secondIcon = R.drawable.ic_folder,
+        firstAccent = Color(0xFF16CFA3),
+        secondAccent = Color(0xFFFF9B45),
+        onFirst = {
+            showCreateChoices = false
+            cloudBackupMode = CloudBackupSheetMode.Create
+            showCloudBackupDialog = true
+        },
+        onSecond = {
+            showCreateChoices = false
+            showLocalBackupExport = true
+        },
+        onDismiss = { showCreateChoices = false },
+    )
 
-    cloudBackupMode?.let { mode ->
-        CloudBackupSheet(mode = mode, onDismissRequest = { cloudBackupMode = null })
-    }
-    if (showLocalBackupExport) {
-        LocalBackupExportDialog(onDismissRequest = { showLocalBackupExport = false })
-    }
+    CloudBackupSheet(
+        visible = showCloudBackupDialog,
+        mode = cloudBackupMode,
+        onDismissRequest = { showCloudBackupDialog = false },
+    )
+    LocalBackupExportDialog(
+        visible = showLocalBackupExport,
+        onDismissRequest = { showLocalBackupExport = false },
+    )
 }
 
 @Composable
 private fun SettingsBackupChoiceDialog(
+    visible: Boolean,
     title: String,
     description: String,
     firstLabel: String,
@@ -413,7 +418,7 @@ private fun SettingsBackupChoiceDialog(
     onSecond: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    GlassPopupDialog(visible = true, onDismissRequest = onDismiss, nativeStyle = true) {
+    GlassPopupDialog(visible = visible, onDismissRequest = onDismiss, nativeStyle = false) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
