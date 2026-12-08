@@ -412,10 +412,11 @@ fun ImageViewerScreen(
         )
         val isCurrentVideo = currentItem is ImageViewerItem.Video
         val morphEligible = !isCurrentVideo || MORPH_FOR_VIDEOS
+        val photoHeroCandidate = currentItem
         val photoHeroSurfaceActive =
             pagerInitialized &&
-                currentItem is ImageViewerItem.Image &&
-                currentItem.photo.uuid == photoUuid &&
+                photoHeroCandidate is ImageViewerItem.Image &&
+                photoHeroCandidate.photo.uuid == photoUuid &&
                 sourceBounds != null &&
                 heroThumbnailReady &&
                 heroAspectRatio > 0f
