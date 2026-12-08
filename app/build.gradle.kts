@@ -287,6 +287,10 @@ dependencies {
     playImplementation("com.google.android.gms:play-services-auth:22.0.0")
     playImplementation("androidx.work:work-runtime-ktx:2.11.0")
 
+    // Google Drive backup is also enabled in the FOSS distribution.
+    fossImplementation("com.google.android.gms:play-services-auth:22.0.0")
+    fossImplementation("androidx.work:work-runtime-ktx:2.11.0")
+
     // Play Review
     playImplementation("com.google.android.play:review:2.0.2")
     playImplementation("com.google.android.play:review-ktx:2.0.2")
