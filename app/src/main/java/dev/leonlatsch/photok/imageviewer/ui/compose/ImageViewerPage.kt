@@ -637,7 +637,7 @@ private fun VideoTransportVolumeButton(
             )
             .semantics { contentDescription = description },
     ) {
-        val unit = size.minDimension / 24f
+        val unit = size.minDimension / 29f
         val speaker = Path().apply {
             moveTo(3f * unit, 9f * unit)
             lineTo(7f * unit, 9f * unit)
@@ -751,7 +751,7 @@ private fun IosVideoScrubber(
 ) {
     val trackThickness by animateFloatAsState(
         targetValue = if (isScrubbing || isExpanded) 10f else 3.5f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = 260f),
         label = "video-seekbar-thickness",
     )
 
@@ -819,22 +819,6 @@ private fun IosVideoScrubber(
             (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
         } else 0f
         val top = (size.height - h) / 2f
-        if (isScrubbing) {
-            val outerGlow = h + 12.dp.toPx()
-            val innerGlow = h + 6.dp.toPx()
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.055f),
-                topLeft = Offset.Zero.copy(y = (size.height - outerGlow) / 2f),
-                size = Size(size.width, outerGlow),
-                cornerRadius = CornerRadius(outerGlow / 2f),
-            )
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.10f),
-                topLeft = Offset.Zero.copy(y = (size.height - innerGlow) / 2f),
-                size = Size(size.width, innerGlow),
-                cornerRadius = CornerRadius(innerGlow / 2f),
-            )
-        }
         drawRoundRect(
             color = Color.White.copy(alpha = 0.34f),
             topLeft = Offset.Zero.copy(y = top),
