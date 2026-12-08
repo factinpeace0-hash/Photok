@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,11 +34,19 @@ import java.util.Locale
 
 @Composable
 fun LocalBackupExportDialog(
+    visible: Boolean,
     onDismissRequest: () -> Unit,
     viewModel: CloudBackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(visible) {
+        if (visible && !isWorking) {
+            saved = false
+            error = null
+        }
+    }
     var isWorking by remember { mutableStateOf(false) }
     var isSaving by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
@@ -85,7 +94,7 @@ fun LocalBackupExportDialog(
     }
 
     GlassPopupDialog(
-        visible = true,
+        visible = visible,
         onDismissRequest = { if (!isWorking) onDismissRequest() },
         nativeStyle = false,
     ) {
