@@ -451,7 +451,7 @@ private fun PhotoGrid(
                     val anchorIndex = photoIndexAt(down.position) ?: return@awaitEachGesture
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val initialSelection = multiSelectionState.selectedItems.toSet()
-                    val shouldSelect = photos[anchorIndex].uuid !in initialSelection
+                    val shouldSelect = displayedPhotos[anchorIndex].uuid !in initialSelection
                     var lastIndex = -1
 
                     fun applyRange(position: Offset) {
