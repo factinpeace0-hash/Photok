@@ -108,15 +108,16 @@ class BiometricUnlockViewModel @Inject constructor(
             return@launch
         }
 
+        val appUnlockWasEnabled = config.biometricAuthenticationEnabled
         val result = runCatching {
             val session = requireNotNull(sessionRepository.get())
-            val alreadyConfigured = vaultService.isSetup(VaultProtectionType.Biometric) ||
-                vaultService.canMigrate(VaultProtectionType.Biometric)
-            if (!alreadyConfigured) {
-                vaultService.create(CreateRequest.Biometric(session, activity))
-            }
+            // Recreate the Keystore-backed wrapper as well as the database record. This
+            // repairs keys invalidated after the device's biometric enrollment changed.
+            vaultService.reset(VaultProtectionType.Biometric)
+            vaultService.create(CreateRequest.Biometric(session, activity))
         }
 
+        config.biometricAuthenticationEnabled = appUnlockWasEnabled && result.isSuccess
         result.onFailure {
             if (it !is UserCanceledBiometricsException) {
                 Dialogs.showLongToast(
