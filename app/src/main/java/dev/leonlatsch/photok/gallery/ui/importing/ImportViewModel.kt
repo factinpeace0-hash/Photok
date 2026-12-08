@@ -120,6 +120,7 @@ class ImportViewModel @Inject constructor(
     override suspend fun processItem(item: Uri) {
         mutableImportProgress.update { it.copy(currentUri = item) }
         var imported = false
+        var failed = false
         try {
             // Resolve the source folder before safeImportPhoto can delete the original URI.
             val sourceAlbumName = photoRepository.getImportSourceAlbumName(item)
@@ -132,6 +133,7 @@ class ImportViewModel @Inject constructor(
             )
             if (photoUUID.isEmpty()) {
                 failuresOccurred = true
+                failed = true
                 return
             }
 
@@ -148,13 +150,14 @@ class ImportViewModel @Inject constructor(
             throw cancelled
         } catch (error: Exception) {
             failuresOccurred = true
+            failed = true
             Timber.e(error, "Could not import media from $item")
         } finally {
             mutableImportProgress.update { progress ->
                 progress.copy(
                     processedCount = (progress.processedCount + 1).coerceAtMost(progress.totalCount),
                     importedCount = (progress.importedCount + if (imported) 1 else 0).coerceAtMost(progress.totalCount),
-                    failuresCount = (progress.failuresCount + if (imported) 0 else 1).coerceAtMost(progress.totalCount),
+                    failuresCount = (progress.failuresCount + if (failed) 1 else 0).coerceAtMost(progress.totalCount),
                 )
             }
         }
