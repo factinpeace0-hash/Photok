@@ -162,6 +162,7 @@ class BiometricVaultProtectionHandler @Inject constructor(
 
     override suspend fun reset() {
         getKeyStore().deleteEntry(WRAPPING_KEY_ALIAS)
+        prefs.edit { remove("wrapped_user_key") }
     }
 }
 
