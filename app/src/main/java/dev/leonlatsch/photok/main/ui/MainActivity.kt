@@ -33,6 +33,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import coil.ImageLoader
 import dagger.hilt.android.AndroidEntryPoint
 import dev.leonlatsch.photok.BuildConfig
+import dev.leonlatsch.photok.gallery.albums.data.EmptyAlbumCleanupWorker
 import dev.leonlatsch.photok.gallery.ui.navigation.GetStartTab
 import dev.leonlatsch.photok.main.ui.navigation.AppNavHost
 import dev.leonlatsch.photok.other.extensions.getBaseApplication
