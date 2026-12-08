@@ -463,7 +463,10 @@ fun BoxScope.ImageViewerVideoPage(
     var adjustmentHideKey by remember(photo.uuid) { mutableIntStateOf(0) }
     var hasMorphedFastForwardIcon by remember(photo.uuid) { mutableStateOf(false) }
 
-    LaunchedEffect(audioManager) {
+    LaunchedEffect(audioManager, isCurrentItem, uiState.inputs.showControls, activeAdjustment) {
+        if (!isCurrentItem || (!uiState.inputs.showControls && activeAdjustment == null)) {
+            return@LaunchedEffect
+        }
         while (true) {
             systemMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             maximumMusicVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
@@ -573,7 +576,9 @@ fun BoxScope.ImageViewerVideoPage(
                                     dragStarted = true
                                     gestureIsVolume = down.position.x >= size.width / 2f
                                     initialValue = if (gestureIsVolume) {
-                                        latestSystemMusicVolume.value.toFloat() / maximumMusicVolume.toFloat()
+                                        val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        systemMusicVolume = currentVolume
+                                        currentVolume.toFloat() / maximumMusicVolume.toFloat()
                                     } else latestVideoBrightness.value
                                     activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
                                     isAdjustmentInteractionActive = true
