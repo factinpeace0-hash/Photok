@@ -77,6 +77,7 @@ import coil.compose.AsyncImage
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.gallery.ui.importing.ImportProgressUiState
+import dev.leonlatsch.photok.gallery.components.SharePasswordComposer
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
@@ -207,11 +208,21 @@ fun ImportProgressOverlay(
                         modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        if (waitingForUnlock) {
+                            SharePasswordComposer(
+                                password = password,
+                                biometricAvailable = biometricAvailable,
+                                onPasswordChanged = onPasswordChanged,
+                                onPasswordSubmit = onPasswordSubmit,
+                                onBiometricUnlock = onBiometricUnlock,
+                            )
+                            Spacer(Modifier.height(9.dp))
+                        }
                         AsyncImage(
                             model = state.currentUri,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(width = 76.dp, height = 132.dp)
+                                .size(width = if (waitingForUnlock) 66.dp else 76.dp, height = if (waitingForUnlock) 86.dp else 132.dp)
                                 .clip(RoundedCornerShape(25.dp))
                                 .background(Color.Black.copy(alpha = 0.28f)),
                             contentScale = ContentScale.Crop,
