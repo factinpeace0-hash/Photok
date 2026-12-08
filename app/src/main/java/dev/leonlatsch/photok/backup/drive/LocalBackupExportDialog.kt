@@ -53,7 +53,7 @@ fun LocalBackupExportDialog(
             error = null
             scope.launch {
                 var archive: File? = null
-                var destinationTouched = false
+                var destinationTouched = true
                 try {
                     val generatedArchive = viewModel.createLocalBackup()
                     archive = generatedArchive
@@ -61,7 +61,6 @@ fun LocalBackupExportDialog(
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(destinationUri, "w")
                             ?: throw IOException("The selected save location could not be opened.")
-                        destinationTouched = true
                         output.buffered(128 * 1024).use { sink ->
                             generatedArchive.inputStream().buffered(128 * 1024).use { source ->
                                 source.copyTo(sink, 128 * 1024)
