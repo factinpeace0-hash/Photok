@@ -22,7 +22,10 @@ import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -51,9 +54,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
@@ -84,11 +89,14 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import dev.leonlatsch.photok.BuildConfig
-import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.databinding.BindingConverters
+import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.backup.ui.ConfirmPasswordDialog
 import dev.leonlatsch.photok.backup.drive.CloudBackupSheet
+import dev.leonlatsch.photok.backup.drive.CloudBackupSheetMode
+import dev.leonlatsch.photok.backup.drive.LocalBackupExportDialog
 import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
@@ -132,11 +140,13 @@ val LocalPreferencesValues: ProvidableCompositionLocal<Map<String, *>> =
 fun createBackupFilename(): String =
     "photok_backup_${BindingConverters.millisToFormattedDateConverter(System.currentTimeMillis())}.zip"
 
+
 @SuppressLint("LocalContextGetResourceValueCall")
 @Composable
 fun SettingsCallbacks(
     viewModel: SettingsViewModel,
     biometricUnlockViewModel: BiometricUnlockViewModel,
+    onOpenBackupOptions: () -> Unit,
 ) {
     val context = LocalContext.current
     val activity = LocalActivity.current as? AppCompatActivity
@@ -146,9 +156,28 @@ fun SettingsCallbacks(
     var showUsageDataSheet by rememberSaveable { mutableStateOf(false) }
     var showRecoveryPhraseSheet by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordSheet by rememberSaveable { mutableStateOf(false) }
-    var showCloudBackupSheet by rememberSaveable { mutableStateOf(false) }
+    var keepRecoveryPhraseSheetMounted by remember { mutableStateOf(false) }
+    var keepChangePasswordSheetMounted by remember { mutableStateOf(false) }
     var showConfirmPasswordDialogForReset by rememberSaveable { mutableStateOf(false) }
     var showBruteforceProtectionSheet by rememberSaveable {mutableStateOf(false) }
+
+    LaunchedEffect(showRecoveryPhraseSheet) {
+        if (showRecoveryPhraseSheet) {
+            keepRecoveryPhraseSheetMounted = true
+        } else if (keepRecoveryPhraseSheetMounted) {
+            delay(250L)
+            keepRecoveryPhraseSheetMounted = false
+        }
+    }
+
+    LaunchedEffect(showChangePasswordSheet) {
+        if (showChangePasswordSheet) {
+            keepChangePasswordSheetMounted = true
+        } else if (keepChangePasswordSheetMounted) {
+            delay(250L)
+            keepChangePasswordSheetMounted = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         activity ?: return@LaunchedEffect
@@ -215,7 +244,7 @@ fun SettingsCallbacks(
         }
 
         viewModel.registerPreferenceCallback(SettingsActionKeys.KEY_ACTION_BACKUP) {
-            showCloudBackupSheet = true
+            onOpenBackupOptions()
             false
         }
 
@@ -266,16 +295,10 @@ fun SettingsCallbacks(
         onDismissRequest = { showUsageDataSheet = false },
     )
 
-    if (showCloudBackupSheet) {
-        CloudBackupSheet(
-            onDismissRequest = { showCloudBackupSheet = false },
-        )
-    }
-
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForReset,
         subtitle = stringResource(R.string.settings_advanced_reset_confirmation),
-        nativeStyle = true,
+        nativeStyle = false,
         onSuccess = {
             viewModel.resetApp()
 
@@ -286,14 +309,16 @@ fun SettingsCallbacks(
         }
     )
 
-    if (showRecoveryPhraseSheet) {
+    if (keepRecoveryPhraseSheetMounted) {
         RecoveryPhraseSheet(
+            visible = showRecoveryPhraseSheet,
             onDismissRequest = { showRecoveryPhraseSheet = false },
         )
     }
 
-    if (showChangePasswordSheet) {
+    if (keepChangePasswordSheetMounted) {
         ChangePasswordSheet(
+            visible = showChangePasswordSheet,
             onDismissRequest = { showChangePasswordSheet = false },
         )
     }
@@ -310,24 +335,188 @@ fun SettingsScreen() {
     val viewModel = hiltViewModel<SettingsViewModel>()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
-
+    val context = LocalContext.current
     val biometricUnlockViewModel = hiltViewModel<BiometricUnlockViewModel>()
     val intruderWarningCount = rememberIntruderWarningCount()
 
-    CompositionLocalProvider(
-        LocalPreferencesValues provides uiState.preferencesValues
-    ) {
+    var showRestoreChoices by rememberSaveable { mutableStateOf(false) }
+    var showCreateChoices by rememberSaveable { mutableStateOf(false) }
+    var showLocalBackupExport by rememberSaveable { mutableStateOf(false) }
+    var showCloudBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var keepLocalBackupExportMounted by remember { mutableStateOf(false) }
+    var keepCloudBackupDialogMounted by remember { mutableStateOf(false) }
+    var cloudBackupMode by rememberSaveable { mutableStateOf(CloudBackupSheetMode.Create) }
+
+    LaunchedEffect(showCloudBackupDialog) {
+        if (showCloudBackupDialog) {
+            keepCloudBackupDialogMounted = true
+        } else if (keepCloudBackupDialogMounted) {
+            delay(190L)
+            keepCloudBackupDialogMounted = false
+        }
+    }
+
+    LaunchedEffect(showLocalBackupExport) {
+        if (showLocalBackupExport) {
+            keepLocalBackupExportMounted = true
+        } else if (keepLocalBackupExportMounted) {
+            delay(190L)
+            keepLocalBackupExportMounted = false
+        }
+    }
+
+    val localRestorePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                )
+            }
+            navigator.navigate(AppRoute.RestoreBackup(uri.toString()))
+        }
+    }
+
+    CompositionLocalProvider(LocalPreferencesValues provides uiState.preferencesValues) {
         SettingsContent(
             uiState = uiState,
             intruderWarningCount = intruderWarningCount,
             handleUiEvent = viewModel::handleUiEvent,
             onOpenDevSettings = { navigator.navigate(AppRoute.DevSettings) },
+            onRestoreBackupClicked = { showRestoreChoices = true },
+            onCreateBackupClicked = { showCreateChoices = true },
             animateInitialItems = true,
         )
-        SettingsCallbacks(viewModel, biometricUnlockViewModel)
+        SettingsCallbacks(
+            viewModel = viewModel,
+            biometricUnlockViewModel = biometricUnlockViewModel,
+            onOpenBackupOptions = { showCreateChoices = true },
+        )
+    }
+
+    SettingsBackupChoiceDialog(
+        visible = showRestoreChoices,
+        title = "Restore backup",
+        description = "Choose where your encrypted Moment backup is stored.",
+        firstLabel = "Restore locally",
+        secondLabel = "Restore from Google",
+        firstIcon = R.drawable.ic_folder,
+        secondIcon = R.drawable.ic_database,
+        firstAccent = Color(0xFF29A8FF),
+        secondAccent = Color(0xFF9B70FF),
+        onFirst = {
+            showRestoreChoices = false
+            localRestorePicker.launch(
+                arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"),
+            )
+        },
+        onSecond = {
+            showRestoreChoices = false
+            cloudBackupMode = CloudBackupSheetMode.Restore
+            showCloudBackupDialog = true
+        },
+        onDismiss = { showRestoreChoices = false },
+    )
+
+    SettingsBackupChoiceDialog(
+        visible = showCreateChoices,
+        title = "Create backup",
+        description = "Create a private encrypted copy of your Moment library.",
+        firstLabel = "Create Google Online Backup",
+        secondLabel = "Save encrypted backup in phone",
+        firstIcon = R.drawable.ic_database,
+        secondIcon = R.drawable.ic_folder,
+        firstAccent = Color(0xFF16CFA3),
+        secondAccent = Color(0xFFFF9B45),
+        onFirst = {
+            showCreateChoices = false
+            cloudBackupMode = CloudBackupSheetMode.Create
+            showCloudBackupDialog = true
+        },
+        onSecond = {
+            showCreateChoices = false
+            showLocalBackupExport = true
+        },
+        onDismiss = { showCreateChoices = false },
+    )
+
+    if (keepCloudBackupDialogMounted) {
+        CloudBackupSheet(
+            visible = showCloudBackupDialog,
+            mode = cloudBackupMode,
+            onDismissRequest = { showCloudBackupDialog = false },
+        )
+    }
+    if (keepLocalBackupExportMounted) {
+        LocalBackupExportDialog(
+            visible = showLocalBackupExport,
+            onDismissRequest = { showLocalBackupExport = false },
+        )
     }
 }
 
+@Composable
+private fun SettingsBackupChoiceDialog(
+    visible: Boolean,
+    title: String,
+    description: String,
+    firstLabel: String,
+    secondLabel: String,
+    firstIcon: Int,
+    secondIcon: Int,
+    firstAccent: Color,
+    secondAccent: Color,
+    onFirst: () -> Unit,
+    onSecond: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GlassPopupDialog(visible = visible, onDismissRequest = onDismiss, nativeStyle = false) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SettingsBackupChoiceAction(firstLabel, firstIcon, firstAccent, onFirst)
+            SettingsBackupChoiceAction(secondLabel, secondIcon, secondAccent, onSecond)
+            GlassPopupActionButton(onClick = onDismiss, modifier = Modifier.fillMaxWidth()) {
+                Text("Cancel")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsBackupChoiceAction(
+    label: String,
+    icon: Int,
+    accent: Color,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        color = accent.copy(alpha = 0.13f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.34f)),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(modifier = Modifier.size(40.dp), shape = RoundedCornerShape(13.dp), color = accent) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painter = painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+                }
+            }
+            Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+        }
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -336,6 +525,8 @@ fun SettingsContent(
     intruderWarningCount: Int,
     handleUiEvent: (SettingsUiEvent) -> Unit,
     onOpenDevSettings: () -> Unit,
+    onRestoreBackupClicked: () -> Unit = {},
+    onCreateBackupClicked: () -> Unit = {},
     animateInitialItems: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -382,6 +573,8 @@ fun SettingsContent(
                 top = contentPadding.calculateTopPadding(),
                 bottom = LocalMainMenuPadding.current.calculateBottomPadding(),
             ),
+            onRestoreBackupClicked = onRestoreBackupClicked,
+            onCreateBackupClicked = onCreateBackupClicked,
             animateInitialItems = animateInitialItems,
         )
     }
@@ -397,17 +590,24 @@ private fun SettingsPreferenceSections(
     scrollBehavior: TopAppBarScrollBehavior,
     listState: LazyListState,
     contentPadding: PaddingValues,
+    onRestoreBackupClicked: () -> Unit,
+    onCreateBackupClicked: () -> Unit,
     animateInitialItems: Boolean,
 ) {
-    val sectionStartIndexes = remember(sections, proFeaturesActive) {
-        var nextIndex = if (proFeaturesActive) 1 else 2
+    val visiblePreferenceCounts = remember(sections) {
         sections.map { section ->
-            nextIndex.also { nextIndex += section.preferences.size + 1 }
+            section.preferences.count { it.key != SettingsActionKeys.KEY_ACTION_BACKUP }
+        }
+    }
+    val sectionStartIndexes = remember(sections, proFeaturesActive, visiblePreferenceCounts) {
+        var nextIndex = if (proFeaturesActive) 3 else 4
+        visiblePreferenceCounts.map { count ->
+            nextIndex.also { nextIndex += count + 1 }
         }
     }
     val footerAnimationIndex = sectionStartIndexes.lastOrNull()?.let { lastIndex ->
-        lastIndex + sections.last().preferences.size + 1
-    } ?: if (proFeaturesActive) 1 else 2
+        lastIndex + visiblePreferenceCounts.last() + 1
+    } ?: if (proFeaturesActive) 3 else 4
 
     LazyColumn(
         state = listState,
@@ -415,9 +615,33 @@ private fun SettingsPreferenceSections(
         contentPadding = contentPadding,
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
     ) {
+        item(key = "restore_backup_action") {
+            FirstLaunchStaggeredItem(index = 1, enabled = animateInitialItems) {
+                SettingsBackupActionCard(
+                    title = "Restore backup",
+                    summary = "Restore an encrypted ZIP or recover from Google Drive",
+                    icon = R.drawable.ic_folder,
+                    accent = Color(0xFF29A8FF),
+                    onClick = onRestoreBackupClicked,
+                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
+                )
+            }
+        }
+        item(key = "create_backup_action") {
+            FirstLaunchStaggeredItem(index = 2, enabled = animateInitialItems) {
+                SettingsBackupActionCard(
+                    title = "Create backup",
+                    summary = "Save an encrypted copy locally or online",
+                    icon = R.drawable.ic_database,
+                    accent = Color(0xFF16CFA3),
+                    onClick = onCreateBackupClicked,
+                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
+                )
+            }
+        }
         if (!proFeaturesActive) {
             item(key = "pro_settings_banner") {
-                FirstLaunchStaggeredItem(index = 1, enabled = animateInitialItems) {
+                FirstLaunchStaggeredItem(index = 3, enabled = animateInitialItems) {
                     ProSettingsBanner(
                         modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
                     )
@@ -437,12 +661,13 @@ private fun SettingsPreferenceSections(
                 PreferenceSectionView(section = section) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(22.dp),
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.48f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
                         tonalElevation = 0.dp,
                     ) {
                         Column {
-                            section.preferences.forEachIndexed { index, preference ->
+                            section.preferences.filterNot { it.key == SettingsActionKeys.KEY_ACTION_BACKUP }.forEachIndexed { index, preference ->
                                 if (index > 0) {
                                     HorizontalDivider(
                                         modifier = Modifier.padding(start = 56.dp, end = 14.dp),
@@ -530,6 +755,41 @@ private fun SettingsPreferenceSections(
 }
 
 @Composable
+private fun SettingsBackupActionCard(
+    title: String,
+    summary: String,
+    icon: Int,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = accent.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
+        tonalElevation = 0.dp,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+            horizontalArrangement = Arrangement.spacedBy(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(modifier = Modifier.size(44.dp), shape = RoundedCornerShape(14.dp), color = accent) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(painter = painterResource(icon), contentDescription = null, tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(painter = painterResource(R.drawable.ic_chevron_right), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
+@Composable
 fun PreferenceSectionView(
     section: PreferenceSection,
     modifier: Modifier = Modifier,
@@ -611,7 +871,7 @@ fun <T : SettingsEnum> PreferenceEnumView(
     GlassPopupDialog(
         visible = showDialog,
         onDismissRequest = { showDialog = false },
-        nativeStyle = true,
+        nativeStyle = false,
     ) {
         Column(
             modifier = Modifier
@@ -638,6 +898,10 @@ fun <T : SettingsEnum> PreferenceEnumView(
                         RadioButton(
                             selected = value == v,
                             onClick = { selectValue(v) },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = Color(0xFF29A8FF),
+                                unselectedColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
 
                         Text(
@@ -696,6 +960,13 @@ fun PreferenceSwitchView(
             Switch(
                 checked = value,
                 onCheckedChange = updateSwitch,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = Color(0xFF16CFA3),
+                    checkedBorderColor = Color(0xFF16CFA3),
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                ),
             )
         },
         onClick = {
@@ -738,9 +1009,9 @@ fun PreferenceView(
             )
     ) {
         val iconAccents = listOf(
-            Color(0xFF3978D6), Color(0xFF269B83), Color(0xFF8B65D6),
-            Color(0xFFD47B36), Color(0xFFCF5C76), Color(0xFF548BBD),
-            Color(0xFF7B8C43), Color(0xFF6877C8),
+            Color(0xFF3D86FF), Color(0xFF16CFA3), Color(0xFF9D6BFF),
+            Color(0xFFFF963D), Color(0xFFFF568A), Color(0xFF2BB8FF),
+            Color(0xFFC1D934), Color(0xFFFFC247),
         )
         val iconAccent = iconAccents[(title.hashCode() and Int.MAX_VALUE) % iconAccents.size]
         Surface(
