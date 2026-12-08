@@ -46,6 +46,8 @@ class CloudBackupViewModel @Inject constructor(
 
     private val mutableHasRecoverableBackup = MutableStateFlow(checkpointStore.read() != null)
     val hasRecoverableBackup: StateFlow<Boolean> = mutableHasRecoverableBackup.asStateFlow()
+    private val mutableAccountEmail = MutableStateFlow(checkpointStore.read()?.accountEmail)
+    val accountEmail: StateFlow<String?> = mutableAccountEmail.asStateFlow()
     private val mutableError = MutableStateFlow<String?>(null)
     val error: StateFlow<String?> = mutableError.asStateFlow()
     private val mutableDownloadedBackup = MutableStateFlow<File?>(null)
@@ -72,6 +74,7 @@ class CloudBackupViewModel @Inject constructor(
             mutableError.value = null
             try {
                 val accountEmail = authorization.getAccountEmail(accessToken)
+                mutableAccountEmail.value = accountEmail
                 coordinator.start(accessToken, selectedPhotoUuids, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -89,6 +92,7 @@ class CloudBackupViewModel @Inject constructor(
             mutableError.value = null
             try {
                 val accountEmail = authorization.getAccountEmail(accessToken)
+                mutableAccountEmail.value = accountEmail
                 coordinator.resume(accessToken, accountEmail)
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -127,6 +131,10 @@ class CloudBackupViewModel @Inject constructor(
 
     fun clearError() {
         mutableError.value = null
+    }
+
+    fun setConnectedAccountEmail(email: String) {
+        mutableAccountEmail.value = email
     }
 
     fun clearCompletedState() {

@@ -130,6 +130,7 @@ fun PhotoGallery(
     gridState: LazyGridState = rememberLazyGridState(),
     showImportButton: Boolean = true,
     animateInitialItems: Boolean = false,
+    selectionAction: (@Composable (Int) -> Unit)? = null,
 ) {
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
@@ -232,15 +233,15 @@ fun PhotoGallery(
             }
         )
 
-        MultiSelectionMenu(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                // Match the normal floating navigation pill's baseline when it is hidden.
-                .padding(
-                    bottom = (contentPadding.calculateBottomPadding() - 54.dp).coerceAtLeast(0.dp)
-                ),
-            multiSelectionState = multiSelectionState,
-        ) {
+        if (selectionAction == null) {
+            MultiSelectionMenu(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(
+                        bottom = (contentPadding.calculateBottomPadding() - 54.dp).coerceAtLeast(0.dp)
+                    ),
+                multiSelectionState = multiSelectionState,
+            ) {
             DropdownMenuItem(
                 leadingIcon = {
                     Icon(
@@ -284,7 +285,19 @@ fun PhotoGallery(
                 },
             )
 
-            additionalMultiSelectionActions()
+                additionalMultiSelectionActions()
+            }
+        } else {
+            AnimatedVisibility(
+                visible = multiSelectionState.isActive.value && multiSelectionState.selectedItems.isNotEmpty(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = (contentPadding.calculateBottomPadding() - 54.dp).coerceAtLeast(0.dp)),
+                enter = slideInVertically { it },
+                exit = slideOutVertically { it },
+            ) {
+                selectionAction(multiSelectionState.selectedItems.size)
+            }
         }
 
         previewPhoto?.let { tile ->
