@@ -25,7 +25,6 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 class UserCanceledBiometricsException : Exception()
-class BiometricAuthenticationFailedException : Exception()
 class BiometricUnavailableException : Exception()
 
 /**
@@ -45,7 +44,7 @@ class UnlockBiometricCipherPrompt @Inject constructor() {
         title: String,
         subtitle: String,
         negativeButtonText: String,
-        onAuthenticationFailed: () -> Unit = {},
+        onRejectedAttempt: () -> Unit = {},
     ): Result<Cipher> = suspendCoroutine { continuation ->
         var completed = false
 
@@ -64,7 +63,7 @@ class UnlockBiometricCipherPrompt @Inject constructor() {
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    runCatching { onAuthenticationFailed() }
+                    runCatching { onRejectedAttempt() }
                 }
 
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
