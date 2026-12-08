@@ -164,7 +164,7 @@ private val videoGlassGrainBrush: ShaderBrush by lazy {
     )
 }
 
-internal data class PhotoHeroTransition(
+data class PhotoHeroTransition(
     val startRect: Rect,
     val targetRect: Rect,
     val progress: Float,
