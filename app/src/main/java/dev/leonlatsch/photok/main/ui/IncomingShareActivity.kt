@@ -92,8 +92,17 @@ class IncomingShareActivity : FragmentActivity() {
             }
         })
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                unlockViewModel.navigationEvents.collect { event ->
+                    if (event == UnlockNavigationEvent.ShareUnlocked) beginQueuedImport()
+                }
+            }
+        }
+
         setContent {
             val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
+            val unlockState by unlockViewModel.uiState.collectAsStateWithLifecycle()
             val displayProgress = if (waitingForUnlock.value) {
                 ImportProgressUiState(
                     currentUri = sharedUris.firstOrNull(),
@@ -110,10 +119,15 @@ class IncomingShareActivity : FragmentActivity() {
                     state = displayProgress,
                     backdrop = null,
                     waitingForUnlock = waitingForUnlock.value,
+                    password = unlockState.password,
+                    biometricAvailable = biometricAvailable.value,
+                    onPasswordChanged = { unlockViewModel.handleUiEvent(UnlockUiEvent.PasswordChanged(it)) },
+                    onPasswordSubmit = { unlockViewModel.unlockForIncomingShare(unlockState.password) },
+                    onBiometricUnlock = { unlockViewModel.unlockForIncomingShareWithBiometric(this) },
                     onMinimize = importViewModel::minimizeProgress,
                     onRestore = importViewModel::restoreProgress,
                     onCancel = ::cancelShareOrImport,
-                    onDismiss = ::finish,
+                    onDismiss = ::finishShareActivity,
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                 )
             }
