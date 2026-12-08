@@ -145,7 +145,7 @@ import kotlinx.coroutines.delay
  * This gives the controls a fine frosted texture without backdrop blur, per-frame
  * random work, or one bitmap allocation per pill.
  */
-private val videoGlassGrainBrush: ShaderBrush by lazy(LazyThreadSafetyMode.PUBLICATION) {
+private val videoGlassGrainBrush: ShaderBrush by lazy {
     val random = Random(0x4D4F4D)
     val pixels = IntArray(64 * 64) {
         val luminance = random.nextInt(from = 104, until = 256)
