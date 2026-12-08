@@ -817,7 +817,7 @@ fun <T : SettingsEnum> PreferenceEnumView(
     GlassPopupDialog(
         visible = showDialog,
         onDismissRequest = { showDialog = false },
-        nativeStyle = true,
+        nativeStyle = false,
     ) {
         Column(
             modifier = Modifier
