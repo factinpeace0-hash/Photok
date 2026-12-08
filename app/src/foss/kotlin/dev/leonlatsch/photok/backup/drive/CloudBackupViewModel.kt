@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.backup.drive
 
 import android.app.Application
 import java.io.File
+import java.io.IOException
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -36,6 +37,7 @@ import javax.inject.Inject
 class CloudBackupViewModel @Inject constructor(
     private val app: Application,
     private val photoRepository: PhotoRepository,
+    private val archiveBuilder: CloudBackupArchiveBuilder,
     private val coordinator: CloudBackupCoordinator,
     private val uploader: GoogleDriveResumableUploader,
     private val checkpointStore: DriveBackupCheckpointStore,
@@ -103,6 +105,18 @@ class CloudBackupViewModel @Inject constructor(
                 mutableHasRecoverableBackup.value = checkpointStore.read() != null
             }
         }
+    }
+
+    suspend fun createLocalBackup(): File {
+        val directory = File(app.cacheDir, "local-backups")
+        if (!directory.exists() && !directory.mkdirs()) {
+            throw IOException("Could not prepare encrypted backup storage.")
+        }
+        val destination = File(
+            directory,
+            "Moment_Encrypted_Backup_${System.currentTimeMillis()}.zip",
+        )
+        return archiveBuilder.build(destinationFile = destination)
     }
 
     fun downloadLatestBackup(accessToken: String) {
