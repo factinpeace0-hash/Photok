@@ -30,6 +30,8 @@ import dev.leonlatsch.photok.model.repositories.PhotoRepository
 import dev.leonlatsch.photok.model.database.entity.internalFileName
 import dev.leonlatsch.photok.model.database.entity.internalVideoPreviewFileName
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -62,6 +64,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
     private val sessionRepository: SessionRepository,
     private val cryptoEngine: CryptoEngine,
 ) {
+    private val buildMutex = Mutex()
 
     suspend fun contentFingerprint(selectedPhotoUuids: Set<String>? = null): String =
         withContext(Dispatchers.IO) {
@@ -192,8 +195,9 @@ class CloudBackupArchiveBuilder @Inject constructor(
         previousMediaFingerprints: Map<String, String> = emptyMap(),
         baseBackupId: String? = null,
         backupGeneration: Int = 0,
+        destinationFile: File? = null,
         onProgress: suspend (completed: Int, total: Int) -> Unit = { _, _ -> },
-    ): File = withContext(Dispatchers.IO) {
+    ): File = buildMutex.withLock { withContext(Dispatchers.IO) {
         val photos = selectedPhotos(selectedPhotoUuids)
         val vaultSession = activeVaultSession()
         val manifest = dumpDatabaseUseCase(
@@ -205,7 +209,12 @@ class CloudBackupArchiveBuilder @Inject constructor(
         if (!directory.exists() && !directory.mkdirs()) {
             throw IOException("Could not create the temporary backup directory.")
         }
-        val archive = File(directory, GoogleDriveResumableUploader.BACKUP_FILE_NAME)
+        val archive = destinationFile ?: File(directory, GoogleDriveResumableUploader.BACKUP_FILE_NAME)
+        archive.parentFile?.let { parent ->
+            if (!parent.exists() && !parent.mkdirs()) {
+                throw IOException("Could not prepare the backup destination.")
+            }
+        }
         val encryptedManifest = File(directory, ENCRYPTED_MANIFEST_TEMP_FILE)
         val encryptedIndex = File(directory, ENCRYPTED_INDEX_TEMP_FILE)
         archive.delete()
@@ -309,6 +318,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
         } finally {
             encryptedManifest.delete()
             encryptedIndex.delete()
+        }
         }
     }
 
