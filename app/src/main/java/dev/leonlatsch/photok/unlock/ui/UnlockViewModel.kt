@@ -164,6 +164,7 @@ class UnlockViewModel @Inject constructor(
      * Compares the entered password to the saved hash.
      */
     private fun unlockWithPassword() {
+        if (_uiState.value.lockedUntil != null || _uiState.value.loading) return
         val password = _uiState.value.password
         _uiState.update { it.copy(loading = true, wrongPassword = false) }
 
