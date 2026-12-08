@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.model.io
 
 import dev.leonlatsch.photok.model.io.ThumbnailFiles.VERSION
+import dev.leonlatsch.photok.transcoding.compose.model.ENCRYPTED_THUMBNAIL_CACHE_VERSION
 import java.io.File
 
 /**
@@ -26,7 +27,7 @@ import java.io.File
  */
 object ThumbnailFiles {
     const val DIR = "thumbnails"
-    const val VERSION = 1
+    const val VERSION = ENCRYPTED_THUMBNAIL_CACHE_VERSION
     const val CURRENT_DIR = "$DIR/v$VERSION"
 
     private const val EXTENSION = ".jpg"
