@@ -162,7 +162,7 @@ private fun SheetContent(
         onDismissRequest = { handleUiEvent(ChangePasswordUiEvent.UpdateShowConfirmationDialog(false)) },
         text = stringResource(R.string.common_are_you_sure),
         onConfirm = { handleUiEvent(ChangePasswordUiEvent.ConfirmChangePassword) },
-        nativeStyle = true
+        nativeStyle = false
     )
 }
 
