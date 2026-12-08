@@ -20,6 +20,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 
 import android.content.res.Configuration.ORIENTATION_LANDSCAPE
 import android.content.Context
+import android.graphics.Bitmap
 import android.media.AudioManager
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.AnimatedVisibility
@@ -91,6 +92,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.graphics.Path
@@ -130,6 +135,7 @@ import me.saket.telephoto.zoomable.ZoomSpec
 import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 import java.util.Locale
+import kotlin.random.Random
 import kotlinx.coroutines.delay
 
 @Composable
@@ -749,9 +755,51 @@ private fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Build one tiny, deterministic grain tile per composition lifetime. The shader is
+    // cached and reused; it does not sample or blur the video surface.
+    val grainBrush = remember {
+        val random = Random(0x4D4F4D)
+        val pixels = IntArray(64 * 64) {
+            val alpha = random.nextInt(from = 80, until = 201)
+            android.graphics.Color.argb(alpha, 255, 255, 255)
+        }
+        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+            setPixels(pixels, 0, 64, 0, 0, 64, 64)
+        }
+        ShaderBrush(
+            ImageShader(
+                image = bitmap.asImageBitmap(),
+                tileModeX = TileMode.Repeated,
+                tileModeY = TileMode.Repeated,
+            )
+        )
+    }
+    val glassSheen = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.12f),
+                Color.White.copy(alpha = 0.025f),
+                Color.Transparent,
+            )
+        )
+    }
+    val glassEdge = remember {
+        Brush.verticalGradient(
+            colors = listOf(
+                Color.White.copy(alpha = 0.20f),
+                Color.White.copy(alpha = 0.055f),
+            )
+        )
+    }
+    val progressBrush = remember {
+        Brush.horizontalGradient(
+            colors = listOf(Color(0xFFF7FAFF), Color(0xFFBBD7FF))
+        )
+    }
+
     val trackThickness by animateFloatAsState(
-        targetValue = if (isScrubbing || isExpanded) 10f else 3.5f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 520f),
+        targetValue = if (isScrubbing || isExpanded) 10f else 6.5f,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 560f),
         label = "video-seekbar-thickness",
     )
 
@@ -814,42 +862,76 @@ private fun IosVideoScrubber(
             },
     ) {
         val currentPosition = position()
-        val h = trackThickness.dp.toPx()
         val fraction = if (duration > 0L) {
             (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else 0f
-        val top = (size.height - h) / 2f
-        if (isScrubbing) {
-            val outerGlow = h + 12.dp.toPx()
-            val innerGlow = h + 6.dp.toPx()
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.055f),
-                topLeft = Offset.Zero.copy(y = (size.height - outerGlow) / 2f),
-                size = Size(size.width, outerGlow),
-                cornerRadius = CornerRadius(outerGlow / 2f),
-            )
-            drawRoundRect(
-                color = Color.White.copy(alpha = 0.10f),
-                topLeft = Offset.Zero.copy(y = (size.height - innerGlow) / 2f),
-                size = Size(size.width, innerGlow),
-                cornerRadius = CornerRadius(innerGlow / 2f),
-            )
+        } else {
+            0f
         }
+        val h = trackThickness.dp.toPx()
+        val top = (size.height - h) / 2f
+        val centerY = size.height / 2f
+        val radius = CornerRadius(h / 2f)
+        val trackTopLeft = Offset(0f, top)
+        val trackSize = Size(size.width, h)
+
+        // Layer 1: dark translucent tint, allowing a restrained hint of the video through.
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.34f),
-            topLeft = Offset.Zero.copy(y = top),
-            size = Size(size.width, h),
-            cornerRadius = CornerRadius(h / 2f),
+            color = Color(0xFF17191E).copy(alpha = 0.82f),
+            topLeft = trackTopLeft,
+            size = trackSize,
+            cornerRadius = radius,
         )
-        val fillWidth = size.width * fraction
+
+        // Layer 2: cached repeating grain. No RenderEffect, backdrop capture, or live blur.
+        drawRoundRect(
+            brush = grainBrush,
+            topLeft = trackTopLeft,
+            size = trackSize,
+            alpha = 0.055f,
+            cornerRadius = radius,
+        )
+
+        // Soft top reflection and a fine gradient edge complete the frosted-glass surface.
+        drawRoundRect(
+            brush = glassSheen,
+            topLeft = trackTopLeft,
+            size = trackSize,
+            cornerRadius = radius,
+        )
+        drawRoundRect(
+            brush = glassEdge,
+            topLeft = trackTopLeft,
+            size = trackSize,
+            cornerRadius = radius,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+
+        // Playback progress remains a simple fill draw, independent of the grain shader.
+        val inset = 1.5.dp.toPx()
+        val usableWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+        val fillWidth = usableWidth * fraction
         if (fillWidth > 0f) {
             drawRoundRect(
-                color = Color.White,
-                topLeft = Offset.Zero.copy(y = top),
-                size = Size(fillWidth, h),
+                brush = progressBrush,
+                topLeft = Offset(inset, top + 0.5.dp.toPx()),
+                size = Size(fillWidth, (h - 1.dp.toPx()).coerceAtLeast(0f)),
                 cornerRadius = CornerRadius(h / 2f),
             )
         }
+
+        // Small glass thumb gives a clear drag target without a costly blur or shadow.
+        val thumbX = (inset + fillWidth).coerceIn(inset, size.width - inset)
+        val thumbRadius = if (isScrubbing || isExpanded) 5.2.dp.toPx() else 4.1.dp.toPx()
+        drawCircle(
+            color = Color.White.copy(alpha = 0.22f),
+            radius = thumbRadius + 2.2.dp.toPx(),
+            center = Offset(thumbX, centerY),
+        )
+        drawCircle(
+            color = Color.White,
+            radius = thumbRadius,
+            center = Offset(thumbX, centerY),
+        )
     }
 }
 
