@@ -51,6 +51,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.draw.drawWithContent
@@ -88,10 +91,13 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerViewModel
 import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.model.database.entity.PhotoType
+import dev.leonlatsch.photok.model.database.entity.internalFileName
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
+import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
+import coil.compose.AsyncImagePainter
 import dev.leonlatsch.photok.ui.findWindow
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
@@ -210,10 +216,69 @@ fun ImageViewerScreen(
         val detailsSheetVisible =
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
-        // Snapshot the exact bitmap already rendered by the tapped grid cell.
+        // Snapshot the exact decoded, uncropped thumbnail already rendered by the tapped grid cell.
         val sourceThumbnailBitmap = remember(photoUuid) {
             PhotoViewerTransitionBounds.getThumbnail(photoUuid)
         }
+        val heroPhoto = remember(uiState.items, photoUuid) {
+            uiState.items.firstOrNull { it.photo.uuid == photoUuid }?.photo
+        }
+        val heroSizeResolver = rememberEncryptedImageSizeResolver()
+        val heroThumbnailPainter = if (
+            heroPhoto != null && !heroPhoto.type.isVideo && sourceThumbnailBitmap == null
+        ) {
+            rememberEncryptedImagePainter(
+                data = EncryptedImageRequestData.Thumbnail(
+                    uuid = heroPhoto.uuid,
+                    type = heroPhoto.type,
+                    priority = EncryptedImageLoadPriority.IMMEDIATE,
+                ),
+                placeholder = android.R.color.black,
+                sizeResolver = heroSizeResolver,
+                priority = EncryptedImageLoadPriority.IMMEDIATE,
+            )
+        } else {
+            null
+        }
+        // Start decrypting the original while the thumbnail is being morphed. This painter
+        // is shared with the pager page so the painter can be swapped in the same Image node.
+        val heroFullResolutionPainter = if (heroPhoto != null && !heroPhoto.type.isVideo) {
+            rememberEncryptedImagePainter(
+                data = EncryptedImageRequestData.VaultFile(
+                    internalFileName = heroPhoto.internalFileName,
+                    mimeType = heroPhoto.type.mimeType,
+                    playAnimation = true,
+                    priority = EncryptedImageLoadPriority.IMMEDIATE,
+                ),
+                placeholder = android.R.color.transparent,
+                sizeResolver = heroSizeResolver,
+                priority = EncryptedImageLoadPriority.IMMEDIATE,
+            )
+        } else {
+            null
+        }
+        val heroBitmapPainter = remember(sourceThumbnailBitmap) {
+            sourceThumbnailBitmap?.let(::BitmapPainter)
+        }
+        val heroThumbnailReady = sourceThumbnailBitmap != null ||
+            heroThumbnailPainter?.state is AsyncImagePainter.State.Success
+        val heroOriginalReady =
+            heroFullResolutionPainter?.state is AsyncImagePainter.State.Success
+        val heroDisplayPainter: Painter? = when {
+            heroThumbnailReady && heroOriginalReady -> heroFullResolutionPainter
+            heroBitmapPainter != null -> heroBitmapPainter
+            else -> heroThumbnailPainter
+        }
+        val heroAspectRatio = sourceThumbnailBitmap?.let {
+            it.width.toFloat() / it.height.coerceAtLeast(1)
+        } ?: heroThumbnailPainter?.intrinsicSize?.let { intrinsic ->
+            if (intrinsic.width > 0f && intrinsic.height > 0f) {
+                intrinsic.width / intrinsic.height
+            } else {
+                null
+            }
+        } ?: 1f
+
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
         val transitionProgress = remember(photoUuid) { Animatable(0f) }
         val morphClipPath = remember(photoUuid) { androidx.compose.ui.graphics.Path() }
@@ -254,14 +319,20 @@ fun ImageViewerScreen(
 
         val onBackFromViewer: () -> Unit = {
             if (!dismissingViewer) {
-                dismissingViewer = true
-                viewerScope.launch {
-                    transitionProgress.animateTo(
-                        targetValue = 0f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 520f),
-                    )
-                    PhotoViewerTransitionBounds.clear(photoUuid)
+                // A page reached by swiping no longer belongs to the tapped grid cell.
+                // Only run the reverse hero morph while the originally tapped photo is current.
+                if (currentItem?.photo?.uuid != photoUuid || sourceBounds == null) {
                     navigator.goBack()
+                } else {
+                    dismissingViewer = true
+                    viewerScope.launch {
+                        transitionProgress.animateTo(
+                            targetValue = 0f,
+                            animationSpec = spring(dampingRatio = 1f, stiffness = 520f),
+                        )
+                        PhotoViewerTransitionBounds.clear(photoUuid)
+                        navigator.goBack()
+                    }
                 }
             }
         }
@@ -282,9 +353,17 @@ fun ImageViewerScreen(
 
         // Entry morph: tile -> full screen with a critically damped spring (no overshoot).
         // Controls start fading in while the image is still settling (at 80% progress).
-        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid, sourceThumbnailBitmap) {
-            val initialMorphImageReady = sourceThumbnailBitmap != null ||
-                currentItem?.photo?.uuid == photoUuid
+        LaunchedEffect(
+            viewerBounds,
+            currentItem?.photo?.uuid,
+            sourceThumbnailBitmap,
+            heroThumbnailPainter?.state,
+        ) {
+            val initialMorphImageReady = if (currentItem is ImageViewerItem.Image) {
+                heroThumbnailReady
+            } else {
+                sourceThumbnailBitmap != null || currentItem?.photo?.uuid == photoUuid
+            }
             if (
                 viewerBounds != null &&
                 initialMorphImageReady &&
@@ -334,6 +413,13 @@ fun ImageViewerScreen(
         )
         val isCurrentVideo = currentItem is ImageViewerItem.Video
         val morphEligible = !isCurrentVideo || MORPH_FOR_VIDEOS
+        val photoHeroSurfaceActive =
+            currentItem is ImageViewerItem.Image &&
+                currentItem.photo.uuid == photoUuid &&
+                sourceBounds != null &&
+                heroThumbnailReady &&
+                heroAspectRatio > 0f &&
+                (!entryTransitionCompleted || dismissingViewer)
 
         // Decode the selected original while the entry morph is running, but keep the
         // cached thumbnail visible until the morph settles and the original is ready.
@@ -508,6 +594,7 @@ fun ImageViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(heroSizeResolver)
                 .onGloballyPositioned {
                     if (viewerBounds == null) viewerBounds = it.boundsInWindow()
                 }
@@ -562,7 +649,7 @@ fun ImageViewerScreen(
                 ),
         ) {
             val root = viewerBounds
-            val source = sourceBounds.takeIf { sourceThumbnailBitmap != null || currentItem?.photo?.uuid == photoUuid }
+            val source = sourceBounds
             val rootWidthPx = root?.width?.coerceAtLeast(1f) ?: 1f
             val rootHeightPx = root?.height?.coerceAtLeast(1f) ?: 1f
             val sourceWidthScale = ((source?.width ?: rootWidthPx * 0.12f) / rootWidthPx).coerceIn(0.01f, 1f)
@@ -570,13 +657,55 @@ fun ImageViewerScreen(
             val sourceCenterX = source?.center?.x?.minus(root?.left ?: 0f) ?: rootWidthPx / 2f
             val sourceCenterY = source?.center?.y?.minus(root?.top ?: 0f) ?: rootHeightPx / 2f
 
-            // Keep live media pages out of the morph graphics layer. Only the lightweight
-            // thumbnail animates from the gallery tile; the pager is revealed underneath it.
-            // TextureView video surfaces must not remain inside transformed Compose layers.
             Box(modifier = Modifier.fillMaxSize()) {
-                if (morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
-                    // Reuse the exact decoded grid bitmap. Only fall back to an encrypted
-                    // thumbnail request when no decoded bitmap existed at tap time.
+                if (
+                    photoHeroSurfaceActive &&
+                    root != null &&
+                    source != null &&
+                    heroDisplayPainter != null
+                ) {
+                    // One image surface animates from the exact tile Rect to the centered fit Rect.
+                    // ContentScale.Crop starts with the square grid presentation; as the container
+                    // changes to the photograph's real aspect ratio, the complete thumbnail is revealed.
+                    val progress = transitionProgress.value.coerceIn(0f, 1f)
+                    val startRect = Rect(
+                        left = source.left - root.left,
+                        top = source.top - root.top,
+                        right = source.right - root.left,
+                        bottom = source.bottom - root.top,
+                    )
+                    val targetRect = fitImageRect(
+                        width = rootWidthPx,
+                        height = rootHeightPx,
+                        aspectRatio = heroAspectRatio,
+                    )
+                    val imageRect = lerpRect(startRect, targetRect, progress)
+                    val density = LocalDensity.current
+                    val cornerRadius = with(density) { (12.dp.toPx() * (1f - progress)).toDp() }
+
+                    Image(
+                        painter = heroDisplayPainter,
+                        contentDescription = heroPhoto?.fileName,
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    imageRect.left.roundToInt(),
+                                    imageRect.top.roundToInt(),
+                                )
+                            }
+                            .size(
+                                width = with(density) { imageRect.width.coerceAtLeast(1f).toDp() },
+                                height = with(density) { imageRect.height.coerceAtLeast(1f).toDp() },
+                            )
+                            .clip(RoundedCornerShape(cornerRadius)),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else if (
+                    morphEligible &&
+                    currentItem is ImageViewerItem.Video &&
+                    (!entryTransitionCompleted || dismissingViewer)
+                ) {
+                    // Keep the existing lightweight video transition path separate.
                     val morphThumbnailModifier = Modifier
                         .wrapContentSize(Alignment.Center, unbounded = true)
                         .size(with(LocalDensity.current) { maxOf(rootWidthPx, rootHeightPx).toDp() })
@@ -695,6 +824,10 @@ fun ImageViewerScreen(
                                     sharedThumbnail = sourceThumbnailBitmap.takeIf {
                                         item.photo.uuid == photoUuid
                                     },
+                                    sharedFullResolutionPainter = heroFullResolutionPainter.takeIf {
+                                        item.photo.uuid == photoUuid
+                                    },
+                                    renderImage = !(photoHeroSurfaceActive && item.photo.uuid == photoUuid),
                                     handleUiEvent = handleUiEvent,
                                 )
 
@@ -781,6 +914,33 @@ private const val MORPH_FOR_VIDEOS = true
 
 // The real media page fades in over the last 20% of the morph (and out over the first 20% on close).
 private fun morphPagerAlpha(progress: Float): Float = ((progress - 0.8f) / 0.2f).coerceIn(0f, 1f)
+
+private fun lerpRect(start: Rect, end: Rect, fraction: Float): Rect {
+    val progress = fraction.coerceIn(0f, 1f)
+    return Rect(
+        left = start.left + (end.left - start.left) * progress,
+        top = start.top + (end.top - start.top) * progress,
+        right = start.right + (end.right - start.right) * progress,
+        bottom = start.bottom + (end.bottom - start.bottom) * progress,
+    )
+}
+
+private fun fitImageRect(width: Float, height: Float, aspectRatio: Float): Rect {
+    val ratio = aspectRatio.takeIf { it.isFinite() && it > 0f } ?: 1f
+    val containerRatio = width / height.coerceAtLeast(1f)
+    val targetWidth: Float
+    val targetHeight: Float
+    if (containerRatio > ratio) {
+        targetHeight = height
+        targetWidth = height * ratio
+    } else {
+        targetWidth = width
+        targetHeight = width / ratio
+    }
+    val left = (width - targetWidth) / 2f
+    val top = (height - targetHeight) / 2f
+    return Rect(left, top, left + targetWidth, top + targetHeight)
+}
 
 @PreviewLightDark
 @Composable
