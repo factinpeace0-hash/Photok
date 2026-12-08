@@ -47,7 +47,6 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -542,42 +541,64 @@ fun BoxScope.ImageViewerVideoPage(
             }
             .pointerInput(isCurrentItem, audioManager, maximumMusicVolume) {
                 if (!isCurrentItem) return@pointerInput
-                var gestureIsVolume = false
-                var initialValue = 1f
-                var accumulatedDrag = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { offset ->
-                        gestureIsVolume = offset.x >= size.width / 2f
-                        initialValue = if (gestureIsVolume) {
-                            latestSystemMusicVolume.value.toFloat() / maximumMusicVolume.toFloat()
-                        } else latestVideoBrightness.value
-                        accumulatedDrag = 0f
-                        activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
-                        isAdjustmentInteractionActive = true
-                        adjustmentHideKey++
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        accumulatedDrag += dragAmount
-                        val nextValue = (initialValue - accumulatedDrag / (size.height * 0.72f)).coerceIn(0f, 1f)
-                        if (gestureIsVolume) {
-                            val nextVolume = (nextValue * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
-                            if (nextVolume != systemMusicVolume) {
-                                audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
-                                systemMusicVolume = nextVolume
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    var dragStarted = false
+                    var gestureIsVolume = false
+                    var initialValue = 1f
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+
+                            val deltaX = change.position.x - down.position.x
+                            val deltaY = change.position.y - down.position.y
+
+                            if (!dragStarted) {
+                                // Leave horizontal swipes to the pager; only claim a vertical intent.
+                                if (kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
+                                ) {
+                                    break
+                                }
+                                if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)
+                                ) {
+                                    dragStarted = true
+                                    gestureIsVolume = down.position.x >= size.width / 2f
+                                    initialValue = if (gestureIsVolume) {
+                                        latestSystemMusicVolume.value.toFloat() / maximumMusicVolume.toFloat()
+                                    } else latestVideoBrightness.value
+                                    activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
+                                    isAdjustmentInteractionActive = true
+                                    adjustmentHideKey++
+                                }
                             }
-                        } else videoBrightness = nextValue
-                        adjustmentHideKey++
-                        change.consume()
-                    },
-                    onDragEnd = {
-                        isAdjustmentInteractionActive = false
-                        adjustmentHideKey++
-                    },
-                    onDragCancel = {
-                        isAdjustmentInteractionActive = false
-                        adjustmentHideKey++
-                    },
-                )
+
+                            if (dragStarted) {
+                                val nextValue = (initialValue - deltaY / (size.height * 0.72f)).coerceIn(0f, 1f)
+                                if (gestureIsVolume) {
+                                    val nextVolume = (nextValue * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
+                                    if (nextVolume != systemMusicVolume) {
+                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                                        systemMusicVolume = nextVolume
+                                    }
+                                } else videoBrightness = nextValue
+                                adjustmentHideKey++
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        if (dragStarted) {
+                            isAdjustmentInteractionActive = false
+                            adjustmentHideKey++
+                        }
+                    }
+                }
             }
             .zoomable(
                 onClick = {
