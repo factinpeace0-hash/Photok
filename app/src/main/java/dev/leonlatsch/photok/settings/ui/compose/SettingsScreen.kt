@@ -93,6 +93,7 @@ import kotlinx.coroutines.delay
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.databinding.BindingConverters
 import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.backup.ui.ConfirmPasswordDialog
 import dev.leonlatsch.photok.backup.drive.CloudBackupSheet
 import dev.leonlatsch.photok.backup.drive.CloudBackupSheetMode
@@ -635,7 +636,7 @@ private fun SettingsPreferenceSections(
                 SettingsBackupActionCard(
                     title = "Control Biometrics",
                     summary = "Choose when Moment requires fingerprint authentication",
-                    icon = R.drawable.ic_fingerprint,
+                    icon = CoreR.drawable.ic_fingerprint,
                     accent = Color(0xFF9B70FF),
                     onClick = onOpenControlBiometricsClicked,
                     modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
