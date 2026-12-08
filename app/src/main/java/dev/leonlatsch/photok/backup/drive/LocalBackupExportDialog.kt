@@ -40,6 +40,10 @@ fun LocalBackupExportDialog(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var isWorking by remember { mutableStateOf(false) }
+    var isSaving by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(visible) {
         if (visible && !isWorking) {
@@ -47,10 +51,6 @@ fun LocalBackupExportDialog(
             error = null
         }
     }
-    var isWorking by remember { mutableStateOf(false) }
-    var isSaving by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
 
     val saveLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.CreateDocument("application/zip"),
