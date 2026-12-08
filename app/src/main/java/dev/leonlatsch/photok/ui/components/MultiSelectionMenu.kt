@@ -18,6 +18,8 @@ package dev.leonlatsch.photok.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.using
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -188,7 +190,7 @@ fun SelectionModePill(
     val pressed by interactionSource.collectIsPressedAsState()
     val active = multiSelectionState.isActive.value
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.91f else 1f,
+        targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.48f, stiffness = 680f),
         label = "selection-pill-press-scale",
     )
@@ -219,6 +221,7 @@ fun SelectionModePill(
             transitionSpec = {
                 (fadeIn(tween(150)) + scaleIn(initialScale = 0.94f)) togetherWith
                     (fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.94f))
+                    .using(SizeTransform(clip = false))
             },
             label = "selection-pill-label",
         ) { selectionActive ->

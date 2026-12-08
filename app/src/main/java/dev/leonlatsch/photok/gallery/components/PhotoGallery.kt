@@ -664,6 +664,7 @@ private fun GalleryPhotoTile(
         data = requestData,
         sizeResolver = sizeResolver,
         priority = EncryptedImageLoadPriority.NORMAL,
+        placeholder = R.color.gallery_thumbnail_placeholder,
     )
     // Read the latest painter result only on a tap/long-press. This avoids adding
     // a Compose state collector (and extra recompositions) to every visible grid cell.

@@ -64,7 +64,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -99,7 +98,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -618,11 +616,6 @@ fun MediaImportPickerSheet(
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var cameraSessionRequested by remember { mutableStateOf(false) }
-    LaunchedEffect(hasMediaAccess) {
-        if (hasMediaAccess) {
-            prefetchLatestMediaPickerThumbnails(context)
-        }
-    }
 
     val cameraPreviewView = remember(context) {
         PreviewView(context).apply {
@@ -738,6 +731,7 @@ fun MediaImportPickerSheet(
                 try {
                     if (mediaItems.isEmpty()) {
                         mediaItems = DeviceMediaRepository.loadLatest(context, limit = 48)
+                        kotlinx.coroutines.yield()
                     }
                     mediaItems = DeviceMediaRepository.load(context)
                     loaded = true
@@ -865,7 +859,7 @@ fun MediaImportPickerSheet(
                 sheetOffset.snapTo(liveOffset.floatValue)
                 sheetOffset.animateTo(
                     targetValue = target.coerceIn(0f, containerHeightPx),
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 540f),
                 ) {
                     liveOffset.floatValue = value
                 }
@@ -887,7 +881,7 @@ fun MediaImportPickerSheet(
                 sheetOffset.snapTo(containerHeightPx)
                 sheetOffset.animateTo(
                     targetValue = partialOffsetPx,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                    animationSpec = spring(dampingRatio = 0.84f, stiffness = 540f),
                 ) {
                     liveOffset.floatValue = value
                 }
@@ -944,7 +938,7 @@ fun MediaImportPickerSheet(
                     sheetOffset.snapTo(current)
                     sheetOffset.animateTo(
                         targetValue = target,
-                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 0.84f, stiffness = 540f),
                     ) {
                         liveOffset.floatValue = value
                     }
@@ -963,8 +957,8 @@ fun MediaImportPickerSheet(
                     .fillMaxSize()
                     .background(Color.Black)
                     .graphicsLayer {
-                        alpha = (0.56f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
-                            .coerceIn(0f, 0.56f)
+                        alpha = (0.30f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
+                            .coerceIn(0f, 0.30f)
                     }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
@@ -990,7 +984,6 @@ fun MediaImportPickerSheet(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.statusBars)
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null,
@@ -1278,11 +1271,11 @@ fun MediaImportPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp)
+                                .height(48.dp)
                                 .clip(CircleShape)
                                 .background(Color(0xFF20232A))
                                 .border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape)
-                                .padding(5.dp),
+                                .padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -1368,7 +1361,7 @@ private fun PickerAlbumHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp)
+            .height(48.dp)
             .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1393,12 +1386,12 @@ private fun PickerAlbumHeader(
         Box(
             modifier = Modifier
                 .weight(1f)
-                .height(44.dp),
+                .height(40.dp),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp)
+                    .height(40.dp)
                     .horizontalScroll(rememberScrollState())
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
@@ -1406,8 +1399,11 @@ private fun PickerAlbumHeader(
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colorStops = arrayOf(
-                                    0f to Color.White,
-                                    0.78f to Color.White,
+                                    0f to Color.Transparent,
+                                    0.025f to Color.Transparent,
+                                    0.06f to Color.White,
+                                    0.94f to Color.White,
+                                    0.975f to Color.Transparent,
                                     1f to Color.Transparent,
                                 ),
                             ),
@@ -1429,10 +1425,14 @@ private fun PickerAlbumHeader(
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .size(width = 46.dp, height = 44.dp)
+                    .size(width = 46.dp, height = 40.dp)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(Color(0x00101116), Color(0xFF101116)),
+                            colorStops = arrayOf(
+                                0f to Color(0x00101116),
+                                0.16f to Color(0xFF101116),
+                                1f to Color(0xFF101116),
+                            ),
                         ),
                     ),
                 contentAlignment = Alignment.CenterEnd,
@@ -1466,8 +1466,8 @@ private fun PickerAlbumPill(
 ) {
     Row(
         modifier = Modifier
-            .height(38.dp)
-            .widthIn(min = 104.dp, max = 190.dp)
+            .height(36.dp)
+            .widthIn(min = 88.dp, max = 154.dp)
             .clip(CircleShape)
             .background(
                 if (selected) Color(0xFF287BE8) else Color(0xFF252831),
@@ -1479,14 +1479,14 @@ private fun PickerAlbumPill(
                 CircleShape,
             )
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp),
+            .padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         if (selected) {
             Box(
                 modifier = Modifier
-                    .size(16.dp)
+                    .size(15.dp)
                     .clip(CircleShape)
                     .background(Color.White),
                 contentAlignment = Alignment.Center,
@@ -1523,7 +1523,7 @@ private fun PickerAlbumPill(
             Text(
                 text = album.name,
                 color = Color.White,
-                fontSize = 12.sp,
+                fontSize = 11.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1,
                 softWrap = false,
@@ -1533,7 +1533,7 @@ private fun PickerAlbumPill(
 
         Box(
             modifier = Modifier
-                .size(22.dp)
+                .size(20.dp)
                 .clip(CircleShape)
                 .background(Color.Black.copy(alpha = 0.20f)),
             contentAlignment = Alignment.Center,
@@ -1562,17 +1562,17 @@ private fun PickerMediaFilterPill(
 ) {
     Box(
         modifier = modifier
-            .height(43.dp)
+            .height(36.dp)
             .clip(CircleShape)
             .background(if (selected) Color(0xFF287BE8) else Color(0xFF292C34))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = filter.label,
             color = Color.White.copy(alpha = if (selected) 1f else 0.82f),
-            fontSize = 12.sp,
+            fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             maxLines = 1,
         )
