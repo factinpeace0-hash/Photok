@@ -106,7 +106,7 @@ private fun SheetContent(
     GlassPopupSheet(
         visible = true,
         onDismissRequest = onDismissRequest,
-        nativeStyle = true,
+        nativeStyle = false,
     ) {
         val dismissSheet = LocalGlassPopupDismissRequest.current ?: onDismissRequest
         LaunchedEffect(uiState.done) {
