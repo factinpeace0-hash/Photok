@@ -84,6 +84,8 @@ fun UnlockScreen(viewModel: UnlockViewModel = hiltViewModel()) {
 
     ObserveAsEvents(viewModel.navigationEvents) { event ->
         when (event) {
+            UnlockNavigationEvent.ShareUnlocked -> Unit
+
             UnlockNavigationEvent.Unlocked -> {
                 activity?.hideKeyboard()
                 navigator.replaceAll(RootRoute.Main)

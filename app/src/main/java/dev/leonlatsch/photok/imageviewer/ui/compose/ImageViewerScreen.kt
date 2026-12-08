@@ -238,9 +238,16 @@ fun ImageViewerScreen(
         } else {
             null
         }
-        // Start decrypting the original while the thumbnail is being morphed. This painter
-        // is shared with the pager page so the painter can be swapped in the same Image node.
-        val heroFullResolutionPainter = if (heroPhoto != null && !heroPhoto.type.isVideo) {
+        // Decode the selected original only after the entry morph has completed.
+        var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
+            mutableStateOf<String?>(null)
+        }
+
+        // Do not decrypt/decode the full-resolution original during the hero morph. The
+        // thumbnail owns the entire transition; full-resolution loading starts after it settles.
+        val heroFullResolutionPainter = if (
+            heroPhoto != null && !heroPhoto.type.isVideo && fullResolutionPhotoUuid == photoUuid
+        ) {
             rememberEncryptedImagePainter(
                 data = EncryptedImageRequestData.VaultFile(
                     internalFileName = heroPhoto.internalFileName,
@@ -377,7 +384,7 @@ fun ImageViewerScreen(
                     }
                     transitionProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 620f),
                     )
                 }
                 entryTransitionCompleted = true
@@ -420,12 +427,6 @@ fun ImageViewerScreen(
                 sourceBounds != null &&
                 heroThumbnailReady &&
                 heroAspectRatio > 0f
-
-        // Decode the selected original while the entry morph is running, but keep the
-        // cached thumbnail visible until the morph settles and the original is ready.
-        var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
-            mutableStateOf<String?>(null)
-        }
 
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             fullResolutionPhotoUuid = null

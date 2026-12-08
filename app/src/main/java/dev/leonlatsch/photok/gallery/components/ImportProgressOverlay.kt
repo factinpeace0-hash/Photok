@@ -84,6 +84,12 @@ fun ImportProgressOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     waitingForUnlock: Boolean = false,
+    password: String = "",
+    biometricAvailable: Boolean = false,
+    passwordError: Boolean = false,
+    onPasswordChanged: (String) -> Unit = {},
+    onPasswordSubmit: () -> Unit = {},
+    onBiometricUnlock: () -> Unit = {},
 ) {
     LaunchedEffect(state.isCompleted, state.isAborted, state.totalCount) {
         if (state.isCompleted || state.isAborted) {
@@ -181,7 +187,7 @@ fun ImportProgressOverlay(
         ) {
             Box {
                 GlassPopupSurface(
-                    modifier = Modifier.width(188.dp).height(248.dp),
+                    modifier = Modifier.width(208.dp).height(if (waitingForUnlock) 292.dp else 248.dp),
                     shape = RoundedCornerShape(25.dp),
                     blurRadius = 30.dp,
                 ) {
@@ -189,11 +195,29 @@ fun ImportProgressOverlay(
                         modifier = Modifier.fillMaxSize().padding(top = 10.dp, bottom = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        if (waitingForUnlock) {
+                            SharePasswordComposer(
+                                password = password,
+                                biometricAvailable = biometricAvailable,
+                                onPasswordChanged = onPasswordChanged,
+                                onPasswordSubmit = onPasswordSubmit,
+                                onBiometricUnlock = onBiometricUnlock,
+                            )
+                            if (passwordError) {
+                                Text(
+                                    text = stringResource(R.string.unlock_wrong_password),
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
+                            }
+                            Spacer(Modifier.height(9.dp))
+                        }
                         AsyncImage(
                             model = state.currentUri,
                             contentDescription = null,
                             modifier = Modifier
-                                .size(width = 76.dp, height = 132.dp)
+                                .size(width = if (waitingForUnlock) 66.dp else 76.dp, height = if (waitingForUnlock) 86.dp else 132.dp)
                                 .clip(RoundedCornerShape(25.dp))
                                 .background(Color.Black.copy(alpha = 0.28f)),
                             contentScale = ContentScale.Crop,

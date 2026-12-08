@@ -84,6 +84,32 @@ class UnlockViewModel @Inject constructor(
     val navigationEvents = navigationEventsChannel.receiveAsFlow()
 
     private var lockoutJob: Job? = null
+    private var incomingShareUnlock = false
+    private var incomingShareUnlockCanceled = false
+    private var biometricUnlockInProgress = false
+
+    /** Unlocks only for the pending external-share import; the caller handles the share UI. */
+    fun cancelIncomingShareUnlock() {
+        if (incomingShareUnlock) {
+            incomingShareUnlock = false
+            incomingShareUnlockCanceled = true
+            sessionRepository.reset()
+        }
+    }
+
+    fun unlockForIncomingShare(password: String) {
+        incomingShareUnlockCanceled = false
+        incomingShareUnlock = true
+        _uiState.update { it.copy(password = password, wrongPassword = false) }
+        unlockWithPassword()
+    }
+
+    /** Uses the same Keystore-backed biometric protection as the regular vault unlock. */
+    fun unlockForIncomingShareWithBiometric(activity: FragmentActivity) {
+        incomingShareUnlockCanceled = false
+        incomingShareUnlock = true
+        unlockWithBiometric(activity)
+    }
 
     init {
         val lockedUntil = passwordAttemptsUseCase.currentLockout()
@@ -146,6 +172,7 @@ class UnlockViewModel @Inject constructor(
      * Compares the entered password to the saved hash.
      */
     private fun unlockWithPassword() {
+        if (_uiState.value.lockedUntil != null || _uiState.value.loading) return
         val password = _uiState.value.password
         _uiState.update { it.copy(loading = true, wrongPassword = false) }
 
@@ -155,6 +182,11 @@ class UnlockViewModel @Inject constructor(
                     .onSuccess { session ->
                         passwordAttemptsUseCase.onSuccessfulUnlock()
                         sessionRepository.set(session)
+                        if (incomingShareUnlockCanceled) {
+                            sessionRepository.reset()
+                            incomingShareUnlockCanceled = false
+                            return@onSuccess
+                        }
 
                         if (legacyEncryptionMigrator.migrationNeeded() || config.legacyCurrentlyMigrating) {
                             val legacySession = legacyEncryption.obtainSession(password)
@@ -167,7 +199,7 @@ class UnlockViewModel @Inject constructor(
                             vaultService.upgradePasswordProtectionIfOutdated(password, session.vmk)
 
                             _uiState.update { it.copy(loading = false) }
-                            sendUnlockedEvent()
+                            sendUnlockSuccessEvent()
                         }
                     }
                     .onFailure {
@@ -202,33 +234,43 @@ class UnlockViewModel @Inject constructor(
 
     private fun unlockWithBiometric(activity: FragmentActivity) {
         // A bruteforce lockout must not be skippable by falling back to biometrics.
-        if (_uiState.value.lockedUntil != null) return
+        if (_uiState.value.lockedUntil != null || biometricUnlockInProgress) return
+        biometricUnlockInProgress = true
 
         viewModelScope.launch {
-            vaultService.unlock(UnlockRequest.Biometric(activity))
-                .onSuccess { session ->
-                    passwordAttemptsUseCase.onSuccessfulUnlock()
-                    sessionRepository.set(session)
-                    createMissingRecoveryPhrase(session)
-                    sendUnlockedEvent()
-                }
-                .onFailure {
-                    if (it !is UserCanceledBiometricsException) {
-                        Timber.e(it)
-
-                        if (it is BiometricAuthenticationFailedException) {
-                            intruderWarningCaptureService.captureWrongBiometrics()
-                                .onFailure { error ->
-                                    Timber.e(error, "Failed to capture intruder warning")
-                                }
+            try {
+                vaultService.unlock(UnlockRequest.Biometric(activity))
+                    .onSuccess { session ->
+                        passwordAttemptsUseCase.onSuccessfulUnlock()
+                        sessionRepository.set(session)
+                        if (incomingShareUnlockCanceled) {
+                            sessionRepository.reset()
+                            incomingShareUnlockCanceled = false
+                            return@onSuccess
                         }
-
-                        Dialogs.showLongToast(
-                            context = activity,
-                            message = resources.getString(R.string.biometric_unlock_error),
-                        )
+                        createMissingRecoveryPhrase(session)
+                        sendUnlockSuccessEvent()
                     }
-                }
+                    .onFailure {
+                        if (it !is UserCanceledBiometricsException) {
+                            Timber.e(it)
+
+                            if (it is BiometricAuthenticationFailedException) {
+                                intruderWarningCaptureService.captureWrongBiometrics()
+                                    .onFailure { error ->
+                                        Timber.e(error, "Failed to capture wrong biometrics")
+                                    }
+                            }
+
+                            Dialogs.showLongToast(
+                                context = activity,
+                                message = resources.getString(R.string.biometric_unlock_error),
+                            )
+                        }
+                    }
+            } finally {
+                biometricUnlockInProgress = false
+            }
         }
     }
 
@@ -241,6 +283,21 @@ class UnlockViewModel @Inject constructor(
         if (config.systemOnboardingStep == null) {
             config.systemShowRecoveryPhraseSheet = true
         }
+    }
+
+    private fun sendUnlockSuccessEvent() {
+        if (incomingShareUnlockCanceled) {
+            incomingShareUnlock = false
+            incomingShareUnlockCanceled = false
+            sessionRepository.reset()
+            return
+        }
+        if (incomingShareUnlock) {
+            incomingShareUnlock = false
+            navigationEventsChannel.trySend(UnlockNavigationEvent.ShareUnlocked)
+            return
+        }
+        sendUnlockedEvent()
     }
 
     private fun sendUnlockedEvent() {

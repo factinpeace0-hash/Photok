@@ -10,6 +10,7 @@ package dev.leonlatsch.photok.main.ui
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import androidx.biometric.BiometricManager
 import android.net.Uri
 import android.os.Bundle
 import android.view.WindowManager
@@ -19,16 +20,27 @@ import androidx.activity.viewModels
 import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import dagger.hilt.android.AndroidEntryPoint
+import dev.leonlatsch.photok.encryption.domain.VaultService
+import dev.leonlatsch.photok.encryption.domain.models.VaultProtectionType
 import dev.leonlatsch.photok.encryption.domain.SessionRepository
 import dev.leonlatsch.photok.gallery.components.ImportProgressOverlay
 import dev.leonlatsch.photok.gallery.ui.importing.ImportProgressUiState
 import dev.leonlatsch.photok.gallery.ui.importing.ImportViewModel
 import dev.leonlatsch.photok.gallery.ui.importing.SharedUrisStore
 import dev.leonlatsch.photok.model.repositories.ImportSource
+import dev.leonlatsch.photok.settings.data.Config
+import dev.leonlatsch.photok.unlock.ui.UnlockNavigationEvent
+import dev.leonlatsch.photok.unlock.ui.UnlockUiEvent
+import dev.leonlatsch.photok.unlock.ui.UnlockViewModel
+import kotlinx.coroutines.launch
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
 import javax.inject.Inject
@@ -38,15 +50,23 @@ class IncomingShareActivity : FragmentActivity() {
 
     @Inject lateinit var sessionRepository: SessionRepository
     @Inject lateinit var sharedUrisStore: SharedUrisStore
+    @Inject lateinit var vaultService: VaultService
+    @Inject lateinit var config: Config
 
     private val importViewModel: ImportViewModel by viewModels()
+    private val unlockViewModel: UnlockViewModel by viewModels()
     private var sharedUris: List<Uri> = emptyList()
     private val waitingForUnlock = mutableStateOf(false)
+    private val biometricAvailable = mutableStateOf(false)
+    private var sessionWasLockedOnLaunch = false
+    private var temporaryShareSession = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         sharedUris = extractSharedUris(intent)
+        sessionWasLockedOnLaunch = savedInstanceState?.getBoolean(STATE_TEMPORARY_SESSION) ?: (sessionRepository.get() == null)
+        temporaryShareSession = savedInstanceState?.getBoolean(STATE_TEMPORARY_SESSION) ?: false
         if (sharedUris.isEmpty()) {
             finish()
             return
@@ -58,6 +78,7 @@ class IncomingShareActivity : FragmentActivity() {
         if (sessionRepository.get() == null) {
             waitingForUnlock.value = true
             sharedUrisStore.safeAddUris(sharedUris)
+            refreshBiometricAvailability()
         } else {
             importViewModel.startImport(
                 uris = sharedUris,
@@ -72,8 +93,22 @@ class IncomingShareActivity : FragmentActivity() {
             }
         })
 
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                unlockViewModel.navigationEvents.collect { event ->
+                    if (event == UnlockNavigationEvent.ShareUnlocked) beginQueuedImport()
+                }
+            }
+        }
+
         setContent {
             val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
+            val unlockState by unlockViewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(importProgress.isCompleted, importProgress.isAborted) {
+                if (importProgress.isCompleted || importProgress.isAborted) {
+                    resetTemporaryShareSession()
+                }
+            }
             val displayProgress = if (waitingForUnlock.value) {
                 ImportProgressUiState(
                     currentUri = sharedUris.firstOrNull(),
@@ -90,10 +125,16 @@ class IncomingShareActivity : FragmentActivity() {
                     state = displayProgress,
                     backdrop = null,
                     waitingForUnlock = waitingForUnlock.value,
+                    password = unlockState.password,
+                    biometricAvailable = biometricAvailable.value && unlockState.lockedUntil == null,
+                    passwordError = unlockState.wrongPassword,
+                    onPasswordChanged = { unlockViewModel.handleUiEvent(UnlockUiEvent.PasswordChanged(it)) },
+                    onPasswordSubmit = { unlockViewModel.unlockForIncomingShare(unlockState.password) },
+                    onBiometricUnlock = { unlockViewModel.unlockForIncomingShareWithBiometric(this) },
                     onMinimize = importViewModel::minimizeProgress,
                     onRestore = importViewModel::restoreProgress,
                     onCancel = ::cancelShareOrImport,
-                    onDismiss = ::finish,
+                    onDismiss = ::finishShareActivity,
                     modifier = androidx.compose.ui.Modifier.fillMaxSize(),
                 )
             }
@@ -104,13 +145,19 @@ class IncomingShareActivity : FragmentActivity() {
         super.onResume()
         if (!waitingForUnlock.value || sessionRepository.get() == null) return
 
+        beginQueuedImport()
+    }
+
+    private fun beginQueuedImport() {
+        if (!waitingForUnlock.value || sessionRepository.get() == null) return
         val queued = sharedUrisStore.observeSharedUris().value
         if (queued.isEmpty()) {
-            finish()
+            finishShareActivity()
             return
         }
 
         if (!importViewModel.importProgress.value.isRunning) {
+            temporaryShareSession = sessionWasLockedOnLaunch
             sharedUrisStore.removeUris(queued)
             importViewModel.startImport(
                 uris = queued,
@@ -121,14 +168,51 @@ class IncomingShareActivity : FragmentActivity() {
         }
     }
 
+    private fun refreshBiometricAvailability() {
+        lifecycleScope.launch {
+            val deviceCanAuthenticate = BiometricManager.from(this@IncomingShareActivity)
+                .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+            val vaultBiometricConfigured = runCatching {
+                config.biometricAuthenticationEnabled && vaultService.isSetup(VaultProtectionType.Biometric)
+            }.getOrDefault(false)
+            biometricAvailable.value = deviceCanAuthenticate && vaultBiometricConfigured
+        }
+    }
+
+    private fun resetTemporaryShareSession() {
+        val shareUnlockStillPending = sessionWasLockedOnLaunch &&
+            waitingForUnlock.value &&
+            sessionRepository.get() != null
+        if (temporaryShareSession || shareUnlockStillPending) {
+            sessionRepository.reset()
+            temporaryShareSession = false
+        }
+    }
+
+    private fun finishShareActivity() {
+        resetTemporaryShareSession()
+        unlockViewModel.cancelIncomingShareUnlock()
+        finish()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_TEMPORARY_SESSION, temporaryShareSession || sessionWasLockedOnLaunch)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) resetTemporaryShareSession()
+        super.onDestroy()
+    }
+
     private fun cancelShareOrImport() {
         if (waitingForUnlock.value) {
             sharedUrisStore.removeUris(sharedUris)
-            finish()
+            finishShareActivity()
         } else if (importViewModel.importProgress.value.isRunning) {
             importViewModel.cancel()
         } else {
-            finish()
+            finishShareActivity()
         }
     }
 
@@ -171,5 +255,9 @@ class IncomingShareActivity : FragmentActivity() {
         }
         source.data?.let(result::add)
         return result.toList()
+    }
+
+    private companion object {
+        const val STATE_TEMPORARY_SESSION = "temporary_share_session"
     }
 }

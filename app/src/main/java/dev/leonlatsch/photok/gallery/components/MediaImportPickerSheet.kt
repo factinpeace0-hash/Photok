@@ -851,9 +851,6 @@ fun MediaImportPickerSheet(
         val partialOffsetPx = containerHeightPx * 0.35f
         val sheetOffset = remember(containerHeightPx) { Animatable(containerHeightPx) }
         val liveOffset = remember(containerHeightPx) { mutableFloatStateOf(containerHeightPx) }
-        val sheetHeight = with(LocalDensity.current) {
-            (containerHeightPx - liveOffset.floatValue).coerceAtLeast(0f).toDp()
-        }
         val settleJob = remember { mutableStateOf<Job?>(null) }
         val dismissing = remember { mutableStateOf(false) }
 
@@ -964,12 +961,11 @@ fun MediaImportPickerSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Color.Black.copy(
-                            alpha = (0.56f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
-                                .coerceIn(0f, 0.56f),
-                        ),
-                    )
+                    .background(Color.Black)
+                    .graphicsLayer {
+                        alpha = (0.56f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
+                            .coerceIn(0f, 0.56f)
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -981,7 +977,8 @@ fun MediaImportPickerSheet(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(sheetHeight)
+                    .fillMaxHeight()
+                    .graphicsLayer { translationY = liveOffset.floatValue }
                     .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
                     .background(Color(0xFF101116))
                     .border(
