@@ -167,10 +167,12 @@ class IncomingShareActivity : FragmentActivity() {
     }
 
     private fun resetTemporaryShareSession() {
-        if (temporaryShareSession || (sessionWasLockedOnLaunch && importStarted)) {
+        // The Activity may finish after auth succeeds but before the import-start callback
+        // is delivered. Reset based on the original lock state, not only importStarted.
+        if (sessionWasLockedOnLaunch && sessionRepository.get() != null) {
             sessionRepository.reset()
-            temporaryShareSession = false
         }
+        temporaryShareSession = false
     }
 
     private fun finishShareActivity(removePendingUris: Boolean = false) {
