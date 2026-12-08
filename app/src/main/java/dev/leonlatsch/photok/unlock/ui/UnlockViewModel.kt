@@ -87,6 +87,10 @@ class UnlockViewModel @Inject constructor(
     private var incomingShareUnlock = false
 
     /** Unlocks only for the pending external-share import; the caller handles the share UI. */
+    fun cancelIncomingShareUnlock() {
+        incomingShareUnlock = false
+    }
+
     fun unlockForIncomingShare(password: String) {
         incomingShareUnlock = true
         _uiState.update { it.copy(password = password, wrongPassword = false) }
