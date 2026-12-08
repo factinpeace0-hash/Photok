@@ -34,7 +34,8 @@ import javax.inject.Inject
 
 /**
  * Transparent share target. It intentionally has no app UI: only Android's native
- * BiometricPrompt is shown until the encrypted import has finished.
+ * BiometricPrompt is shown. After authentication, the import continues while this task
+ * stays in the background so the sharing app remains in the foreground.
  */
 @AndroidEntryPoint
 class IncomingShareActivity : FragmentActivity() {
@@ -152,6 +153,11 @@ class IncomingShareActivity : FragmentActivity() {
             albumUUID = null,
             importSource = ImportSource.Share,
         )
+
+        // Keep this Activity alive so its ViewModel-owned import is not cancelled, but
+        // immediately return the foreground to the app that shared the media.
+        // Finishing here would clear the Activity ViewModel and interrupt the import.
+        moveTaskToBack(true)
     }
 
     private fun showImportSummary(importedCount: Int, failedCount: Int) {
