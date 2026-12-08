@@ -344,6 +344,7 @@ fun ImageViewerControls(
                                         },
                                         size = 34.dp,
                                         iconSize = 15.dp,
+                                        isVideo = isVideo,
                                     )
                                     ViewerCapsuleIconButton(
                                         icon = R.drawable.ic_viewer_chevron_down,
@@ -357,6 +358,7 @@ fun ImageViewerControls(
                                         },
                                         size = 30.dp,
                                         iconSize = 17.dp,
+                                        isVideo = isVideo,
                                     )
                                 }
                             }
@@ -378,6 +380,7 @@ fun ImageViewerControls(
                                     },
                                     size = 34.dp,
                                     iconSize = 18.dp,
+                                    isVideo = isVideo,
                                 )
                             }
                         }
@@ -662,17 +665,19 @@ private fun ViewerControlSurface(
     } else {
         val surfaceInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
         val isPressed by surfaceInteractionSource.collectIsPressedAsState()
-        val pressScale by animateFloatAsState(
-            targetValue = if (isPressed) 0.92f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-            ),
-            label = "video-control-press",
+        val pressScaleX by animateFloatAsState(
+            targetValue = if (isPressed) 0.91f else 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+            label = "video-control-press-x",
+        )
+        val pressScaleY by animateFloatAsState(
+            targetValue = if (isPressed) 1.055f else 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+            label = "video-control-press-y",
         )
         Box(
             modifier = modifier
-                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+                .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
                 .videoOpticalGlassSurface(shape = shape, elevation = 12.dp)
                 .videoTouchSpotlight(shape = shape),
             content = content,
@@ -755,14 +760,32 @@ private fun ViewerCapsuleIconButton(
     onClick: () -> Unit,
     size: Dp = 44.dp,
     iconSize: Dp = 20.dp,
+    isVideo: Boolean = false,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isVideo && isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "viewer-capsule-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isVideo && isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "viewer-capsule-press-y",
+    )
     Box(
-        modifier = Modifier.size(size).clip(CircleShape).clickable(
-            role = Role.Button,
-            interactionSource = remember { MutableInteractionSource() },
-            indication = null,
-            onClick = onClick,
-        ),
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
+            .then(if (isVideo) Modifier.videoTouchSpotlight(CircleShape) else Modifier)
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            ),
         contentAlignment = Alignment.Center,
     ) {
         Icon(

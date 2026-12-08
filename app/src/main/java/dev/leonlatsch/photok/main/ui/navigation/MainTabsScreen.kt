@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavEntry
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
@@ -302,13 +301,11 @@ fun MainTabsScreen(homeTab: MainTab) {
                         MainMenu(
                             selectedTab = selectedTab,
                             onTabClicked = { tab ->
-                                isMenuCompact = false
-                                accumulatedScroll[0] = 0f
-                                if (tab == selectedTab && selectedBackStack.size > 1) {
-                                    popToRoot(selectedBackStack)
-                                } else if (tab == selectedTab) {
-                                    scrollToTopRequests.tryEmit(Unit)
-                                } else {
+                                // Reselecting the current tab is intentionally a no-op:
+                                // preserve its nested route, scroll position, and transient UI state.
+                                if (tab != selectedTab) {
+                                    isMenuCompact = false
+                                    accumulatedScroll[0] = 0f
                                     selectedTab = tab
                                 }
                             },
@@ -374,11 +371,6 @@ fun MainTabsScreen(homeTab: MainTab) {
     }
 }
 
-private fun popToRoot(backStack: NavBackStack<NavKey>) {
-    while (backStack.size > 1) {
-        backStack.removeAt(backStack.lastIndex)
-    }
-}
 
 private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop?): NavEntry<NavKey> {
     val entry = tabEntryProvider(key)

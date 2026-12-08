@@ -27,6 +27,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -43,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -56,6 +60,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
@@ -77,6 +82,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
@@ -422,6 +428,8 @@ internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
         }
 }
 
+private enum class VideoAdjustment { Volume, Brightness }
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun BoxScope.ImageViewerVideoPage(
@@ -434,9 +442,61 @@ fun BoxScope.ImageViewerVideoPage(
     isScrubberExpanded: Boolean = false,
     onScrubberInteractionStart: () -> Unit = {},
     onScrubberInteractionEnd: () -> Unit = {},
+    onFastForwardingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val photo = item.photo
+    val context = LocalContext.current
+    val audioManager = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+    var systemMusicVolume by remember(audioManager) {
+        mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
+    }
+    var maximumMusicVolume by remember(audioManager) {
+        mutableIntStateOf(audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
+    }
+    var videoBrightness by remember(photo.uuid) { mutableStateOf(1f) }
+    var isLongPressFastForwarding by remember(photo.uuid) { mutableStateOf(false) }
+    var activeAdjustment by remember(photo.uuid) { mutableStateOf<VideoAdjustment?>(null) }
+    var isAdjustmentInteractionActive by remember(photo.uuid) { mutableStateOf(false) }
+    var adjustmentHideKey by remember(photo.uuid) { mutableIntStateOf(0) }
+    var hasMorphedFastForwardIcon by remember(photo.uuid) { mutableStateOf(false) }
+
+    LaunchedEffect(audioManager, isCurrentItem, uiState.inputs.showControls, activeAdjustment) {
+        if (!isCurrentItem || (!uiState.inputs.showControls && activeAdjustment == null)) {
+            return@LaunchedEffect
+        }
+        while (true) {
+            systemMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+            maximumMusicVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
+            delay(250L)
+        }
+    }
+
+    LaunchedEffect(adjustmentHideKey, activeAdjustment, isAdjustmentInteractionActive) {
+        val adjustment = activeAdjustment ?: return@LaunchedEffect
+        if (isAdjustmentInteractionActive) return@LaunchedEffect
+        val keyAtStart = adjustmentHideKey
+        delay(1_000L)
+        if (keyAtStart == adjustmentHideKey && activeAdjustment == adjustment && !isAdjustmentInteractionActive) {
+            activeAdjustment = null
+        }
+    }
+
+    LaunchedEffect(isLongPressFastForwarding) {
+        if (isLongPressFastForwarding) {
+            hasMorphedFastForwardIcon = false
+            delay(120L)
+            hasMorphedFastForwardIcon = true
+        } else {
+            hasMorphedFastForwardIcon = false
+        }
+    }
+
+    val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
+    val latestSystemMusicVolume = rememberUpdatedState(systemMusicVolume)
+    val latestVideoBrightness = rememberUpdatedState(videoBrightness)
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
@@ -455,6 +515,98 @@ fun BoxScope.ImageViewerVideoPage(
         },
         modifier = modifier
             .fillMaxSize()
+            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
+                if (!isCurrentItem || player == null) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+                    if (!exoPlayerState.availableCommands.contains(Player.COMMAND_SET_SPEED_AND_PITCH)) {
+                        return@awaitEachGesture
+                    }
+                    longPress.consume()
+                    if (runCatching { player.setPlaybackSpeed(2f) }.isFailure) {
+                        return@awaitEachGesture
+                    }
+                    isLongPressFastForwarding = true
+                    onFastForwardingChange(true)
+                    try {
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) pressed = false
+                            else change.consume()
+                        }
+                    } finally {
+                        runCatching { player.setPlaybackSpeed(uiState.videoPlaybackSpeed) }
+                        isLongPressFastForwarding = false
+                        onFastForwardingChange(false)
+                    }
+                }
+            }
+            .pointerInput(isCurrentItem, audioManager, maximumMusicVolume) {
+                if (!isCurrentItem) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    var dragStarted = false
+                    var gestureIsVolume = false
+                    var initialValue = 1f
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+
+                            val deltaX = change.position.x - down.position.x
+                            val deltaY = change.position.y - down.position.y
+
+                            if (!dragStarted) {
+                                // Leave horizontal swipes to the pager; only claim a vertical intent.
+                                if (kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
+                                ) {
+                                    break
+                                }
+                                if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop &&
+                                    kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)
+                                ) {
+                                    dragStarted = true
+                                    gestureIsVolume = down.position.x >= size.width / 2f
+                                    initialValue = if (gestureIsVolume) {
+                                        val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                        systemMusicVolume = currentVolume
+                                        currentVolume.toFloat() / maximumMusicVolume.toFloat()
+                                    } else latestVideoBrightness.value
+                                    activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
+                                    isAdjustmentInteractionActive = true
+                                    adjustmentHideKey++
+                                }
+                            }
+
+                            if (dragStarted) {
+                                val nextValue = (initialValue - deltaY / (size.height * 0.72f)).coerceIn(0f, 1f)
+                                if (gestureIsVolume) {
+                                    val nextVolume = (nextValue * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
+                                    if (nextVolume != systemMusicVolume) {
+                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                                        systemMusicVolume = nextVolume
+                                    }
+                                } else videoBrightness = nextValue
+                                adjustmentHideKey++
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        if (dragStarted) {
+                            isAdjustmentInteractionActive = false
+                            adjustmentHideKey++
+                        }
+                    }
+                }
+            }
             .zoomable(
                 onClick = {
                     handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
@@ -464,8 +616,76 @@ fun BoxScope.ImageViewerVideoPage(
             ),
     )
 
-    TopGradient(visible = uiState.inputs.showControls)
-    BottomVideoGradient(visible = uiState.inputs.showControls)
+    val controlsVisible = uiState.inputs.showControls && !isLongPressFastForwarding
+    if (videoBrightness < 0.999f) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ((1f - videoBrightness) * 0.78f).coerceIn(0f, 0.78f))))
+    }
+    TopGradient(visible = controlsVisible)
+    BottomVideoGradient(visible = controlsVisible)
+
+    AnimatedVisibility(
+        visible = isLongPressFastForwarding,
+        enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.78f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f)),
+        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f)),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 16.dp),
+    ) {
+        Row(
+            modifier = Modifier.height(34.dp).videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp).videoTouchSpotlight(shape = CircleShape).padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val playIconAlpha by animateFloatAsState(
+                targetValue = if (hasMorphedFastForwardIcon) 0f else 1f,
+                animationSpec = tween(130),
+                label = "speed-pill-play-icon-alpha",
+            )
+            val fastForwardIconAlpha by animateFloatAsState(
+                targetValue = if (hasMorphedFastForwardIcon) 1f else 0f,
+                animationSpec = tween(150),
+                label = "speed-pill-fast-forward-icon-alpha",
+            )
+            Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_viewer_play),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.graphicsLayer { alpha = playIconAlpha; scaleX = 1f - (1f - playIconAlpha) * 0.18f; scaleY = scaleX },
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_viewer_fast_forward),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.graphicsLayer { alpha = fastForwardIconAlpha; scaleX = 0.82f + fastForwardIconAlpha * 0.18f; scaleY = scaleX },
+                )
+            }
+            Text(text = "2.0X Speed", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+
+    AnimatedVisibility(
+        visible = activeAdjustment != null && !isLongPressFastForwarding,
+        enter = fadeIn(tween(150)) + slideInHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) it / 2 else -it / 2 },
+        exit = fadeOut(tween(190)) + slideOutHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) it / 2 else -it / 2 },
+        modifier = Modifier.align(if (activeAdjustment == VideoAdjustment.Volume) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 16.dp),
+    ) {
+        val adjustment = activeAdjustment ?: VideoAdjustment.Volume
+        VideoGestureSlider(
+            adjustment = adjustment,
+            value = if (adjustment == VideoAdjustment.Volume) volumeFraction else videoBrightness,
+            onValueChange = { value ->
+                if (adjustment == VideoAdjustment.Volume) {
+                    val nextVolume = (value * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
+                    if (nextVolume != systemMusicVolume) {
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
+                        systemMusicVolume = nextVolume
+                    }
+                } else videoBrightness = value
+                adjustmentHideKey++
+            },
+            onInteractionStart = { isAdjustmentInteractionActive = true; adjustmentHideKey++ },
+            onInteractionEnd = { isAdjustmentInteractionActive = false; adjustmentHideKey++ },
+        )
+    }
 
     val sliderOffset = when {
         LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE -> 20.dp
@@ -474,7 +694,7 @@ fun BoxScope.ImageViewerVideoPage(
     }
 
     AnimatedVisibility(
-        visible = uiState.inputs.showControls,
+        visible = controlsVisible,
         enter = fadeIn(animationSpec = tween(140)) + scaleIn(
             initialScale = 0.94f,
             animationSpec = spring(
@@ -512,26 +732,8 @@ fun BoxScope.ImageViewerVideoPage(
         ]
         var wasPlayingWhenStartedScrubbing by remember { mutableStateOf(false) }
 
-        val context = LocalContext.current
         val hapticView = LocalView.current
-        val audioManager = remember(context) {
-            context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        }
-        var systemMusicVolume by remember(audioManager) {
-            mutableIntStateOf(audioManager.getStreamVolume(AudioManager.STREAM_MUSIC))
-        }
-        var maximumMusicVolume by remember(audioManager) {
-            mutableIntStateOf(audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
-        }
-        LaunchedEffect(audioManager) {
-            while (true) {
-                systemMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                maximumMusicVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                delay(250L)
-            }
-        }
         val isMuted = uiState.muteVideoPlayer || systemMusicVolume == 0
-        val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
 
         Box(
             modifier = Modifier
@@ -614,6 +816,106 @@ fun BoxScope.ImageViewerVideoPage(
 }
 
 @Composable
+private fun VideoGestureSlider(
+    adjustment: VideoAdjustment,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    onInteractionStart: () -> Unit,
+    onInteractionEnd: () -> Unit,
+) {
+    val latestOnValueChange = rememberUpdatedState(onValueChange)
+    val latestOnInteractionStart = rememberUpdatedState(onInteractionStart)
+    val latestOnInteractionEnd = rememberUpdatedState(onInteractionEnd)
+    val isVolume = adjustment == VideoAdjustment.Volume
+
+    Box(
+        modifier = Modifier
+            .width(46.dp)
+            .height(154.dp)
+            .videoOpticalGlassSurface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(25.dp),
+                elevation = 12.dp,
+            )
+            .videoTouchSpotlight(shape = androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
+            .pointerInput(adjustment) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    latestOnInteractionStart.value()
+                    try {
+                        fun updateFromY(y: Float) {
+                            latestOnValueChange.value((1f - y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f))
+                        }
+                        updateFromY(down.position.y)
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) pressed = false
+                            else {
+                                updateFromY(change.position.y)
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        latestOnInteractionEnd.value()
+                    }
+                }
+            }
+            .padding(vertical = 10.dp, horizontal = 9.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Icon(
+                painter = painterResource(
+                    when {
+                        isVolume && value <= 0.001f -> R.drawable.ic_viewer_volume_off
+                        isVolume -> R.drawable.ic_viewer_volume
+                        else -> R.drawable.ic_viewer_brightness
+                    },
+                ),
+                contentDescription = if (isVolume) "Video volume" else "Video brightness",
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+            Canvas(
+                modifier = Modifier.weight(1f).width(18.dp).padding(vertical = 7.dp),
+            ) {
+                val trackWidth = 5.dp.toPx()
+                val left = (size.width - trackWidth) / 2f
+                val radius = CornerRadius(trackWidth / 2f)
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.22f),
+                    topLeft = Offset(left, 0f),
+                    size = Size(trackWidth, size.height),
+                    cornerRadius = radius,
+                )
+                val fillHeight = size.height * value.coerceIn(0f, 1f)
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(Color.White.copy(alpha = 0.72f), Color.White),
+                        startY = size.height,
+                        endY = 0f,
+                    ),
+                    topLeft = Offset(left, size.height - fillHeight),
+                    size = Size(trackWidth, fillHeight),
+                    cornerRadius = radius,
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = 5.dp.toPx(),
+                    center = Offset(size.width / 2f, size.height - fillHeight),
+                )
+            }
+            val percent = (value.coerceIn(0f, 1f) * 100).roundToInt()
+            Text(text = "$percent%", color = Color.White, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
 private fun VideoTransportIconButton(
     icon: Int,
     contentDescription: String,
@@ -622,19 +924,21 @@ private fun VideoTransportIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-play-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-play-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-play-button-press-y",
     )
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
@@ -668,13 +972,15 @@ private fun VideoTransportVolumeButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-volume-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-volume-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-volume-button-press-y",
     )
     val hapticView = LocalView.current
     val tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f)
@@ -685,7 +991,7 @@ private fun VideoTransportVolumeButton(
     Canvas(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
@@ -763,19 +1069,21 @@ private fun VideoTransportSpeedButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-speed-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-speed-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-speed-button-press-y",
     )
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
