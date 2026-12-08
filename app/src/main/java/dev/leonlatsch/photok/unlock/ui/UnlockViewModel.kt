@@ -84,6 +84,20 @@ class UnlockViewModel @Inject constructor(
     val navigationEvents = navigationEventsChannel.receiveAsFlow()
 
     private var lockoutJob: Job? = null
+    private var incomingShareUnlock = false
+
+    /** Unlocks only for the pending external-share import; the caller handles the share UI. */
+    fun unlockForIncomingShare(password: String) {
+        incomingShareUnlock = true
+        _uiState.update { it.copy(password = password, wrongPassword = false) }
+        unlockWithPassword()
+    }
+
+    /** Uses the same Keystore-backed biometric protection as the regular vault unlock. */
+    fun unlockForIncomingShareWithBiometric(activity: FragmentActivity) {
+        incomingShareUnlock = true
+        unlockWithBiometric(activity)
+    }
 
     init {
         val lockedUntil = passwordAttemptsUseCase.currentLockout()
@@ -167,7 +181,7 @@ class UnlockViewModel @Inject constructor(
                             vaultService.upgradePasswordProtectionIfOutdated(password, session.vmk)
 
                             _uiState.update { it.copy(loading = false) }
-                            sendUnlockedEvent()
+                            sendUnlockSuccessEvent()
                         }
                     }
                     .onFailure {
@@ -210,7 +224,7 @@ class UnlockViewModel @Inject constructor(
                     passwordAttemptsUseCase.onSuccessfulUnlock()
                     sessionRepository.set(session)
                     createMissingRecoveryPhrase(session)
-                    sendUnlockedEvent()
+                    sendUnlockSuccessEvent()
                 }
                 .onFailure {
                     if (it !is UserCanceledBiometricsException) {
@@ -241,6 +255,15 @@ class UnlockViewModel @Inject constructor(
         if (config.systemOnboardingStep == null) {
             config.systemShowRecoveryPhraseSheet = true
         }
+    }
+
+    private fun sendUnlockSuccessEvent() {
+        if (incomingShareUnlock) {
+            incomingShareUnlock = false
+            navigationEventsChannel.trySend(UnlockNavigationEvent.ShareUnlocked)
+            return
+        }
+        sendUnlockedEvent()
     }
 
     private fun sendUnlockedEvent() {
