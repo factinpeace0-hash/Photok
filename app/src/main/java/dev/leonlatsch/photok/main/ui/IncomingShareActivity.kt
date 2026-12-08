@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import dagger.hilt.android.AndroidEntryPoint
@@ -103,6 +104,11 @@ class IncomingShareActivity : FragmentActivity() {
         setContent {
             val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
             val unlockState by unlockViewModel.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(importProgress.isCompleted, importProgress.isAborted) {
+                if (importProgress.isCompleted || importProgress.isAborted) {
+                    resetTemporaryShareSession()
+                }
+            }
             val displayProgress = if (waitingForUnlock.value) {
                 ImportProgressUiState(
                     currentUri = sharedUris.firstOrNull(),
@@ -173,11 +179,15 @@ class IncomingShareActivity : FragmentActivity() {
         }
     }
 
-    private fun finishShareActivity() {
+    private fun resetTemporaryShareSession() {
         if (temporaryShareSession) {
             sessionRepository.reset()
             temporaryShareSession = false
         }
+    }
+
+    private fun finishShareActivity() {
+        resetTemporaryShareSession()
         unlockViewModel.cancelIncomingShareUnlock()
         finish()
     }
@@ -188,10 +198,7 @@ class IncomingShareActivity : FragmentActivity() {
     }
 
     override fun onDestroy() {
-        if (isFinishing && temporaryShareSession) {
-            sessionRepository.reset()
-            temporaryShareSession = false
-        }
+        if (isFinishing) resetTemporaryShareSession()
         super.onDestroy()
     }
 
