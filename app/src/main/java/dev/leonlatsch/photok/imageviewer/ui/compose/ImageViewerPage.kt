@@ -139,6 +139,9 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
+import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -446,6 +449,12 @@ fun BoxScope.ImageViewerVideoPage(
     onFastForwardingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    val viewerBackdrop = LocalPhotokGlassBackdrop.current
+    val videoGlassSource = if (GLASS_ENABLED && isCurrentItem && viewerBackdrop != null) {
+        Modifier.glassBackdrop(viewerBackdrop)
+    } else {
+        Modifier
+    }
     val photo = item.photo
     val context = LocalContext.current
     val audioManager = remember(context) {
@@ -516,6 +525,7 @@ fun BoxScope.ImageViewerVideoPage(
         },
         modifier = modifier
             .fillMaxSize()
+            .then(videoGlassSource)
             .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
                 if (!isCurrentItem || player == null) return@pointerInput
                 awaitEachGesture {
@@ -617,7 +627,7 @@ fun BoxScope.ImageViewerVideoPage(
             ),
     )
 
-    val controlsVisible = uiState.inputs.showControls && !isLongPressFastForwarding
+    val controlsVisible = uiState.inputs.showControls && isCurrentItem && !isLongPressFastForwarding
     if (videoBrightness < 0.999f) {
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ((1f - videoBrightness) * 0.78f).coerceIn(0f, 0.78f))))
     }
