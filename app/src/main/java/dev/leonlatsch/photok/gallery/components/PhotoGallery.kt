@@ -31,6 +31,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -70,9 +72,11 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -360,6 +364,7 @@ private fun PhotoGrid(
     }
 
     val haptic = LocalHapticFeedback.current
+    val selectionBounds = remember { GallerySelectionBoundsHolder() }
 
     val proBannerViewModel: ProGalleryBannerViewModel? = if (isPreview) null else hiltViewModel()
     val thumbnailPrefetchViewModel: GalleryThumbnailPrefetchViewModel? =
@@ -401,7 +406,51 @@ private fun PhotoGrid(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columnCount),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .onGloballyPositioned { selectionBounds.gridBounds = it.boundsInWindow() }
+            .pointerInput(multiSelectionState.isActive.value, photos) {
+                if (multiSelectionState.isActive.value) {
+                    var dragSelectTarget = true
+                    var lastDraggedUuid: String? = null
+
+                    fun applySelection(uuid: String) {
+                        multiSelectionState.setItemSelected(uuid, selected = dragSelectTarget, keepActive = true)
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+
+                    fun findTile(position: Offset): String? {
+                        val absolute = Offset(
+                            x = selectionBounds.gridBounds.left + position.x,
+                            y = selectionBounds.gridBounds.top + position.y,
+                        )
+                        return selectionBounds.tileBounds.entries
+                            .firstOrNull { it.value.contains(absolute) }
+                            ?.key
+                    }
+
+                    detectDragGesturesAfterLongPress(
+                        onDragStart = { position ->
+                            findTile(position)?.let { uuid ->
+                                dragSelectTarget = uuid !in multiSelectionState.selectedItems
+                                lastDraggedUuid = uuid
+                                applySelection(uuid)
+                            }
+                        },
+                        onDrag = { change, _ ->
+                            findTile(change.position)?.let { uuid ->
+                                if (uuid != lastDraggedUuid) {
+                                    lastDraggedUuid = uuid
+                                    applySelection(uuid)
+                                }
+                            }
+                            change.consume()
+                        },
+                        onDragEnd = { lastDraggedUuid = null },
+                        onDragCancel = { lastDraggedUuid = null },
+                    )
+                }
+            },
         state = gridState,
         contentPadding = contentPadding,
     ) {
@@ -445,6 +494,7 @@ private fun PhotoGrid(
                     openPhoto = openPhoto,
                     onPreviewPhoto = onPreviewPhoto,
                     haptic = haptic,
+                    selectionBounds = selectionBounds,
                     firstAnimationIndex = firstAnimationIndex,
                     animateInitialItems = animateInitialItems,
                 )
@@ -457,6 +507,7 @@ private fun PhotoGrid(
                 openPhoto = openPhoto,
                 onPreviewPhoto = onPreviewPhoto,
                 haptic = haptic,
+                selectionBounds = selectionBounds,
                 firstAnimationIndex = firstAnimationIndex,
                 animateInitialItems = animateInitialItems,
             )
@@ -471,6 +522,7 @@ private fun LazyGridScope.addGalleryPhotoItems(
     openPhoto: (PhotoTile) -> Unit,
     onPreviewPhoto: (PhotoTile, Rect?) -> Unit,
     haptic: HapticFeedback,
+    selectionBounds: GallerySelectionBoundsHolder,
     firstAnimationIndex: Int,
     animateInitialItems: Boolean,
 ) {
@@ -496,6 +548,7 @@ private fun LazyGridScope.addGalleryPhotoItems(
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
                 selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
+                selectionBounds = selectionBounds,
                 onOpenPhoto = { tile, _ ->
                     openPhoto(tile)
                 },
@@ -530,6 +583,11 @@ private class TileBoundsHolder {
     var bounds: Rect? = null
 }
 
+private class GallerySelectionBoundsHolder {
+    val tileBounds = mutableMapOf<String, Rect>()
+    var gridBounds: Rect = Rect.Zero
+}
+
 private val VideoIconSize = 20.dp
 
 @Composable
@@ -542,6 +600,7 @@ private fun GalleryPhotoTile(
     photoTile: PhotoTile,
     multiSelectionActive: Boolean,
     selected: Boolean,
+    selectionBounds: GallerySelectionBoundsHolder,
     onClicked: () -> Unit,
     onOpenPhoto: (PhotoTile, Rect?) -> Unit,
     onLongPress: (Rect?) -> Unit,
@@ -570,33 +629,49 @@ private fun GalleryPhotoTile(
             ?.drawable
             ?.let { (it as? BitmapDrawable)?.bitmap?.asImageBitmap() }
     }
+    val interactionSource = remember(photoTile.uuid) { MutableInteractionSource() }
+
+    DisposableEffect(photoTile.uuid, selectionBounds) {
+        onDispose { selectionBounds.tileBounds.remove(photoTile.uuid) }
+    }
+
+    val tileGestureModifier = if (multiSelectionActive) {
+        Modifier.clickable(
+            role = Role.Image,
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClicked,
+        )
+    } else {
+        Modifier.combinedClickable(
+            role = Role.Image,
+            onClick = {
+                tileBounds.bounds?.let { bounds ->
+                    PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                }
+                onOpenPhoto(photoTile, tileBounds.bounds)
+            },
+            onLongClick = {
+                tileBounds.bounds?.let { bounds ->
+                    PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                }
+                onLongPress(tileBounds.bounds)
+            },
+            interactionSource = interactionSource,
+            indication = null,
+        )
+    }
 
     Box(
         modifier = modifier
             .padding(.5.dp)
             .alpha(if (viewerSourceHidden) 0f else 1f)
-            .onGloballyPositioned { tileBounds.bounds = it.boundsInWindow() }
-            .combinedClickable(
-                role = Role.Image,
-                onClick = {
-                    if (multiSelectionActive) {
-                        onClicked()
-                    } else {
-                        tileBounds.bounds?.let { bounds ->
-                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
-                        }
-                        onOpenPhoto(photoTile, tileBounds.bounds)
-                    }
-                },
-                onLongClick = {
-                    tileBounds.bounds?.let { bounds ->
-                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
-                    }
-                    onLongPress(tileBounds.bounds)
-                },
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-            )
+            .onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                tileBounds.bounds = bounds
+                selectionBounds.tileBounds[photoTile.uuid] = bounds
+            }
+            .then(tileGestureModifier)
     ) {
         val contentModifier = Modifier
             .multiSelectionItem(selected)
