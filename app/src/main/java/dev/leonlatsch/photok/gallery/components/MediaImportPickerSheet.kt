@@ -61,9 +61,9 @@ import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
@@ -73,15 +73,10 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.graphics.graphicsLayer
 import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupDialog
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
-import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
 import kotlinx.coroutines.Job
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -113,6 +108,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.items
@@ -833,6 +829,9 @@ fun MediaImportPickerSheet(
     ) {
         val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
         val partialOffsetPx = containerHeightPx * 0.35f
+        val sheetHeight = with(LocalDensity.current) {
+            (containerHeightPx - liveOffset.floatValue).coerceAtLeast(0f).toDp()
+        }
         val sheetOffset = remember(containerHeightPx) { Animatable(containerHeightPx) }
         val liveOffset = remember(containerHeightPx) { mutableFloatStateOf(containerHeightPx) }
         val settleJob = remember { mutableStateOf<Job?>(null) }
@@ -956,19 +955,26 @@ fun MediaImportPickerSheet(
                     ),
             )
 
-            Column(
+            GlassPopupSurface(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .offset { IntOffset(0, liveOffset.floatValue.roundToInt()) }
-                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                    .background(Color(0xF208090D))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = {},
-                    )
-                    .nestedScroll(sheetScrollConnection),
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(sheetHeight),
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                containerColor = Color(0xB908090D),
+                blurRadius = 4.dp,
+                interactive = false,
             ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {},
+                        )
+                        .nestedScroll(sheetScrollConnection),
+                ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1152,7 +1158,6 @@ fun MediaImportPickerSheet(
                         }
                     }
                 }
-                    }
 
                     Column(
                         modifier = Modifier
