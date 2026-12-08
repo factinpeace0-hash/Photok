@@ -36,6 +36,7 @@ fun MultiSelectionBackHandler(state: MultiSelectionState) {
 
 class MultiSelectionState(
     private val allItems: List<String>,
+    private val keepActiveWhenEmpty: Boolean = false,
 ) {
 
     var isActive = mutableStateOf(false)
@@ -66,7 +67,7 @@ class MultiSelectionState(
 
     fun deselectItem(uuid: String) {
         selectedItems.remove(uuid)
-        if (selectedItems.isEmpty()) {
+        if (selectedItems.isEmpty() && !keepActiveWhenEmpty) {
             isActive.value = false
         }
     }
