@@ -138,13 +138,19 @@ class IncomingShareActivity : FragmentActivity() {
         super.onResume()
         if (!waitingForUnlock.value || sessionRepository.get() == null) return
 
+        beginQueuedImport()
+    }
+
+    private fun beginQueuedImport() {
+        if (!waitingForUnlock.value || sessionRepository.get() == null) return
         val queued = sharedUrisStore.observeSharedUris().value
         if (queued.isEmpty()) {
-            finish()
+            finishShareActivity()
             return
         }
 
         if (!importViewModel.importProgress.value.isRunning) {
+            temporaryShareSession = sessionWasLockedOnLaunch
             sharedUrisStore.removeUris(queued)
             importViewModel.startImport(
                 uris = queued,
@@ -155,14 +161,47 @@ class IncomingShareActivity : FragmentActivity() {
         }
     }
 
+    private fun refreshBiometricAvailability() {
+        lifecycleScope.launch {
+            val deviceCanAuthenticate = BiometricManager.from(this@IncomingShareActivity)
+                .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
+            val vaultBiometricConfigured = runCatching {
+                config.biometricAuthenticationEnabled && vaultService.isSetup(VaultProtectionType.Biometric)
+            }.getOrDefault(false)
+            biometricAvailable.value = deviceCanAuthenticate && vaultBiometricConfigured
+        }
+    }
+
+    private fun finishShareActivity() {
+        if (temporaryShareSession) {
+            sessionRepository.reset()
+            temporaryShareSession = false
+        }
+        unlockViewModel.cancelIncomingShareUnlock()
+        finish()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(STATE_TEMPORARY_SESSION, temporaryShareSession || sessionWasLockedOnLaunch)
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing && temporaryShareSession) {
+            sessionRepository.reset()
+            temporaryShareSession = false
+        }
+        super.onDestroy()
+    }
+
     private fun cancelShareOrImport() {
         if (waitingForUnlock.value) {
             sharedUrisStore.removeUris(sharedUris)
-            finish()
+            finishShareActivity()
         } else if (importViewModel.importProgress.value.isRunning) {
             importViewModel.cancel()
         } else {
-            finish()
+            finishShareActivity()
         }
     }
 
@@ -205,5 +244,9 @@ class IncomingShareActivity : FragmentActivity() {
         }
         source.data?.let(result::add)
         return result.toList()
+    }
+
+    private companion object {
+        const val STATE_TEMPORARY_SESSION = "temporary_share_session"
     }
 }
