@@ -47,13 +47,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.draw.drawWithContent
@@ -264,8 +264,17 @@ fun ImageViewerScreen(
             heroThumbnailPainter?.state is AsyncImagePainter.State.Success
         val heroOriginalReady =
             heroFullResolutionPainter?.state is AsyncImagePainter.State.Success
+        var heroThumbnailPresented by remember(photoUuid) { mutableStateOf(false) }
+        LaunchedEffect(heroThumbnailReady) {
+            if (heroThumbnailReady && !heroThumbnailPresented) {
+                // Guarantee the source thumbnail gets one frame in the very same Image node
+                // before a cached/fast original painter is allowed to replace it.
+                withFrameNanos { }
+                heroThumbnailPresented = true
+            }
+        }
         val heroDisplayPainter: Painter? = when {
-            heroThumbnailReady && heroOriginalReady -> heroFullResolutionPainter
+            heroThumbnailPresented && heroOriginalReady -> heroFullResolutionPainter
             heroBitmapPainter != null -> heroBitmapPainter
             else -> heroThumbnailPainter
         }
@@ -659,53 +668,11 @@ fun ImageViewerScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 if (
-                    photoHeroSurfaceActive &&
-                    root != null &&
-                    source != null &&
-                    heroDisplayPainter != null
-                ) {
-                    // One image surface animates from the exact tile Rect to the centered fit Rect.
-                    // ContentScale.Crop starts with the square grid presentation; as the container
-                    // changes to the photograph's real aspect ratio, the complete thumbnail is revealed.
-                    val progress = transitionProgress.value.coerceIn(0f, 1f)
-                    val startRect = Rect(
-                        left = source.left - root.left,
-                        top = source.top - root.top,
-                        right = source.right - root.left,
-                        bottom = source.bottom - root.top,
-                    )
-                    val targetRect = fitImageRect(
-                        width = rootWidthPx,
-                        height = rootHeightPx,
-                        aspectRatio = heroAspectRatio,
-                    )
-                    val imageRect = lerpRect(startRect, targetRect, progress)
-                    val density = LocalDensity.current
-                    val cornerRadius = with(density) { (12.dp.toPx() * (1f - progress)).toDp() }
-
-                    Image(
-                        painter = heroDisplayPainter,
-                        contentDescription = heroPhoto?.fileName,
-                        modifier = Modifier
-                            .offset {
-                                IntOffset(
-                                    imageRect.left.roundToInt(),
-                                    imageRect.top.roundToInt(),
-                                )
-                            }
-                            .size(
-                                width = with(density) { imageRect.width.coerceAtLeast(1f).toDp() },
-                                height = with(density) { imageRect.height.coerceAtLeast(1f).toDp() },
-                            )
-                            .clip(RoundedCornerShape(cornerRadius)),
-                        contentScale = ContentScale.Crop,
-                    )
-                } else if (
                     morphEligible &&
                     currentItem is ImageViewerItem.Video &&
                     (!entryTransitionCompleted || dismissingViewer)
                 ) {
-                    // Keep the existing lightweight video transition path separate.
+                    // The existing video transition remains isolated from the photo hero.
                     val morphThumbnailModifier = Modifier
                         .wrapContentSize(Alignment.Center, unbounded = true)
                         .size(with(LocalDensity.current) { maxOf(rootWidthPx, rootHeightPx).toDp() })
@@ -799,8 +766,8 @@ fun ImageViewerScreen(
                         state = pagerState,
                         modifier = Modifier
                             .then(
-                                if (morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
-                                    // Temporary layer, only while the morph runs.
+                                if (isCurrentVideo && morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
+                                    // Temporary layer, only for the existing video morph.
                                     Modifier.graphicsLayer {
                                         alpha = morphPagerAlpha(transitionProgress.value)
                                     }
@@ -825,9 +792,37 @@ fun ImageViewerScreen(
                                         item.photo.uuid == photoUuid
                                     },
                                     sharedFullResolutionPainter = heroFullResolutionPainter.takeIf {
-                                        item.photo.uuid == photoUuid
+                                        item.photo.uuid == photoUuid && heroThumbnailPresented
                                     },
-                                    renderImage = !(photoHeroSurfaceActive && item.photo.uuid == photoUuid),
+                                    heroTransition = if (
+                                        photoHeroSurfaceActive &&
+                                        item.photo.uuid == photoUuid &&
+                                        root != null &&
+                                        source != null
+                                    ) {
+                                        val progress = transitionProgress.value.coerceIn(0f, 1f)
+                                        val startRect = Rect(
+                                            left = source.left - root.left,
+                                            top = source.top - root.top,
+                                            right = source.right - root.left,
+                                            bottom = source.bottom - root.top,
+                                        )
+                                        val targetRect = fitImageRect(
+                                            width = rootWidthPx,
+                                            height = rootHeightPx,
+                                            aspectRatio = heroAspectRatio,
+                                        )
+                                        PhotoHeroTransition(
+                                            startRect = startRect,
+                                            targetRect = targetRect,
+                                            progress = progress,
+                                            cornerRadius = with(LocalDensity.current) {
+                                                (12.dp.toPx() * (1f - progress)).toDp()
+                                            },
+                                        )
+                                    } else {
+                                        null
+                                    },
                                     handleUiEvent = handleUiEvent,
                                 )
 
