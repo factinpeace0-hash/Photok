@@ -49,7 +49,7 @@
          foreground stays visible in light and dark mode. -->
     <style name="SplashTheme" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#046EE7</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/moment_wordmark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/moment_launcher</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 
