@@ -110,6 +110,8 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -139,7 +141,15 @@ import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 import java.util.Locale
 import kotlin.random.Random
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+
+internal data class PhotoHeroTransition(
+    val startRect: Rect,
+    val targetRect: Rect,
+    val progress: Float,
+    val cornerRadius: Dp,
+)
 
 @Composable
 fun BoxScope.ImageViewerImagePage(
@@ -149,7 +159,7 @@ fun BoxScope.ImageViewerImagePage(
     uiState: ImageViewerUiState,
     sharedThumbnail: ImageBitmap? = null,
     sharedFullResolutionPainter: AsyncImagePainter? = null,
-    renderImage: Boolean = true,
+    heroTransition: PhotoHeroTransition? = null,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -223,12 +233,50 @@ fun BoxScope.ImageViewerImagePage(
             else -> thumbnailPainter
         }
 
-        if (renderImage && displayedPainter != null) {
+        if (displayedPainter != null) {
+            val imageModifier = if (isCurrentItem && heroTransition != null) {
+                val transition = heroTransition
+                Modifier
+                    .offset {
+                        IntOffset(
+                            transition.startRect.left.let { left ->
+                                (left + (transition.targetRect.left - left) * transition.progress).roundToInt()
+                            },
+                            transition.startRect.top.let { top ->
+                                (top + (transition.targetRect.top - top) * transition.progress).roundToInt()
+                            },
+                        )
+                    }
+                    .size(
+                        width = with(androidx.compose.ui.platform.LocalDensity.current) {
+                            (
+                                transition.startRect.width +
+                                    (transition.targetRect.width - transition.startRect.width) * transition.progress
+                                ).coerceAtLeast(1f).toDp()
+                        },
+                        height = with(androidx.compose.ui.platform.LocalDensity.current) {
+                            (
+                                transition.startRect.height +
+                                    (transition.targetRect.height - transition.startRect.height) * transition.progress
+                                ).coerceAtLeast(1f).toDp()
+                        },
+                    )
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(transition.cornerRadius))
+            } else {
+                Modifier.fillMaxSize()
+            }
+
             Image(
                 painter = displayedPainter,
                 contentDescription = photo.fileName,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Fit,
+                modifier = imageModifier,
+                // At progress 0 the square tile is center-cropped; the container's aspect ratio
+                // expands toward the original's fit rect, revealing the uncropped thumbnail edges.
+                contentScale = if (heroTransition != null && isCurrentItem) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
             )
         }
     }
