@@ -238,6 +238,11 @@ fun ImageViewerScreen(
         } else {
             null
         }
+        // Decode the selected original only after the entry morph has completed.
+        var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
+            mutableStateOf<String?>(null)
+        }
+
         // Do not decrypt/decode the full-resolution original during the hero morph. The
         // thumbnail owns the entire transition; full-resolution loading starts after it settles.
         val heroFullResolutionPainter = if (
@@ -422,12 +427,6 @@ fun ImageViewerScreen(
                 sourceBounds != null &&
                 heroThumbnailReady &&
                 heroAspectRatio > 0f
-
-        // Decode the selected original while the entry morph is running, but keep the
-        // cached thumbnail visible until the morph settles and the original is ready.
-        var fullResolutionPhotoUuid by rememberSaveable(photoUuid) {
-            mutableStateOf<String?>(null)
-        }
 
         LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
             fullResolutionPhotoUuid = null
