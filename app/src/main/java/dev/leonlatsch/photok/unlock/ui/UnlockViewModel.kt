@@ -33,7 +33,7 @@ import dev.leonlatsch.photok.encryption.domain.models.UnlockRequest
 import dev.leonlatsch.photok.encryption.domain.models.VaultProtectionType
 import dev.leonlatsch.photok.encryption.domain.models.VaultSession
 import dev.leonlatsch.photok.encryption.migration.LegacyEncryptionMigrator
-import dev.leonlatsch.photok.encryption.ui.BiometricAuthenticationFailedException
+import dev.leonlatsch.photok.encryption.ui.BiometricUnavailableException
 import dev.leonlatsch.photok.encryption.ui.UserCanceledBiometricsException
 import dev.leonlatsch.photok.pro.domain.PasswordAttemptsResult
 import dev.leonlatsch.photok.pro.domain.PasswordAttemptsUseCase
@@ -93,7 +93,6 @@ class UnlockViewModel @Inject constructor(
         if (incomingShareUnlock) {
             incomingShareUnlock = false
             incomingShareUnlockCanceled = true
-            sessionRepository.reset()
         }
     }
 
@@ -118,8 +117,9 @@ class UnlockViewModel @Inject constructor(
         }
 
         viewModelScope.launch {
-            val available = vaultService.isSetup(VaultProtectionType.Biometric) ||
-                    vaultService.canMigrate(VaultProtectionType.Biometric)
+            val available = config.biometricAuthenticationEnabled &&
+                    (vaultService.isSetup(VaultProtectionType.Biometric) ||
+                        vaultService.canMigrate(VaultProtectionType.Biometric))
 
             _uiState.update { it.copy(biometricAvailable = available) }
         }
@@ -239,29 +239,43 @@ class UnlockViewModel @Inject constructor(
 
         viewModelScope.launch {
             try {
-                vaultService.unlock(UnlockRequest.Biometric(activity))
+                vaultService.unlock(
+                    UnlockRequest.Biometric(
+                        activity = activity,
+                        onAuthenticationFailed = {
+                            if (incomingShareUnlock) {
+                                viewModelScope.launch {
+                                    intruderWarningCaptureService.captureWrongBiometrics()
+                                        .onFailure { error -> Timber.e(error, "Failed to record a rejected share fingerprint") }
+                                }
+                                navigationEventsChannel.trySend(UnlockNavigationEvent.ShareAuthenticationFailed)
+                            }
+                        },
+                    ),
+                )
                     .onSuccess { session ->
                         passwordAttemptsUseCase.onSuccessfulUnlock()
-                        sessionRepository.set(session)
                         if (incomingShareUnlockCanceled) {
-                            sessionRepository.reset()
                             incomingShareUnlockCanceled = false
                             return@onSuccess
                         }
+                        sessionRepository.set(session)
                         createMissingRecoveryPhrase(session)
                         sendUnlockSuccessEvent()
                     }
-                    .onFailure {
-                        if (it !is UserCanceledBiometricsException) {
-                            Timber.e(it)
-
-                            if (it is BiometricAuthenticationFailedException) {
-                                intruderWarningCaptureService.captureWrongBiometrics()
-                                    .onFailure { error ->
-                                        Timber.e(error, "Failed to capture wrong biometrics")
-                                    }
+                    .onFailure { error ->
+                        if (incomingShareUnlock) {
+                            Timber.w(error, "Incoming share biometric authentication did not complete")
+                            when (error) {
+                                is UserCanceledBiometricsException ->
+                                    navigationEventsChannel.trySend(UnlockNavigationEvent.ShareBiometricCancelled)
+                                is BiometricUnavailableException ->
+                                    navigationEventsChannel.trySend(UnlockNavigationEvent.ShareBiometricUnavailable)
+                                else ->
+                                    navigationEventsChannel.trySend(UnlockNavigationEvent.ShareBiometricUnavailable)
                             }
-
+                        } else if (error !is UserCanceledBiometricsException) {
+                            Timber.e(error)
                             Dialogs.showLongToast(
                                 context = activity,
                                 message = resources.getString(R.string.biometric_unlock_error),
