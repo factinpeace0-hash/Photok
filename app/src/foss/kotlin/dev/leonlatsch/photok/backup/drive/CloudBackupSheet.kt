@@ -65,7 +65,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.components.ImportChoice
-import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
 import dev.leonlatsch.photok.gallery.components.MultiSelectionState
 import dev.leonlatsch.photok.gallery.components.PhotoGallery
 import dev.leonlatsch.photok.gallery.components.PhotoTile
@@ -110,6 +109,7 @@ fun CloudBackupSheet(
     var authorizationError by remember { mutableStateOf<String?>(null) }
     var authorizationBusy by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf(BackupAction.Connect) }
+    var pendingSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val isTransferring = progress.stage == CloudBackupProgress.Stage.Preparing ||
         progress.stage == CloudBackupProgress.Stage.Uploading
@@ -140,7 +140,11 @@ fun CloudBackupSheet(
                     BackupAction.Connect -> Unit
                     BackupAction.BackupAll -> viewModel.start(token, null)
                     BackupAction.BackupSelected -> {
-                        authorizationError = "Select at least one item to back up."
+                        if (pendingSelectedIds.isEmpty()) {
+                            authorizationError = "Select at least one photo or video first."
+                        } else {
+                            viewModel.start(token, pendingSelectedIds)
+                        }
                     }
                     BackupAction.Restore -> viewModel.downloadLatestBackup(token)
                     BackupAction.Resume -> viewModel.resume(token)
@@ -175,6 +179,7 @@ fun CloudBackupSheet(
     fun requestAuthorization(action: BackupAction, selectedIds: Set<String> = emptySet()) {
         if (authorizationBusy || isTransferring || isDownloading) return
         pendingAction = action
+        pendingSelectedIds = selectedIds
         authorizationError = null
         authorizationBusy = true
 
@@ -203,23 +208,7 @@ fun CloudBackupSheet(
                         authorizationBusy = false
                         authorizationError = "Google did not provide an access token."
                     } else {
-                        if (action == BackupAction.BackupSelected && selectedIds.isEmpty()) {
-                            authorizationBusy = false
-                            authorizationError = "Select at least one photo or video first."
-                        } else if (action == BackupAction.BackupSelected) {
-                            scope.launch {
-                                try {
-                                    connectedAccountEmail = authorization.getAccountEmail(token)
-                                    viewModel.start(token, selectedIds)
-                                } catch (error: Exception) {
-                                    authorizationError = error.localizedMessage ?: "Selected backup could not start."
-                                } finally {
-                                    authorizationBusy = false
-                                }
-                            }
-                        } else {
-                            consumeAccessToken(token)
-                        }
+                        consumeAccessToken(token)
                     }
                 }
             }
@@ -292,7 +281,6 @@ fun CloudBackupSheet(
                             }
                             val selectedIds = pickerSelection.selectedItems.toSet()
                             val selectedPhotos = photos.filter { it.uuid in selectedIds }
-                            MultiSelectionBackHandler(pickerSelection)
 
                             Text(
                                 "Tap to select. Press and hold any item to preview it.",
@@ -450,6 +438,14 @@ fun CloudBackupSheet(
 
                         if (showPicker) {
                             Spacer(Modifier.height(8.dp))
+                            (authorizationError ?: backupError)?.let { error ->
+                                Text(
+                                    error,
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
                             Text(
                                 "Only items stored inside Moment are shown here.",
                                 style = MaterialTheme.typography.labelSmall,
