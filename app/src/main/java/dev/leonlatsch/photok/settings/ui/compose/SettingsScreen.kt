@@ -97,7 +97,6 @@ import dev.leonlatsch.photok.backup.ui.ConfirmPasswordDialog
 import dev.leonlatsch.photok.backup.drive.CloudBackupSheet
 import dev.leonlatsch.photok.backup.drive.CloudBackupSheetMode
 import dev.leonlatsch.photok.backup.drive.LocalBackupExportDialog
-import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
@@ -145,7 +144,6 @@ fun createBackupFilename(): String =
 @Composable
 fun SettingsCallbacks(
     viewModel: SettingsViewModel,
-    biometricUnlockViewModel: BiometricUnlockViewModel,
     onOpenBackupOptions: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -190,15 +188,6 @@ fun SettingsCallbacks(
 
         viewModel.registerPreferenceCallback(SettingsActionKeys.KEY_ACTION_CHANGE_PASSWORD) {
             showChangePasswordSheet = true
-            false
-        }
-
-        viewModel.registerPreferenceCallback(Config.SECURITY_BIOMETRIC_AUTHENTICATION_ENABLED) {
-            if (it as Boolean) {
-                biometricUnlockViewModel.enableBiometricUnlock(activity)
-            } else {
-                biometricUnlockViewModel.disableBiometricUnlock()
-            }
             false
         }
 
@@ -336,7 +325,6 @@ fun SettingsScreen() {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
     val context = LocalContext.current
-    val biometricUnlockViewModel = hiltViewModel<BiometricUnlockViewModel>()
     val intruderWarningCount = rememberIntruderWarningCount()
 
     var showRestoreChoices by rememberSaveable { mutableStateOf(false) }
@@ -387,11 +375,11 @@ fun SettingsScreen() {
             onOpenDevSettings = { navigator.navigate(AppRoute.DevSettings) },
             onRestoreBackupClicked = { showRestoreChoices = true },
             onCreateBackupClicked = { showCreateChoices = true },
+            onOpenControlBiometricsClicked = { navigator.navigate(AppRoute.ControlBiometrics) },
             animateInitialItems = true,
         )
         SettingsCallbacks(
             viewModel = viewModel,
-            biometricUnlockViewModel = biometricUnlockViewModel,
             onOpenBackupOptions = { showCreateChoices = true },
         )
     }
@@ -527,6 +515,7 @@ fun SettingsContent(
     onOpenDevSettings: () -> Unit,
     onRestoreBackupClicked: () -> Unit = {},
     onCreateBackupClicked: () -> Unit = {},
+    onOpenControlBiometricsClicked: () -> Unit = {},
     animateInitialItems: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -575,6 +564,7 @@ fun SettingsContent(
             ),
             onRestoreBackupClicked = onRestoreBackupClicked,
             onCreateBackupClicked = onCreateBackupClicked,
+            onOpenControlBiometricsClicked = onOpenControlBiometricsClicked,
             animateInitialItems = animateInitialItems,
         )
     }
@@ -592,6 +582,7 @@ private fun SettingsPreferenceSections(
     contentPadding: PaddingValues,
     onRestoreBackupClicked: () -> Unit,
     onCreateBackupClicked: () -> Unit,
+    onOpenControlBiometricsClicked: () -> Unit,
     animateInitialItems: Boolean,
 ) {
     val visiblePreferenceCounts = remember(sections) {
@@ -600,7 +591,7 @@ private fun SettingsPreferenceSections(
         }
     }
     val sectionStartIndexes = remember(sections, proFeaturesActive, visiblePreferenceCounts) {
-        var nextIndex = if (proFeaturesActive) 3 else 4
+        var nextIndex = if (proFeaturesActive) 4 else 5
         visiblePreferenceCounts.map { count ->
             nextIndex.also { nextIndex += count + 1 }
         }
@@ -639,9 +630,21 @@ private fun SettingsPreferenceSections(
                 )
             }
         }
+        item(key = "control_biometrics_action") {
+            FirstLaunchStaggeredItem(index = 3, enabled = animateInitialItems) {
+                SettingsBackupActionCard(
+                    title = "Control Biometrics",
+                    summary = "Choose when Moment requires fingerprint authentication",
+                    icon = R.drawable.ic_fingerprint,
+                    accent = Color(0xFF9B70FF),
+                    onClick = onOpenControlBiometricsClicked,
+                    modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
+                )
+            }
+        }
         if (!proFeaturesActive) {
             item(key = "pro_settings_banner") {
-                FirstLaunchStaggeredItem(index = 3, enabled = animateInitialItems) {
+                FirstLaunchStaggeredItem(index = 4, enabled = animateInitialItems) {
                     ProSettingsBanner(
                         modifier = Modifier.padding(horizontal = Dimens.spacingMedium),
                     )
