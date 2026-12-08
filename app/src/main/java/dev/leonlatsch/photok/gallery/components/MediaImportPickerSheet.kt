@@ -1513,7 +1513,7 @@ private fun PickerMediaFilterPill(
 private fun PickerActionButton(
     onClick: () -> Unit,
     primary: Boolean,
-    content: @Composable RowScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -1530,7 +1530,7 @@ private fun PickerActionButton(
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
-        content = content,
+        content = { content() },
     )
 }
 
