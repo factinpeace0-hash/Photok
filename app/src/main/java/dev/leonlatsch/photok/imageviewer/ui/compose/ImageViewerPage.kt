@@ -61,6 +61,7 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
@@ -479,6 +480,8 @@ fun BoxScope.ImageViewerVideoPage(
     }
 
     val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
+    val latestSystemMusicVolume = rememberUpdatedState(systemMusicVolume)
+    val latestVideoBrightness = rememberUpdatedState(videoBrightness)
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
@@ -533,8 +536,8 @@ fun BoxScope.ImageViewerVideoPage(
                     onDragStart = { offset ->
                         gestureIsVolume = offset.x >= size.width / 2f
                         initialValue = if (gestureIsVolume) {
-                            systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()
-                        } else videoBrightness
+                            latestSystemMusicVolume.value.toFloat() / maximumMusicVolume.toFloat()
+                        } else latestVideoBrightness.value
                         accumulatedDrag = 0f
                         activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
                         adjustmentHideKey++
