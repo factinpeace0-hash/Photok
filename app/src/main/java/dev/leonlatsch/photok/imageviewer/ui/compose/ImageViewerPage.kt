@@ -45,6 +45,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -78,6 +79,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
@@ -92,6 +94,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.TileMode
@@ -144,6 +147,7 @@ fun BoxScope.ImageViewerImagePage(
     isCurrentItem: Boolean,
     showFullResolution: Boolean,
     uiState: ImageViewerUiState,
+    sharedThumbnail: ImageBitmap? = null,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -180,13 +184,17 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        val thumbnailPainter = rememberEncryptedImagePainter(
-            data = thumbnailRequestData,
-            placeholder = android.R.color.transparent,
-            placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
-            sizeResolver = sizeResolver,
-            priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
-        )
+        val thumbnailPainter = if (sharedThumbnail == null || !isCurrentItem) {
+            rememberEncryptedImagePainter(
+                data = thumbnailRequestData,
+                placeholder = android.R.color.transparent,
+                placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
+                sizeResolver = sizeResolver,
+                priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
+            )
+        } else {
+            null
+        }
         val fullResolutionPainter = if (isCurrentItem) {
             rememberEncryptedImagePainter(
                 data = requestData,
@@ -202,19 +210,36 @@ fun BoxScope.ImageViewerImagePage(
         }
         val fullResolutionAlpha by animateFloatAsState(
             targetValue = if (showFullResolution && readyFullResolutionPainter != null) 1f else 0f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 650f,
-            ),
+            animationSpec = tween(durationMillis = 240),
             label = "viewer-full-resolution-crossfade",
         )
 
-        Image(
-            painter = thumbnailPainter,
-            contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Fit,
-        )
+        if (sharedThumbnail != null && isCurrentItem) {
+            // Match the morph's square crop exactly, so the pager cannot snap to a
+            // differently-cropped thumbnail when the overlay hands off at 100%.
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clipToBounds(),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    bitmap = sharedThumbnail,
+                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
+                    modifier = Modifier.size(maxOf(maxWidth, maxHeight)),
+                    contentScale = ContentScale.Crop,
+                )
+            }
+        } else {
+            thumbnailPainter?.let { painter ->
+                Image(
+                    painter = painter,
+                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        }
 
         if (readyFullResolutionPainter != null) {
             Image(

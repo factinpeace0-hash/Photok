@@ -68,6 +68,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -95,6 +96,7 @@ import dev.leonlatsch.photok.pro.paywall.ui.components.ProGalleryBanner
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayPhotoUuid
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
+import coil.compose.AsyncImagePainter
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -305,6 +307,7 @@ fun PhotoGallery(
                 photoTile = tile,
                 sourceBounds = previewSourceBounds,
                 onDismiss = {
+                    PhotoViewerTransitionBounds.clear(tile.uuid)
                     previewPhoto = null
                     previewSourceBounds = null
                 },
@@ -492,8 +495,7 @@ private fun LazyGridScope.addGalleryPhotoItems(
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
                 selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
-                onOpenPhoto = { tile, bounds ->
-                    bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
+                onOpenPhoto = { tile, _ ->
                     openPhoto(tile)
                 },
                 onLongPress = { bounds ->
@@ -547,6 +549,27 @@ private fun GalleryPhotoTile(
     // non-snapshot holder so scroll/layout passes do not recompose every visible tile.
     val tileBounds = remember(photoTile.uuid) { TileBoundsHolder() }
     val viewerSourceHidden = LocalImageViewerOverlayPhotoUuid.current == photoTile.uuid
+    val requestData = remember(photoTile) {
+        EncryptedImageRequestData.Thumbnail(
+            uuid = photoTile.uuid,
+            type = photoTile.type,
+        )
+    }
+    val sizeResolver = rememberEncryptedImageSizeResolver()
+    val thumbnailPainter = rememberEncryptedImagePainter(
+        data = requestData,
+        sizeResolver = sizeResolver,
+        priority = EncryptedImageLoadPriority.NORMAL,
+    )
+    // Read the latest painter result only on a tap/long-press. This avoids adding
+    // a Compose state collector (and extra recompositions) to every visible grid cell.
+    val thumbnailBitmap = {
+        (thumbnailPainter.state.value as? AsyncImagePainter.State.Success)
+            ?.painter
+            ?.let { it as? BitmapPainter }
+            ?.image
+    }
+
     Box(
         modifier = modifier
             .padding(.5.dp)
@@ -555,9 +578,21 @@ private fun GalleryPhotoTile(
             .combinedClickable(
                 role = Role.Image,
                 onClick = {
-                    if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds.bounds)
+                    if (multiSelectionActive) {
+                        onClicked()
+                    } else {
+                        tileBounds.bounds?.let { bounds ->
+                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                        }
+                        onOpenPhoto(photoTile, tileBounds.bounds)
+                    }
                 },
-                onLongClick = { onLongPress(tileBounds.bounds) },
+                onLongClick = {
+                    tileBounds.bounds?.let { bounds ->
+                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                    }
+                    onLongPress(tileBounds.bounds)
+                },
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             )
@@ -573,20 +608,8 @@ private fun GalleryPhotoTile(
                 modifier = contentModifier.background(Color.DarkGray)
             )
         } else {
-            val requestData = remember(photoTile) {
-                EncryptedImageRequestData.Thumbnail(
-                    uuid = photoTile.uuid,
-                    type = photoTile.type,
-                )
-            }
-
-            val sizeResolver = rememberEncryptedImageSizeResolver()
             Image(
-                painter = rememberEncryptedImagePainter(
-                    data = requestData,
-                    sizeResolver = sizeResolver,
-                    priority = EncryptedImageLoadPriority.NORMAL,
-                ),
+                painter = thumbnailPainter,
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
                 contentScale = ContentScale.Crop,
