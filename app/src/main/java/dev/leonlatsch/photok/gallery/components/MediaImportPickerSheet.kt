@@ -1199,20 +1199,30 @@ fun MediaImportPickerSheet(
                             }
                         }
 
-                        Row(
+                        GlassPopupSurface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 3.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
+                                .height(54.dp),
+                            shape = CircleShape,
+                            containerColor = Color(0x2408090D),
+                            blurRadius = 4.dp,
+                            interactive = false,
                         ) {
-                            PickerMediaFilter.values().forEach { filter ->
-                                PickerMediaFilterPill(
-                                    filter = filter,
-                                    selected = mediaFilter == filter,
-                                    onClick = { mediaFilter = filter },
-                                    modifier = Modifier.weight(1f),
-                                )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(5.dp),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                PickerMediaFilter.values().forEach { filter ->
+                                    PickerMediaFilterPill(
+                                        filter = filter,
+                                        selected = mediaFilter == filter,
+                                        onClick = { mediaFilter = filter },
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                }
                             }
                         }
                     }
