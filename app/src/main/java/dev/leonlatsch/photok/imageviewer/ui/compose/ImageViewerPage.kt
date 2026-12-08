@@ -138,6 +138,31 @@ import java.util.Locale
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 
+/**
+ * Shared static noise for every video-control glass surface.
+ *
+ * The bitmap is generated once per process, then sampled as a repeated shader.
+ * This gives the controls a fine frosted texture without backdrop blur, per-frame
+ * random work, or one bitmap allocation per pill.
+ */
+private val videoGlassGrainBrush: ShaderBrush by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    val random = Random(0x4D4F4D)
+    val pixels = IntArray(64 * 64) {
+        val luminance = random.nextInt(from = 104, until = 256)
+        android.graphics.Color.rgb(luminance, luminance, luminance)
+    }
+    val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
+        setPixels(pixels, 0, 64, 0, 0, 64, 64)
+    }
+    ShaderBrush(
+        ImageShader(
+            image = bitmap.asImageBitmap(),
+            tileModeX = TileMode.Repeated,
+            tileModeY = TileMode.Repeated,
+        )
+    )
+}
+
 @Composable
 fun BoxScope.ImageViewerImagePage(
     item: ImageViewerItem.Image,
@@ -239,80 +264,55 @@ internal fun Modifier.videoOpticalGlassSurface(
     elevation: androidx.compose.ui.unit.Dp,
 ): Modifier {
     return this
-    .shadow(elevation = elevation, shape = shape, clip = false)
-    .clip(shape)
-    .background(
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.12f),
-                Color(0xFF141414).copy(alpha = 0.76f),
-                Color.Black.copy(alpha = 0.48f),
+        .shadow(elevation = elevation, shape = shape, clip = false)
+        .clip(shape)
+        .background(
+            Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0f to Color.White.copy(alpha = 0.105f),
+                    0.22f to Color(0xFF252832).copy(alpha = 0.70f),
+                    1f to Color(0xFF090B10).copy(alpha = 0.62f),
+                ),
             ),
-        ),
-    )
-    .drawWithCache {
-        val inset = 1.dp.toPx()
-        val innerSize = Size(
-            width = (size.width - inset * 2f).coerceAtLeast(0f),
-            height = (size.height - inset * 2f).coerceAtLeast(0f),
         )
-        val innerOutline = shape.createOutline(innerSize, layoutDirection, this)
-        val innerRim = Brush.linearGradient(
-            colorStops = arrayOf(
-                0f to Color.White.copy(alpha = 0.45f),
-                0.24f to Color.White.copy(alpha = 0.04f),
-                0.68f to Color.White.copy(alpha = 0.04f),
-                1f to Color.White.copy(alpha = 0.22f),
-            ),
-            start = Offset.Zero,
-            end = Offset(innerSize.width, innerSize.height),
-        )
-        val topSheen = Brush.verticalGradient(
-            colorStops = arrayOf(
-                0f to Color.White.copy(alpha = 0.16f),
-                0.18f to Color.White.copy(alpha = 0.06f),
-                0.44f to Color.Transparent,
-                1f to Color.Transparent,
-            ),
-            startY = 0f,
-            endY = (size.height * 0.48f).coerceAtLeast(1f),
-        )
-        // Deterministic, cached grain avoids per-frame random work and bitmap allocation.
-        val lightGrain = Path()
-        val darkGrain = Path()
-        var seed = 0x13579BDFL
-        val grainRadius = 0.42.dp.toPx()
-        repeat(144) { index ->
-            seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
-            val x = (seed.toFloat() / Int.MAX_VALUE.toFloat()) * size.width
-            seed = (seed * 1103515245L + 12345L) and 0x7FFFFFFFL
-            val y = (seed.toFloat() / Int.MAX_VALUE.toFloat()) * size.height
-            val dot = Rect(x, y, x + grainRadius, y + grainRadius)
-            if (index % 2 == 0) lightGrain.addOval(dot) else darkGrain.addOval(dot)
-        }
-        onDrawBehind {
-            drawRect(topSheen)
-            drawPath(lightGrain, Color.White.copy(alpha = 0.025f))
-            drawPath(darkGrain, Color.Black.copy(alpha = 0.02f))
-        }
-        onDrawWithContent {
-            drawContent()
-            withTransform({ translate(left = inset, top = inset) }) {
+        .drawWithCache {
+            val outline = shape.createOutline(size, layoutDirection, this)
+            val topReflection = Brush.verticalGradient(
+                colorStops = arrayOf(
+                    0f to Color.White.copy(alpha = 0.105f),
+                    0.16f to Color.White.copy(alpha = 0.045f),
+                    0.42f to Color.Transparent,
+                    1f to Color.Transparent,
+                ),
+                startY = 0f,
+                endY = (size.height * 0.62f).coerceAtLeast(1f),
+            )
+            // One restrained 1dp optical rim: no stacked borders or thick bevel.
+            val edgeHighlight = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color.White.copy(alpha = 0.19f),
+                    0.46f to Color.White.copy(alpha = 0.055f),
+                    1f to Color.White.copy(alpha = 0.14f),
+                ),
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            )
+            onDrawBehind {
+                drawRect(topReflection)
+                // A single reusable, deterministic noise tile creates the frosted surface.
+                // It is static: no frame-by-frame random generation and no backdrop sampling.
+                drawRect(videoGlassGrainBrush, alpha = 0.085f)
+            }
+            onDrawWithContent {
+                drawContent()
                 drawOutline(
-                    outline = innerOutline,
-                    brush = innerRim,
+                    outline = outline,
+                    brush = edgeHighlight,
                     style = Stroke(width = 1.dp.toPx()),
                 )
             }
         }
-    }
-    .border(
-        width = 1.dp,
-        color = Color.Black.copy(alpha = 0.55f),
-        shape = shape,
-    )
 }
-
 
 @Composable
 internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
@@ -755,25 +755,7 @@ private fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Build one tiny, deterministic grain tile per composition lifetime. The shader is
-    // cached and reused; it does not sample or blur the video surface.
-    val grainBrush = remember {
-        val random = Random(0x4D4F4D)
-        val pixels = IntArray(64 * 64) {
-            val alpha = random.nextInt(from = 80, until = 201)
-            android.graphics.Color.argb(alpha, 255, 255, 255)
-        }
-        val bitmap = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply {
-            setPixels(pixels, 0, 64, 0, 0, 64, 64)
-        }
-        ShaderBrush(
-            ImageShader(
-                image = bitmap.asImageBitmap(),
-                tileModeX = TileMode.Repeated,
-                tileModeY = TileMode.Repeated,
-            )
-        )
-    }
+    val grainBrush = videoGlassGrainBrush
     val glassSheen = remember {
         Brush.verticalGradient(
             colors = listOf(
@@ -786,8 +768,8 @@ private fun IosVideoScrubber(
     val glassEdge = remember {
         Brush.verticalGradient(
             colors = listOf(
-                Color.White.copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.055f),
+                Color.White.copy(alpha = 0.16f),
+                Color.White.copy(alpha = 0.06f),
             )
         )
     }
