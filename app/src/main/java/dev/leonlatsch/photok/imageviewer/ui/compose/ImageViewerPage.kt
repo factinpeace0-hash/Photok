@@ -521,9 +521,11 @@ fun BoxScope.ImageViewerVideoPage(
                         return@awaitEachGesture
                     }
                     longPress.consume()
+                    if (runCatching { player.setPlaybackSpeed(2f) }.isFailure) {
+                        return@awaitEachGesture
+                    }
                     isLongPressFastForwarding = true
                     onFastForwardingChange(true)
-                    runCatching { player.setPlaybackSpeed(2f) }
                     try {
                         var pressed = true
                         while (pressed) {
@@ -834,21 +836,24 @@ private fun VideoGestureSlider(
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
                     latestOnInteractionStart.value()
-                    fun updateFromY(y: Float) {
-                        latestOnValueChange.value((1f - y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f))
-                    }
-                    updateFromY(down.position.y)
-                    var pressed = true
-                    while (pressed) {
-                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                        val change = event.changes.firstOrNull { it.id == down.id }
-                        if (change == null || !change.pressed) pressed = false
-                        else {
-                            updateFromY(change.position.y)
-                            change.consume()
+                    try {
+                        fun updateFromY(y: Float) {
+                            latestOnValueChange.value((1f - y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f))
                         }
+                        updateFromY(down.position.y)
+                        var pressed = true
+                        while (pressed) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed) pressed = false
+                            else {
+                                updateFromY(change.position.y)
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        latestOnInteractionEnd.value()
                     }
-                    latestOnInteractionEnd.value()
                 }
             }
             .padding(vertical = 10.dp, horizontal = 9.dp),
