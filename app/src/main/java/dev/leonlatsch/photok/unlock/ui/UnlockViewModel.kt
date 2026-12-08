@@ -183,7 +183,7 @@ class UnlockViewModel @Inject constructor(
                         passwordAttemptsUseCase.onSuccessfulUnlock()
                         sessionRepository.set(session)
                         if (incomingShareUnlockCanceled) {
-                            sessionRepository.reset()
+                            incomingShareUnlock = false
                             incomingShareUnlockCanceled = false
                             return@onSuccess
                         }
@@ -309,7 +309,6 @@ class UnlockViewModel @Inject constructor(
         if (incomingShareUnlockCanceled) {
             incomingShareUnlock = false
             incomingShareUnlockCanceled = false
-            sessionRepository.reset()
             return
         }
         if (incomingShareUnlock) {
