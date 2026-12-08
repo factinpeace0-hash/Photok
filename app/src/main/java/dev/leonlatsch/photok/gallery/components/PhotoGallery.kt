@@ -550,6 +550,26 @@ private fun GalleryPhotoTile(
     // non-snapshot holder so scroll/layout passes do not recompose every visible tile.
     val tileBounds = remember(photoTile.uuid) { TileBoundsHolder() }
     val viewerSourceHidden = LocalImageViewerOverlayPhotoUuid.current == photoTile.uuid
+    val requestData = remember(photoTile) {
+        EncryptedImageRequestData.Thumbnail(
+            uuid = photoTile.uuid,
+            type = photoTile.type,
+        )
+    }
+    val sizeResolver = rememberEncryptedImageSizeResolver()
+    val thumbnailPainter = rememberEncryptedImagePainter(
+        data = requestData,
+        sizeResolver = sizeResolver,
+        priority = EncryptedImageLoadPriority.NORMAL,
+    )
+    val thumbnailPainterState by thumbnailPainter.state.collectAsState()
+    val thumbnailBitmap = remember(thumbnailPainterState) {
+        (thumbnailPainterState as? AsyncImagePainter.State.Success)
+            ?.painter
+            ?.let { it as? BitmapPainter }
+            ?.image
+    }
+
     Box(
         modifier = modifier
             .padding(.5.dp)
@@ -588,27 +608,6 @@ private fun GalleryPhotoTile(
                 modifier = contentModifier.background(Color.DarkGray)
             )
         } else {
-            val requestData = remember(photoTile) {
-                EncryptedImageRequestData.Thumbnail(
-                    uuid = photoTile.uuid,
-                    type = photoTile.type,
-                )
-            }
-
-            val sizeResolver = rememberEncryptedImageSizeResolver()
-            val thumbnailPainter = rememberEncryptedImagePainter(
-                data = requestData,
-                sizeResolver = sizeResolver,
-                priority = EncryptedImageLoadPriority.NORMAL,
-            )
-            val thumbnailPainterState by thumbnailPainter.state.collectAsState()
-            val thumbnailBitmap = remember(thumbnailPainterState) {
-                (thumbnailPainterState as? AsyncImagePainter.State.Success)
-                    ?.painter
-                    ?.let { it as? BitmapPainter }
-                    ?.image
-            }
-
             Image(
                 painter = thumbnailPainter,
                 contentDescription = photoTile.fileName,
