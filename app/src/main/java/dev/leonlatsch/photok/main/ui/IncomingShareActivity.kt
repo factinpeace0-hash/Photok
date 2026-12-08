@@ -180,7 +180,10 @@ class IncomingShareActivity : FragmentActivity() {
     }
 
     private fun resetTemporaryShareSession() {
-        if (temporaryShareSession) {
+        val shareUnlockStillPending = sessionWasLockedOnLaunch &&
+            waitingForUnlock.value &&
+            sessionRepository.get() != null
+        if (temporaryShareSession || shareUnlockStillPending) {
             sessionRepository.reset()
             temporaryShareSession = false
         }
