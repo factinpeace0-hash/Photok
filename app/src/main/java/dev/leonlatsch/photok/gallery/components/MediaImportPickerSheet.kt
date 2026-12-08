@@ -75,9 +75,6 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.runtime.mutableFloatStateOf
-import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
-import dev.leonlatsch.photok.ui.components.GlassPopupDialog
-import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import kotlinx.coroutines.Job
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -916,10 +913,12 @@ fun MediaImportPickerSheet(
                     available: Velocity,
                 ): Velocity {
                     val current = liveOffset.floatValue
+                    val dismissThreshold = containerHeightPx * 0.72f
                     val target = when {
                         available.y < -850f -> 0f
-                        available.y > 850f && current > partialOffsetPx * 1.55f -> containerHeightPx
-                        current > partialOffsetPx * 1.72f -> containerHeightPx
+                        current >= dismissThreshold -> containerHeightPx
+                        available.y > 1_300f && current > partialOffsetPx * 1.10f -> containerHeightPx
+                        current > partialOffsetPx * 0.85f -> partialOffsetPx
                         current < partialOffsetPx * 0.52f -> 0f
                         else -> partialOffsetPx
                     }
@@ -953,19 +952,22 @@ fun MediaImportPickerSheet(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = { dismissPicker() },
+                        onClick = {},
                     ),
             )
 
-            GlassPopupSurface(
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .height(sheetHeight),
-                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                containerColor = Color(0xB908090D),
-                blurRadius = 4.dp,
-                interactive = false,
+                    .height(sheetHeight)
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .background(Color(0xFF101116))
+                    .border(
+                        1.dp,
+                        Color.White.copy(alpha = 0.075f),
+                        RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                    ),
             ) {
                 Column(
                     modifier = Modifier
@@ -991,10 +993,12 @@ fun MediaImportPickerSheet(
                             },
                             onDragStopped = { velocity ->
                                 val current = liveOffset.floatValue
+                                val dismissThreshold = containerHeightPx * 0.72f
                                 val target = when {
                                     velocity < -850f -> 0f
-                                    velocity > 850f && current > partialOffsetPx * 1.55f -> containerHeightPx
-                                    current > partialOffsetPx * 1.72f -> containerHeightPx
+                                    current >= dismissThreshold -> containerHeightPx
+                                    velocity > 1_300f && current > partialOffsetPx * 1.10f -> containerHeightPx
+                                    current > partialOffsetPx * 0.85f -> partialOffsetPx
                                     current < partialOffsetPx * 0.52f -> 0f
                                     else -> partialOffsetPx
                                 }
@@ -1180,13 +1184,13 @@ fun MediaImportPickerSheet(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.padding(bottom = 9.dp),
                             ) {
-                                GlassPopupActionButton(
+                                PickerActionButton(
                                     onClick = { selectedUris.clear() },
                                     primary = false,
                                 ) {
                                     Text("Clear")
                                 }
-                                GlassPopupActionButton(
+                                PickerActionButton(
                                     onClick = {
                                         val importSelection = selectedUris.toList()
                                         dismissPicker { onImport(importSelection) }
@@ -1201,30 +1205,24 @@ fun MediaImportPickerSheet(
                             }
                         }
 
-                        GlassPopupSurface(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(54.dp),
-                            shape = CircleShape,
-                            containerColor = Color(0x2408090D),
-                            blurRadius = 4.dp,
-                            interactive = false,
+                                .height(54.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFF20232A))
+                                .border(1.dp, Color.White.copy(alpha = 0.09f), CircleShape)
+                                .padding(5.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(5.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                PickerMediaFilter.values().forEach { filter ->
-                                    PickerMediaFilterPill(
-                                        filter = filter,
-                                        selected = mediaFilter == filter,
-                                        onClick = { mediaFilter = filter },
-                                        modifier = Modifier.weight(1f),
-                                    )
-                                }
+                            PickerMediaFilter.values().forEach { filter ->
+                                PickerMediaFilterPill(
+                                    filter = filter,
+                                    selected = mediaFilter == filter,
+                                    onClick = { mediaFilter = filter },
+                                    modifier = Modifier.weight(1f),
+                                )
                             }
                         }
                     }
@@ -1305,29 +1303,21 @@ private fun PickerAlbumHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        val menuInteraction = remember { MutableInteractionSource() }
-        GlassPopupSurface(
-            modifier = Modifier.size(40.dp),
-            shape = CircleShape,
-            interactionSource = menuInteraction,
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF252831))
+                .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                .clickable(onClick = onOpenAlbumMenu),
+            contentAlignment = Alignment.Center,
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(
-                        interactionSource = menuInteraction,
-                        indication = null,
-                        onClick = onOpenAlbumMenu,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_folder),
-                    contentDescription = "Browse albums",
-                    tint = Color.White,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
+            Icon(
+                painter = painterResource(R.drawable.ic_folder),
+                contentDescription = "Browse albums",
+                tint = Color.White,
+                modifier = Modifier.size(19.dp),
+            )
         }
 
         Box(
@@ -1372,37 +1362,26 @@ private fun PickerAlbumHeader(
                     .size(width = 46.dp, height = 44.dp)
                     .background(
                         Brush.horizontalGradient(
-                            listOf(
-                                Color(0x0008090D),
-                                Color(0xF208090D),
-                            ),
+                            listOf(Color(0x00101116), Color(0xFF101116)),
                         ),
                     ),
                 contentAlignment = Alignment.CenterEnd,
             ) {
-                val closeInteraction = remember { MutableInteractionSource() }
-                GlassPopupSurface(
-                    modifier = Modifier.size(40.dp),
-                    shape = CircleShape,
-                    interactionSource = closeInteraction,
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFF252831))
+                        .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape)
+                        .clickable(onClick = onDismiss),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = closeInteraction,
-                                indication = null,
-                                onClick = onDismiss,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_close),
-                            contentDescription = "Close media picker",
-                            tint = Color.White,
-                            modifier = Modifier.size(19.dp),
-                        )
-                    }
+                    Icon(
+                        painter = painterResource(R.drawable.ic_close),
+                        contentDescription = "Close media picker",
+                        tint = Color.White,
+                        modifier = Modifier.size(19.dp),
+                    )
                 }
             }
         }
@@ -1415,98 +1394,88 @@ private fun PickerAlbumPill(
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    GlassPopupSurface(
+    Row(
         modifier = Modifier
             .height(38.dp)
-            .widthIn(min = 104.dp, max = 190.dp),
-        shape = CircleShape,
-        interactionSource = interaction,
+            .widthIn(min = 104.dp, max = 190.dp)
+            .clip(CircleShape)
+            .background(
+                if (selected) Color(0xFF287BE8) else Color(0xFF252831),
+            )
+            .border(
+                1.dp,
+                if (selected) Color(0xFF83B7FF).copy(alpha = 0.55f)
+                else Color.White.copy(alpha = 0.085f),
+                CircleShape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
-                    else Color.White.copy(alpha = 0.045f),
-                    CircleShape,
-                )
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = onClick,
-                )
-                .padding(horizontal = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selected) {
-                Box(
-                    modifier = Modifier
-                        .size(16.dp)
-                        .clip(CircleShape)
-                        .background(Color.White),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        text = "✓",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 10.sp,
-                        lineHeight = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                    )
-                }
-            }
-
+        if (selected) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color.White,
-                                    0.70f to Color.White,
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-                contentAlignment = Alignment.CenterStart,
-            ) {
-                Text(
-                    text = album.name,
-                    color = Color.White,
-                    fontSize = 12.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Clip,
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
+                    .size(16.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (selected) Color.White.copy(alpha = 0.18f)
-                        else Color.White.copy(alpha = 0.12f),
-                    ),
+                    .background(Color.White),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = formatAlbumBadgeCount(album.mediaCount),
-                    color = Color.White,
-                    fontSize = 9.sp,
+                    text = "✓",
+                    color = Color(0xFF287BE8),
+                    fontSize = 10.sp,
                     lineHeight = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
+                    fontWeight = FontWeight.Bold,
                 )
             }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        brush = Brush.horizontalGradient(
+                            colorStops = arrayOf(
+                                0f to Color.White,
+                                0.70f to Color.White,
+                                1f to Color.Transparent,
+                            ),
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            Text(
+                text = album.name,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Clip,
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.Black.copy(alpha = 0.20f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = formatAlbumBadgeCount(album.mediaCount),
+                color = Color.White,
+                fontSize = 9.sp,
+                lineHeight = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
         }
     }
 }
@@ -1521,37 +1490,48 @@ private fun PickerMediaFilterPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val interaction = remember { MutableInteractionSource() }
-    GlassPopupSurface(
-        modifier = modifier.height(43.dp),
-        shape = CircleShape,
-        interactionSource = interaction,
+    Box(
+        modifier = modifier
+            .height(43.dp)
+            .clip(CircleShape)
+            .background(if (selected) Color(0xFF287BE8) else Color(0xFF292C34))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
-                    else Color.White.copy(alpha = 0.055f),
-                    CircleShape,
-                )
-                .clickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    onClick = onClick,
-                )
-                .padding(horizontal = 8.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = filter.label,
-                color = Color.White.copy(alpha = if (selected) 1f else 0.82f),
-                fontSize = 12.sp,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                maxLines = 1,
-            )
-        }
+        Text(
+            text = filter.label,
+            color = Color.White.copy(alpha = if (selected) 1f else 0.82f),
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+        )
     }
+}
+
+@Composable
+private fun PickerActionButton(
+    onClick: () -> Unit,
+    primary: Boolean,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .height(44.dp)
+            .clip(CircleShape)
+            .background(if (primary) Color(0xFF287BE8) else Color(0xFF30333B))
+            .border(
+                1.dp,
+                if (primary) Color(0xFF92BEFF).copy(alpha = 0.38f)
+                else Color.White.copy(alpha = 0.10f),
+                CircleShape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        content = content,
+    )
 }
 
 @Composable
@@ -1562,19 +1542,29 @@ private fun PickerAlbumsDialog(
     onSelectAlbum: (String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    GlassPopupDialog(
-        visible = visible,
+    if (!visible) return
+
+    Dialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.widthIn(max = 370.dp),
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = true,
+            dismissOnClickOutside = true,
+        ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .widthIn(max = 370.dp)
+                .padding(horizontal = 18.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Color(0xFF191C23))
+                .border(1.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(24.dp))
                 .padding(18.dp),
         ) {
             Text(
                 text = "Choose album",
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Color.White,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
@@ -1593,7 +1583,7 @@ private fun PickerAlbumsDialog(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(
-                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                if (isSelected) Color(0xFF287BE8).copy(alpha = 0.22f)
                                 else Color.Transparent,
                             )
                             .clickable {
@@ -1605,7 +1595,7 @@ private fun PickerAlbumsDialog(
                     ) {
                         Text(
                             text = album.name,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = Color.White,
                             fontSize = 14.sp,
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
@@ -1615,7 +1605,7 @@ private fun PickerAlbumsDialog(
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = album.mediaCount.toString(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = Color.White.copy(alpha = 0.68f),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                         )
@@ -1623,7 +1613,7 @@ private fun PickerAlbumsDialog(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "✓",
-                                color = MaterialTheme.colorScheme.primary,
+                                color = Color(0xFF83B7FF),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                             )
