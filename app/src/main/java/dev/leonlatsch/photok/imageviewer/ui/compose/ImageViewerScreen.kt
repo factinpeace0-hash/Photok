@@ -418,8 +418,7 @@ fun ImageViewerScreen(
                 currentItem.photo.uuid == photoUuid &&
                 sourceBounds != null &&
                 heroThumbnailReady &&
-                heroAspectRatio > 0f &&
-                (!entryTransitionCompleted || dismissingViewer)
+                heroAspectRatio > 0f
 
         // Decode the selected original while the entry morph is running, but keep the
         // cached thumbnail visible until the morph settles and the original is ready.
