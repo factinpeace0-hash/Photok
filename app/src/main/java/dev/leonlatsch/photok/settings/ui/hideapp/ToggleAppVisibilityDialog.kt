@@ -36,7 +36,7 @@ import dev.leonlatsch.photok.uicomponnets.bindings.BindableDialogFragment
 class ToggleAppVisibilityDialog :
     BindableDialogFragment<DialogToggleAppVisibilityBinding>(R.layout.dialog_toggle_app_visibility) {
 
-    override val nativeStyle: Boolean = true
+    override val nativeStyle: Boolean = false
 
     val viewModel: ToggleAppVisibilityViewModel by viewModels()
 
@@ -66,7 +66,7 @@ class ToggleAppVisibilityDialog :
         Dialogs.showConfirmDialog(requireContext(), viewModel.confirmText, onPositiveButtonClicked = { _, _ ->
             viewModel.toggleMainComponent()
             dismiss()
-        }, nativeStyle = true)
+        }, nativeStyle = false)
     }
 
     override fun bind(binding: DialogToggleAppVisibilityBinding) {
