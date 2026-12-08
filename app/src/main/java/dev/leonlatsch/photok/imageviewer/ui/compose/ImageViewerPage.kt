@@ -643,7 +643,7 @@ private fun VideoTransportVolumeButton(
             )
             .semantics { contentDescription = description },
     ) {
-        val unit = size.minDimension / 24f
+        val unit = size.minDimension / 29f
         val speaker = Path().apply {
             moveTo(3f * unit, 9f * unit)
             lineTo(7f * unit, 9f * unit)
@@ -799,7 +799,7 @@ private fun IosVideoScrubber(
 
     val trackThickness by animateFloatAsState(
         targetValue = if (isScrubbing || isExpanded) 10f else 6.5f,
-        animationSpec = spring(dampingRatio = 0.82f, stiffness = 560f),
+        animationSpec = spring(dampingRatio = 0.90f, stiffness = 260f),
         label = "video-seekbar-thickness",
     )
 

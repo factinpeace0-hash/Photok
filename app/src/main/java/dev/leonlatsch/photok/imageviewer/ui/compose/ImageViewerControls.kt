@@ -40,7 +40,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -58,6 +62,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -560,28 +565,30 @@ private fun VideoTimePill(
     isExpanded: Boolean,
 ) {
     val currentPosition = position().coerceIn(0L, duration.coerceAtLeast(0L))
+    val elapsedSecond = currentPosition / 1_000L
+    val safeDuration = duration.coerceAtLeast(0L)
     val scale = remember { Animatable(1f) }
 
     LaunchedEffect(isExpanded) {
         if (isExpanded) {
             scale.animateTo(
-                targetValue = 1.3f,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+                targetValue = 1.06f,
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
             )
             while (true) {
                 scale.animateTo(
-                    targetValue = 1.285f,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 150f),
+                    targetValue = 1.045f,
+                    animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
                 )
                 scale.animateTo(
-                    targetValue = 1.3f,
-                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 150f),
+                    targetValue = 1.06f,
+                    animationSpec = tween(durationMillis = 850, easing = FastOutSlowInEasing),
                 )
             }
         } else {
             scale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.86f, stiffness = 480f),
+                animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
             )
         }
     }
@@ -596,9 +603,38 @@ private fun VideoTimePill(
             },
         shape = CircleShape,
     ) {
-        Box(Modifier.padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            AnimatedContent(
+                targetState = elapsedSecond,
+                transitionSpec = {
+                    val movingForward = targetState >= initialState
+                    val enterOffset: (Int) -> Int = { height -> if (movingForward) height else -height }
+                    val exitOffset: (Int) -> Int = { height -> if (movingForward) -height else height }
+                    (slideInVertically(
+                        animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                        initialOffsetY = enterOffset,
+                    ) + fadeIn(animationSpec = tween(durationMillis = 170))) togetherWith
+                        (slideOutVertically(
+                            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                            targetOffsetY = exitOffset,
+                        ) + fadeOut(animationSpec = tween(durationMillis = 170)))
+                },
+                label = "video-time-roll",
+            ) { second ->
+                Text(
+                    text = (second.coerceAtLeast(0L) * 1_000L).toVideoTime(),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                    maxLines = 1,
+                )
+            }
             Text(
-                text = "${currentPosition.toVideoTime()}/${duration.coerceAtLeast(0L).toVideoTime()}",
+                text = "/${safeDuration.toVideoTime()}",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Medium,
                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
@@ -691,17 +727,21 @@ private fun ViewerGlassTextPill(
     isVideo: Boolean = false,
 ) {
     ViewerControlSurface(isVideo = isVideo,
-        modifier = modifier.height(28.dp),
+        modifier = modifier.height(24.dp),
         shape = CircleShape,
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 8.dp),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = text,
                 fontSize = 10.sp,
+                lineHeight = 12.sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
             )
         }
