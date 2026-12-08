@@ -30,6 +30,9 @@ sealed interface UnlockUiEvent {
 sealed interface UnlockNavigationEvent {
     data object Unlocked : UnlockNavigationEvent
     data object ShareUnlocked : UnlockNavigationEvent
+    data object ShareAuthenticationFailed : UnlockNavigationEvent
+    data object ShareBiometricUnavailable : UnlockNavigationEvent
+    data object ShareBiometricCancelled : UnlockNavigationEvent
     data object ContinueOnboarding : UnlockNavigationEvent
     data object StartLegacyMigration : UnlockNavigationEvent
     data object ShowRecoveryPhraseRestore : UnlockNavigationEvent
