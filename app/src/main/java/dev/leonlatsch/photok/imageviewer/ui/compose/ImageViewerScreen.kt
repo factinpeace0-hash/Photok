@@ -139,16 +139,6 @@ fun ImageViewerScreen(
         // Photos sample the pager. Videos attach the backdrop to their TextureView only,
         // keeping every floating control outside the backdrop source.
         val viewerGlassBackdrop = LocalPhotokGlassBackdrop.current
-        val viewerGlassSource = if (
-            GLASS_ENABLED &&
-            viewerGlassBackdrop != null &&
-            currentItem !is ImageViewerItem.Video
-        ) {
-            Modifier.glassBackdrop(viewerGlassBackdrop)
-        } else {
-            Modifier
-        }
-
         val pagerState = rememberPagerState { uiState.items.size }
         val viewerScope = rememberCoroutineScope()
         var anchoredPhotoUuid by rememberSaveable(photoUuid) { mutableStateOf(photoUuid) }
@@ -187,6 +177,16 @@ fun ImageViewerScreen(
 
         val currentItem by remember(uiState.items, settledPageIndex) {
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
+        }
+
+        val viewerGlassSource = if (
+            GLASS_ENABLED &&
+            viewerGlassBackdrop != null &&
+            currentItem !is ImageViewerItem.Video
+        ) {
+            Modifier.glassBackdrop(viewerGlassBackdrop)
+        } else {
+            Modifier
         }
 
         val player = remember(currentItem?.photo?.uuid) {
