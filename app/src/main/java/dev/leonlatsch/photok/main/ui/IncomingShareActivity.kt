@@ -95,10 +95,16 @@ class IncomingShareActivity : FragmentActivity() {
                     }
                 }
 
-                if (!authenticationStarted) {
-                    authenticationStarted = true
-                    startShareAuthentication()
-                }
+            }
+        }
+    }
+
+    override fun onPostResume() {
+        super.onPostResume()
+        if (!authenticationStarted && sharedUris.isNotEmpty()) {
+            authenticationStarted = true
+            lifecycleScope.launch {
+                startShareAuthentication()
             }
         }
     }
