@@ -55,7 +55,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -562,9 +561,10 @@ private fun GalleryPhotoTile(
         sizeResolver = sizeResolver,
         priority = EncryptedImageLoadPriority.NORMAL,
     )
-    val thumbnailPainterState by thumbnailPainter.state.collectAsState()
-    val thumbnailBitmap = remember(thumbnailPainterState) {
-        (thumbnailPainterState as? AsyncImagePainter.State.Success)
+    // Read the latest painter result only on a tap/long-press. This avoids adding
+    // a Compose state collector (and extra recompositions) to every visible grid cell.
+    val thumbnailBitmap = {
+        (thumbnailPainter.state.value as? AsyncImagePainter.State.Success)
             ?.painter
             ?.let { it as? BitmapPainter }
             ?.image
@@ -582,7 +582,7 @@ private fun GalleryPhotoTile(
                         onClicked()
                     } else {
                         tileBounds.bounds?.let { bounds ->
-                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap)
+                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
                         }
                         onOpenPhoto(photoTile, tileBounds.bounds)
                     }
