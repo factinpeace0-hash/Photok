@@ -77,7 +77,6 @@ import coil.compose.AsyncImage
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.gallery.ui.importing.ImportProgressUiState
-import dev.leonlatsch.photok.gallery.components.SharePasswordComposer
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.glassPopupBorder
@@ -100,6 +99,7 @@ fun ImportProgressOverlay(
     waitingForUnlock: Boolean = false,
     password: String = "",
     biometricAvailable: Boolean = false,
+    passwordError: Boolean = false,
     onPasswordChanged: (String) -> Unit = {},
     onPasswordSubmit: () -> Unit = {},
     onBiometricUnlock: () -> Unit = {},
@@ -216,6 +216,14 @@ fun ImportProgressOverlay(
                                 onPasswordSubmit = onPasswordSubmit,
                                 onBiometricUnlock = onBiometricUnlock,
                             )
+                            if (passwordError) {
+                                Text(
+                                    text = "Incorrect password",
+                                    color = MaterialTheme.colorScheme.error,
+                                    fontSize = 10.sp,
+                                    modifier = Modifier.padding(top = 3.dp),
+                                )
+                            }
                             Spacer(Modifier.height(9.dp))
                         }
                         AsyncImage(
