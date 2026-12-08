@@ -266,7 +266,9 @@ class UnlockViewModel @Inject constructor(
                             return@onSuccess
                         }
                         sessionRepository.set(session)
-                        createMissingRecoveryPhrase(session)
+                        if (!incomingShareUnlock) {
+                            createMissingRecoveryPhrase(session)
+                        }
                         sendUnlockSuccessEvent()
                     }
                     .onFailure { error ->
