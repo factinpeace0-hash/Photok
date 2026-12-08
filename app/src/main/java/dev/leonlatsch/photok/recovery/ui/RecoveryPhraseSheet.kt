@@ -74,6 +74,7 @@ private const val IMAGE_FILE_NAME = "photok-recovery-phrase.jpg"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecoveryPhraseSheet(
+    visible: Boolean = true,
     onDismissRequest: () -> Unit,
 ) {
     val viewModel: RecoveryPhraseViewModel = hiltViewModel()
@@ -125,7 +126,7 @@ fun RecoveryPhraseSheet(
     }
 
     GlassPopupSheet(
-        visible = true,
+        visible = visible,
         onDismissRequest = onDismissRequest,
         canDismiss = { canDismiss },
         nativeStyle = true,
