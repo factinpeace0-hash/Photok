@@ -274,7 +274,7 @@ fun SettingsCallbacks(
     ConfirmPasswordDialog(
         visible = showConfirmPasswordDialogForReset,
         subtitle = stringResource(R.string.settings_advanced_reset_confirmation),
-        nativeStyle = true,
+        nativeStyle = false,
         onSuccess = {
             viewModel.resetApp()
 
