@@ -148,6 +148,8 @@ fun BoxScope.ImageViewerImagePage(
     showFullResolution: Boolean,
     uiState: ImageViewerUiState,
     sharedThumbnail: ImageBitmap? = null,
+    sharedFullResolutionPainter: AsyncImagePainter? = null,
+    renderImage: Boolean = true,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -196,7 +198,7 @@ fun BoxScope.ImageViewerImagePage(
             null
         }
         val fullResolutionPainter = if (isCurrentItem) {
-            rememberEncryptedImagePainter(
+            sharedFullResolutionPainter ?: rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
                 sizeResolver = sizeResolver,
@@ -208,46 +210,24 @@ fun BoxScope.ImageViewerImagePage(
         val readyFullResolutionPainter = fullResolutionPainter?.takeIf {
             it.state is AsyncImagePainter.State.Success
         }
-        val fullResolutionAlpha by animateFloatAsState(
-            targetValue = if (showFullResolution && readyFullResolutionPainter != null) 1f else 0f,
-            animationSpec = tween(durationMillis = 240),
-            label = "viewer-full-resolution-crossfade",
-        )
-
-        if (sharedThumbnail != null && isCurrentItem) {
-            // Match the morph's square crop exactly, so the pager cannot snap to a
-            // differently-cropped thumbnail when the overlay hands off at 100%.
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clipToBounds(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    bitmap = sharedThumbnail,
-                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
-                    modifier = Modifier.size(maxOf(maxWidth, maxHeight)),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-        } else {
-            thumbnailPainter?.let { painter ->
-                Image(
-                    painter = painter,
-                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
+        val sharedThumbnailPainter = remember(sharedThumbnail) {
+            sharedThumbnail?.let(::BitmapPainter)
         }
 
-        if (readyFullResolutionPainter != null) {
+        // One Image node owns both states. The encrypted original replaces the thumbnail
+        // painter in-place; there is no stacked thumbnail/full-resolution crossfade layer.
+        val displayedPainter = when {
+            readyFullResolutionPainter != null &&
+                (showFullResolution || sharedFullResolutionPainter != null) -> readyFullResolutionPainter
+            sharedThumbnailPainter != null && isCurrentItem -> sharedThumbnailPainter
+            else -> thumbnailPainter
+        }
+
+        if (renderImage && displayedPainter != null) {
             Image(
-                painter = readyFullResolutionPainter,
+                painter = displayedPainter,
                 contentDescription = photo.fileName,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = fullResolutionAlpha },
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Fit,
             )
         }
