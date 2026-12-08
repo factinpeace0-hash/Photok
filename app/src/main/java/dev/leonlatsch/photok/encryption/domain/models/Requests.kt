@@ -29,7 +29,7 @@ sealed interface UnlockRequest {
 
     data class Biometric(
         val activity: FragmentActivity,
-        val onAuthenticationFailed: () -> Unit = {},
+        val onRejectedAttempt: () -> Unit = {},
     ) : UnlockRequest {
         override val protectionType = VaultProtectionType.Biometric
     }
