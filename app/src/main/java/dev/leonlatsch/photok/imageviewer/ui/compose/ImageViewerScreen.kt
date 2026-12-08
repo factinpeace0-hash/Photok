@@ -562,7 +562,7 @@ fun ImageViewerScreen(
                 ),
         ) {
             val root = viewerBounds
-            val source = sourceBounds.takeIf { currentItem?.photo?.uuid == photoUuid }
+            val source = sourceBounds.takeIf { sourceThumbnailBitmap != null || currentItem?.photo?.uuid == photoUuid }
             val rootWidthPx = root?.width?.coerceAtLeast(1f) ?: 1f
             val rootHeightPx = root?.height?.coerceAtLeast(1f) ?: 1f
             val sourceWidthScale = ((source?.width ?: rootWidthPx * 0.12f) / rootWidthPx).coerceIn(0.01f, 1f)

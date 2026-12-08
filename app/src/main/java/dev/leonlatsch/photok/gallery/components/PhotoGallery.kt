@@ -589,7 +589,7 @@ private fun GalleryPhotoTile(
                 },
                 onLongClick = {
                     tileBounds.bounds?.let { bounds ->
-                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap)
+                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
                     }
                     onLongPress(tileBounds.bounds)
                 },
