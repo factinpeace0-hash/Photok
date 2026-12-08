@@ -49,15 +49,23 @@ class IncomingShareActivity : FragmentActivity() {
 
     @Inject lateinit var sessionRepository: SessionRepository
     @Inject lateinit var sharedUrisStore: SharedUrisStore
+    @Inject lateinit var vaultService: VaultService
+    @Inject lateinit var config: Config
 
     private val importViewModel: ImportViewModel by viewModels()
+    private val unlockViewModel: UnlockViewModel by viewModels()
     private var sharedUris: List<Uri> = emptyList()
     private val waitingForUnlock = mutableStateOf(false)
+    private val biometricAvailable = mutableStateOf(false)
+    private var sessionWasLockedOnLaunch = false
+    private var temporaryShareSession = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         sharedUris = extractSharedUris(intent)
+        sessionWasLockedOnLaunch = savedInstanceState?.getBoolean(STATE_TEMPORARY_SESSION) ?: (sessionRepository.get() == null)
+        temporaryShareSession = savedInstanceState?.getBoolean(STATE_TEMPORARY_SESSION) ?: false
         if (sharedUris.isEmpty()) {
             finish()
             return
@@ -69,6 +77,7 @@ class IncomingShareActivity : FragmentActivity() {
         if (sessionRepository.get() == null) {
             waitingForUnlock.value = true
             sharedUrisStore.safeAddUris(sharedUris)
+            refreshBiometricAvailability()
         } else {
             importViewModel.startImport(
                 uris = sharedUris,
