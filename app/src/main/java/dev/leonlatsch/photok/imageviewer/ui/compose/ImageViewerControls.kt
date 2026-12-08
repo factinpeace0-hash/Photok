@@ -665,20 +665,21 @@ private fun ViewerControlSurface(
     } else {
         val surfaceInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
         val isPressed by surfaceInteractionSource.collectIsPressedAsState()
-        val pressScale by animateFloatAsState(
-            targetValue = if (isPressed) 0.92f else 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-            ),
-            label = "video-control-press",
+        val pressScaleX by animateFloatAsState(
+            targetValue = if (isPressed) 0.91f else 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+            label = "video-control-press-x",
         )
-        GlassPopupSurface(
-            modifier = modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale },
-            shape = shape,
-            blurRadius = 2.dp,
-            interactive = interactionSource != null,
-            interactionSource = interactionSource,
+        val pressScaleY by animateFloatAsState(
+            targetValue = if (isPressed) 1.055f else 1f,
+            animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+            label = "video-control-press-y",
+        )
+        Box(
+            modifier = modifier
+                .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
+                .videoOpticalGlassSurface(shape = shape, elevation = 12.dp)
+                .videoTouchSpotlight(shape = shape),
             content = content,
         )
     }

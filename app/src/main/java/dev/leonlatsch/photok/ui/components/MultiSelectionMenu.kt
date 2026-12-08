@@ -35,6 +35,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -188,7 +189,7 @@ fun SelectionModePill(
     val pressed by interactionSource.collectIsPressedAsState()
     val active = multiSelectionState.isActive.value
     val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.91f else 1f,
+        targetValue = if (pressed) 0.97f else 1f,
         animationSpec = spring(dampingRatio = 0.48f, stiffness = 680f),
         label = "selection-pill-press-scale",
     )
@@ -196,6 +197,7 @@ fun SelectionModePill(
     GlassPopupSurface(
         modifier = modifier
             .padding(end = 8.dp)
+            .widthIn(min = 116.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
