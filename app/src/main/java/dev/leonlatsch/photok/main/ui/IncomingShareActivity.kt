@@ -19,9 +19,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import dev.leonlatsch.photok.encryption.domain.SessionRepository
 import dev.leonlatsch.photok.encryption.domain.VaultService
@@ -76,24 +74,21 @@ class IncomingShareActivity : FragmentActivity() {
             override fun handleOnBackPressed() = cancelShareOrImport()
         })
 
+        // Keep these observers alive while the transparent Activity is stopped behind
+        // the source app. Import completion and biometric outcomes must still be reported.
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    unlockViewModel.navigationEvents.collect(::handleUnlockEvent)
+            unlockViewModel.navigationEvents.collect(::handleUnlockEvent)
+        }
+        lifecycleScope.launch {
+            importViewModel.importProgress.collect { progress ->
+                if (
+                    importStarted &&
+                    !completionShown &&
+                    (progress.isCompleted || progress.isAborted)
+                ) {
+                    completionShown = true
+                    showImportSummary(progress.importedCount, progress.failuresCount)
                 }
-                launch {
-                    importViewModel.importProgress.collect { progress ->
-                        if (
-                            importStarted &&
-                            !completionShown &&
-                            (progress.isCompleted || progress.isAborted)
-                        ) {
-                            completionShown = true
-                            showImportSummary(progress.importedCount, progress.failuresCount)
-                        }
-                    }
-                }
-
             }
         }
     }
