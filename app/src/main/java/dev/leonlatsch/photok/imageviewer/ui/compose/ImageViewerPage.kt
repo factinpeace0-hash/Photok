@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -110,6 +111,9 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -139,6 +143,7 @@ import me.saket.telephoto.zoomable.rememberZoomableState
 import me.saket.telephoto.zoomable.zoomable
 import java.util.Locale
 import kotlin.random.Random
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 private val videoGlassGrainBrush: ShaderBrush by lazy {
@@ -159,6 +164,13 @@ private val videoGlassGrainBrush: ShaderBrush by lazy {
     )
 }
 
+internal data class PhotoHeroTransition(
+    val startRect: Rect,
+    val targetRect: Rect,
+    val progress: Float,
+    val cornerRadius: Dp,
+)
+
 @Composable
 fun BoxScope.ImageViewerImagePage(
     item: ImageViewerItem.Image,
@@ -166,6 +178,10 @@ fun BoxScope.ImageViewerImagePage(
     showFullResolution: Boolean,
     uiState: ImageViewerUiState,
     sharedThumbnail: ImageBitmap? = null,
+    sharedThumbnailPainter: AsyncImagePainter? = null,
+    sharedFullResolutionPainter: AsyncImagePainter? = null,
+    allowFullResolution: Boolean = true,
+    heroTransition: PhotoHeroTransition? = null,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -202,19 +218,21 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        val thumbnailPainter = if (sharedThumbnail == null || !isCurrentItem) {
+        val thumbnailPainter = if (
+            !isCurrentItem || (sharedThumbnail == null && sharedThumbnailPainter == null)
+        ) {
             rememberEncryptedImagePainter(
                 data = thumbnailRequestData,
                 placeholder = android.R.color.transparent,
                 placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
                 sizeResolver = sizeResolver,
-                priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
+                priority = EncryptedImageLoadPriority.HIGH,
             )
         } else {
             null
         }
         val fullResolutionPainter = if (isCurrentItem) {
-            rememberEncryptedImagePainter(
+            sharedFullResolutionPainter ?: rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
                 sizeResolver = sizeResolver,
@@ -226,47 +244,68 @@ fun BoxScope.ImageViewerImagePage(
         val readyFullResolutionPainter = fullResolutionPainter?.takeIf {
             it.state is AsyncImagePainter.State.Success
         }
-        val fullResolutionAlpha by animateFloatAsState(
-            targetValue = if (showFullResolution && readyFullResolutionPainter != null) 1f else 0f,
-            animationSpec = tween(durationMillis = 240),
-            label = "viewer-full-resolution-crossfade",
-        )
-
-        if (sharedThumbnail != null && isCurrentItem) {
-            // Match the morph's square crop exactly, so the pager cannot snap to a
-            // differently-cropped thumbnail when the overlay hands off at 100%.
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clipToBounds(),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    bitmap = sharedThumbnail,
-                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
-                    modifier = Modifier.size(maxOf(maxWidth, maxHeight)),
-                    contentScale = ContentScale.Crop,
-                )
-            }
-        } else {
-            thumbnailPainter?.let { painter ->
-                Image(
-                    painter = painter,
-                    contentDescription = if (readyFullResolutionPainter == null) photo.fileName else null,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Fit,
-                )
-            }
+        val sharedBitmapPainter = remember(sharedThumbnail) {
+            sharedThumbnail?.let(::BitmapPainter)
         }
 
-        if (readyFullResolutionPainter != null) {
+        // One Image node owns both states. The encrypted original replaces the thumbnail
+        // painter in-place; there is no stacked thumbnail/full-resolution crossfade layer.
+        val selectedThumbnailPainter = when {
+            isCurrentItem && sharedThumbnailPainter != null -> sharedThumbnailPainter
+            isCurrentItem && sharedBitmapPainter != null -> sharedBitmapPainter
+            else -> thumbnailPainter
+        }
+        val displayedPainter = when {
+            readyFullResolutionPainter != null &&
+                (showFullResolution || (allowFullResolution && sharedFullResolutionPainter != null)) ->
+                readyFullResolutionPainter
+            else -> selectedThumbnailPainter
+        }
+
+        if (displayedPainter != null) {
+            val imageModifier = if (isCurrentItem && heroTransition != null) {
+                val transition = heroTransition
+                Modifier
+                    .offset {
+                        IntOffset(
+                            transition.startRect.left.let { left ->
+                                (left + (transition.targetRect.left - left) * transition.progress).roundToInt()
+                            },
+                            transition.startRect.top.let { top ->
+                                (top + (transition.targetRect.top - top) * transition.progress).roundToInt()
+                            },
+                        )
+                    }
+                    .size(
+                        width = with(LocalDensity.current) {
+                            (
+                                transition.startRect.width +
+                                    (transition.targetRect.width - transition.startRect.width) * transition.progress
+                                ).coerceAtLeast(1f).toDp()
+                        },
+                        height = with(LocalDensity.current) {
+                            (
+                                transition.startRect.height +
+                                    (transition.targetRect.height - transition.startRect.height) * transition.progress
+                                ).coerceAtLeast(1f).toDp()
+                        },
+                    )
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(transition.cornerRadius))
+            } else {
+                Modifier.fillMaxSize()
+            }
+
             Image(
-                painter = readyFullResolutionPainter,
+                painter = displayedPainter,
                 contentDescription = photo.fileName,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer { alpha = fullResolutionAlpha },
-                contentScale = ContentScale.Fit,
+                modifier = imageModifier,
+                // At progress 0 the square tile is center-cropped; the container's aspect ratio
+                // expands toward the original's fit rect, revealing the uncropped thumbnail edges.
+                contentScale = if (heroTransition != null && isCurrentItem) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
             )
         }
     }
