@@ -206,7 +206,7 @@ fun SelectionModePill(
                 indication = null,
             ) {
                 if (multiSelectionState.isActive.value) {
-                    multiSelectionState.clearSelectedItems()
+                    multiSelectionState.cancelSelection()
                 } else {
                     multiSelectionState.startSelection()
                 }

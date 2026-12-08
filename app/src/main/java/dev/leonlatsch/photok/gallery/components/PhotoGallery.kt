@@ -444,6 +444,7 @@ private fun PhotoGrid(
                     }
 
                     val anchorIndex = photoIndexAt(down.position) ?: return@awaitEachGesture
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     val initialSelection = multiSelectionState.selectedItems.toSet()
                     val shouldSelect = photos[anchorIndex].uuid !in initialSelection
                     var lastIndex = -1
@@ -658,10 +659,12 @@ private fun GalleryPhotoTile(
                     }
                 },
                 onLongClick = {
-                    tileBounds.bounds?.let { bounds ->
-                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                    if (!multiSelectionActive) {
+                        tileBounds.bounds?.let { bounds ->
+                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap())
+                        }
+                        onLongPress(tileBounds.bounds)
                     }
-                    onLongPress(tileBounds.bounds)
                 },
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
