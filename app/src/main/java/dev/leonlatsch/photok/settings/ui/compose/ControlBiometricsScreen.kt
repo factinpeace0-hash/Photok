@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.leonlatsch.photok.R
+import dev.leonlatsch.photok.core.R as CoreR
 import dev.leonlatsch.photok.encryption.ui.BiometricUnlockViewModel
 import dev.leonlatsch.photok.navigation.LocalNavigator
 
@@ -73,7 +73,7 @@ fun ControlBiometricsScreen(
                 navigationIcon = {
                     IconButton(onClick = navigator::goBack) {
                         Icon(
-                            painter = painterResource(R.drawable.ic_back),
+                            painter = painterResource(CoreR.drawable.ic_back),
                             contentDescription = "Back",
                         )
                     }
@@ -170,7 +170,7 @@ fun ControlBiometricsScreen(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(
-                                painter = painterResource(R.drawable.ic_fingerprint),
+                                painter = painterResource(CoreR.drawable.ic_fingerprint),
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
                             )
