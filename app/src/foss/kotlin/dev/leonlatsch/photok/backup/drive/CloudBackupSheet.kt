@@ -89,6 +89,7 @@ private enum class BackupAction {
 @Composable
 fun CloudBackupSheet(
     onDismissRequest: () -> Unit,
+    mode: CloudBackupSheetMode = CloudBackupSheetMode.Create,
     viewModel: CloudBackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -260,7 +261,11 @@ fun CloudBackupSheet(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    if (showPicker) "Choose media" else "Cloud backup",
+                                    when {
+                                        mode == CloudBackupSheetMode.Restore -> "Restore backup"
+                                        showPicker -> "Choose media"
+                                        else -> "Create backup"
+                                    },
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -276,7 +281,7 @@ fun CloudBackupSheet(
 
                         Spacer(Modifier.height(12.dp))
 
-                        if (showPicker) {
+                        if (showPicker && mode == CloudBackupSheetMode.Create) {
                             val pickerSelection = remember(photos) {
                                 MultiSelectionState(
                                     allItems = photos.map { it.uuid },
@@ -339,6 +344,7 @@ fun CloudBackupSheet(
                                     onConnect = { requestAuthorization(BackupAction.Connect) },
                                 )
 
+                                if (mode == CloudBackupSheetMode.Create) {
                                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text(
                                         "Back up your Moment library",
@@ -420,12 +426,25 @@ fun CloudBackupSheet(
                                     }
                                 }
 
-                                GlassPopupActionButton(
-                                    onClick = { requestAuthorization(BackupAction.Restore) },
-                                    enabled = !authorizationBusy && !isTransferring && !isDownloading,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(if (isDownloading) "Downloading backup…" else "Restore from Google Drive")
+                                }
+
+                                if (mode == CloudBackupSheetMode.Restore) {
+                                    SurfaceInfoCard {
+                                        Text("Restore from Google Drive", fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Moment downloads your latest encrypted backup and reconstructs any required earlier snapshots before opening the existing restore and unlock flow.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    GlassPopupActionButton(
+                                        onClick = { requestAuthorization(BackupAction.Restore) },
+                                        enabled = !authorizationBusy && !isTransferring && !isDownloading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        primary = true,
+                                    ) {
+                                        Text(if (isDownloading) "Downloading backup…" else "Download & restore")
+                                    }
                                 }
 
                                 if (progress.stage != CloudBackupProgress.Stage.Idle || hasRecoverableBackup) {
