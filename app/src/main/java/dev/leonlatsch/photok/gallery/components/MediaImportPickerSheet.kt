@@ -618,10 +618,15 @@ fun MediaImportPickerSheet(
     var showCamera by remember { mutableStateOf(false) }
     var cameraSessionRequested by remember { mutableStateOf(false) }
 
-    val cameraPreviewView = remember(context) {
-        PreviewView(context).apply {
-            implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-            scaleType = PreviewView.ScaleType.FILL_CENTER
+    // CameraX's Android View is expensive to construct. Defer it until the camera tile is actually opened.
+    val cameraPreviewView = remember(context, cameraSessionRequested) {
+        if (!cameraSessionRequested) {
+            null
+        } else {
+            PreviewView(context).apply {
+                implementationMode = PreviewView.ImplementationMode.COMPATIBLE
+                scaleType = PreviewView.ScaleType.FILL_CENTER
+            }
         }
     }
     val cameraMainExecutor = remember(context) { ContextCompat.getMainExecutor(context) }
@@ -631,7 +636,8 @@ fun MediaImportPickerSheet(
 
     // One persistent CameraX session is shared by the tile and expanded capture view.
     DisposableEffect(context, lifecycleOwner, hasCameraAccess, cameraSessionRequested, cameraPreviewView) {
-        if (!hasCameraAccess || !cameraSessionRequested) {
+        val previewView = cameraPreviewView
+        if (!hasCameraAccess || !cameraSessionRequested || previewView == null) {
             onDispose { }
         } else {
             var active = true
@@ -645,7 +651,7 @@ fun MediaImportPickerSheet(
                             runCatching {
                                 val provider = future.get()
                                 val preview = Preview.Builder().build().also {
-                                    it.setSurfaceProvider(cameraPreviewView.surfaceProvider)
+                                    it.setSurfaceProvider(previewView.surfaceProvider)
                                 }
                                 val capture = ImageCapture.Builder()
                                     .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
@@ -1314,21 +1320,23 @@ fun MediaImportPickerSheet(
     }
 
     if (showCamera) {
-        CameraCaptureOverlay(
-            sourceBounds = cameraSourceBounds,
-            previewView = cameraPreviewView,
-            imageCapture = cameraImageCapture,
-            cameraError = cameraError,
-            onCameraError = { cameraError = it },
-            onDismiss = {
-                showCamera = false
-                cameraSourceBounds = null
-            },
-            onCaptured = { uri ->
-                if (!selectedUris.contains(uri)) selectedUris.add(uri)
-                refreshVersion++
-            },
-        )
+        cameraPreviewView?.let { previewView ->
+            CameraCaptureOverlay(
+                sourceBounds = cameraSourceBounds,
+                previewView = previewView,
+                imageCapture = cameraImageCapture,
+                cameraError = cameraError,
+                onCameraError = { cameraError = it },
+                onDismiss = {
+                    showCamera = false
+                    cameraSourceBounds = null
+                },
+                onCaptured = { uri ->
+                    if (!selectedUris.contains(uri)) selectedUris.add(uri)
+                    refreshVersion++
+                },
+            )
+        }
     }
 
     if (previewMediaId != null && !showCamera && visibleMedia.isNotEmpty()) {
@@ -1728,7 +1736,7 @@ private fun PickerEmptyState(
 private fun CameraPreviewTile(
     hasCameraPermission: Boolean,
     previewActive: Boolean,
-    previewView: PreviewView,
+    previewView: PreviewView?,
     onBoundsChanged: (Rect) -> Unit,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -1740,7 +1748,7 @@ private fun CameraPreviewTile(
             .background(Color(0xFF272930))
             .clickable(onClick = onClick),
     ) {
-        if (hasCameraPermission && previewActive && !androidx.compose.ui.platform.LocalInspectionMode.current) {
+        if (hasCameraPermission && previewActive && previewView != null && !androidx.compose.ui.platform.LocalInspectionMode.current) {
             AndroidView(
                 factory = {
                     (previewView.parent as? ViewGroup)?.removeView(previewView)
