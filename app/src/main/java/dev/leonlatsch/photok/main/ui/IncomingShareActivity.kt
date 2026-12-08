@@ -126,7 +126,7 @@ class IncomingShareActivity : FragmentActivity() {
                     backdrop = null,
                     waitingForUnlock = waitingForUnlock.value,
                     password = unlockState.password,
-                    biometricAvailable = biometricAvailable.value,
+                    biometricAvailable = biometricAvailable.value && unlockState.lockedUntil == null,
                     passwordError = unlockState.wrongPassword,
                     onPasswordChanged = { unlockViewModel.handleUiEvent(UnlockUiEvent.PasswordChanged(it)) },
                     onPasswordSubmit = { unlockViewModel.unlockForIncomingShare(unlockState.password) },
