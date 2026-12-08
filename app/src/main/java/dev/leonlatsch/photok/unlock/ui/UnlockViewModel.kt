@@ -85,6 +85,7 @@ class UnlockViewModel @Inject constructor(
 
     private var lockoutJob: Job? = null
     private var incomingShareUnlock = false
+    private var biometricUnlockInProgress = false
 
     /** Unlocks only for the pending external-share import; the caller handles the share UI. */
     fun cancelIncomingShareUnlock() {
@@ -221,33 +222,38 @@ class UnlockViewModel @Inject constructor(
 
     private fun unlockWithBiometric(activity: FragmentActivity) {
         // A bruteforce lockout must not be skippable by falling back to biometrics.
-        if (_uiState.value.lockedUntil != null) return
+        if (_uiState.value.lockedUntil != null || biometricUnlockInProgress) return
+        biometricUnlockInProgress = true
 
         viewModelScope.launch {
-            vaultService.unlock(UnlockRequest.Biometric(activity))
-                .onSuccess { session ->
-                    passwordAttemptsUseCase.onSuccessfulUnlock()
-                    sessionRepository.set(session)
-                    createMissingRecoveryPhrase(session)
-                    sendUnlockSuccessEvent()
-                }
-                .onFailure {
-                    if (it !is UserCanceledBiometricsException) {
-                        Timber.e(it)
-
-                        if (it is BiometricAuthenticationFailedException) {
-                            intruderWarningCaptureService.captureWrongBiometrics()
-                                .onFailure { error ->
-                                    Timber.e(error, "Failed to capture intruder warning")
-                                }
-                        }
-
-                        Dialogs.showLongToast(
-                            context = activity,
-                            message = resources.getString(R.string.biometric_unlock_error),
-                        )
+            try {
+                vaultService.unlock(UnlockRequest.Biometric(activity))
+                    .onSuccess { session ->
+                        passwordAttemptsUseCase.onSuccessfulUnlock()
+                        sessionRepository.set(session)
+                        createMissingRecoveryPhrase(session)
+                        sendUnlockSuccessEvent()
                     }
-                }
+                    .onFailure {
+                        if (it !is UserCanceledBiometricsException) {
+                            Timber.e(it)
+
+                            if (it is BiometricAuthenticationFailedException) {
+                                intruderWarningCaptureService.captureWrongBiometrics()
+                                    .onFailure { error ->
+                                        Timber.e(error, "Failed to capture wrong biometrics")
+                                    }
+                            }
+
+                            Dialogs.showLongToast(
+                                context = activity,
+                                message = resources.getString(R.string.biometric_unlock_error),
+                            )
+                        }
+                    }
+            } finally {
+                biometricUnlockInProgress = false
+            }
         }
     }
 
