@@ -138,6 +138,7 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -735,16 +736,16 @@ fun BoxScope.ImageViewerVideoPage(
         val hapticView = LocalView.current
         val isMuted = uiState.muteVideoPlayer || systemMusicVolume == 0
 
-        Box(
+        GlassPopupSurface(
             modifier = Modifier
                 .widthIn(
                     max = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 420.dp else 296.dp,
                 )
                 .fillMaxWidth()
-                .height(42.dp)
-                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
-                .videoTouchSpotlight(shape = CircleShape),
-            contentAlignment = Alignment.Center,
+                .height(42.dp),
+            shape = CircleShape,
+            blurRadius = 2.dp,
+            interactive = false,
         ) {
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
@@ -924,44 +925,49 @@ private fun VideoTransportIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScaleX by animateFloatAsState(
-        targetValue = if (isPressed) 0.91f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-play-button-press-x",
-    )
-    val pressScaleY by animateFloatAsState(
-        targetValue = if (isPressed) 1.055f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-play-button-press-y",
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-play-button-press",
     )
     val hapticView = LocalView.current
-    Box(
+
+    GlassPopupSurface(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
-            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
-            .videoTouchSpotlight(shape = CircleShape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onClick()
-                },
-            ),
-        contentAlignment = Alignment.Center,
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+        shape = CircleShape,
+        blurRadius = 2.dp,
+        interactive = enabled,
+        interactionSource = interactionSource,
     ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
-            modifier = Modifier.size(19.dp),
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
+                modifier = Modifier.size(19.dp),
+            )
+        }
     }
 }
-
 
 @Composable
 private fun VideoTransportVolumeButton(
@@ -972,15 +978,13 @@ private fun VideoTransportVolumeButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScaleX by animateFloatAsState(
-        targetValue = if (isPressed) 0.91f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-volume-button-press-x",
-    )
-    val pressScaleY by animateFloatAsState(
-        targetValue = if (isPressed) 1.055f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-volume-button-press-y",
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-volume-button-press",
     )
     val hapticView = LocalView.current
     val tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f)
@@ -988,75 +992,82 @@ private fun VideoTransportVolumeButton(
         if (isMuted) R.string.video_player_unmute else R.string.video_player_mute,
     )
 
-    Canvas(
+    GlassPopupSurface(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
-            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
-            .videoTouchSpotlight(shape = CircleShape)
-            .clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onClick()
-                },
-            )
-            .semantics { contentDescription = description },
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+        shape = CircleShape,
+        blurRadius = 2.dp,
+        interactive = enabled,
+        interactionSource = interactionSource,
     ) {
-        val unit = size.minDimension / 29f
-        val speaker = Path().apply {
-            moveTo(3f * unit, 9f * unit)
-            lineTo(7f * unit, 9f * unit)
-            lineTo(13f * unit, 4.5f * unit)
-            lineTo(13f * unit, 19.5f * unit)
-            lineTo(7f * unit, 15f * unit)
-            lineTo(3f * unit, 15f * unit)
-            close()
-        }
-        drawPath(speaker, tint)
-
-        if (isMuted || volumeFraction <= 0f) {
-            drawLine(
-                color = tint,
-                start = Offset(16f * unit, 8f * unit),
-                end = Offset(21f * unit, 16f * unit),
-                strokeWidth = 1.8f * unit,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = tint,
-                start = Offset(21f * unit, 8f * unit),
-                end = Offset(16f * unit, 16f * unit),
-                strokeWidth = 1.8f * unit,
-                cap = StrokeCap.Round,
-            )
-        } else {
-            val waves = when {
-                volumeFraction < 0.28f -> 1
-                volumeFraction < 0.62f -> 2
-                else -> 3
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    },
+                )
+                .semantics { contentDescription = description },
+        ) {
+            val unit = size.minDimension / 29f
+            val speaker = Path().apply {
+                moveTo(3f * unit, 9f * unit)
+                lineTo(7f * unit, 9f * unit)
+                lineTo(13f * unit, 4.5f * unit)
+                lineTo(13f * unit, 19.5f * unit)
+                lineTo(7f * unit, 15f * unit)
+                lineTo(3f * unit, 15f * unit)
+                close()
             }
-            for (index in 0 until waves) {
-                val startX = (15f + index * 2.2f) * unit
-                val endX = (16.6f + index * 2.5f) * unit
-                val halfHeight = (3.2f + index * 2.35f) * unit
-                val wave = Path().apply {
-                    moveTo(startX, 12f * unit - halfHeight)
-                    quadraticTo(
-                        endX + halfHeight * 0.55f,
-                        12f * unit,
-                        startX,
-                        12f * unit + halfHeight,
+            drawPath(speaker, tint)
+
+            if (isMuted || volumeFraction <= 0f) {
+                drawLine(
+                    color = tint,
+                    start = Offset(16f * unit, 8f * unit),
+                    end = Offset(21f * unit, 16f * unit),
+                    strokeWidth = 1.8f * unit,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(21f * unit, 8f * unit),
+                    end = Offset(16f * unit, 16f * unit),
+                    strokeWidth = 1.8f * unit,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                val waves = when {
+                    volumeFraction < 0.28f -> 1
+                    volumeFraction < 0.62f -> 2
+                    else -> 3
+                }
+                for (index in 0 until waves) {
+                    val startX = (15f + index * 2.2f) * unit
+                    val endX = (16.6f + index * 2.5f) * unit
+                    val halfHeight = (3.2f + index * 2.35f) * unit
+                    val wave = Path().apply {
+                        moveTo(startX, 12f * unit - halfHeight)
+                        quadraticTo(
+                            endX + halfHeight * 0.55f,
+                            12f * unit,
+                            startX,
+                            12f * unit + halfHeight,
+                        )
+                    }
+                    drawPath(
+                        path = wave,
+                        color = tint,
+                        style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
                     )
                 }
-                drawPath(
-                    path = wave,
-                    color = tint,
-                    style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
-                )
             }
         }
     }
@@ -1069,40 +1080,46 @@ private fun VideoTransportSpeedButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScaleX by animateFloatAsState(
-        targetValue = if (isPressed) 0.91f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-speed-button-press-x",
-    )
-    val pressScaleY by animateFloatAsState(
-        targetValue = if (isPressed) 1.055f else 1f,
-        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
-        label = "video-speed-button-press-y",
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium,
+        ),
+        label = "video-speed-button-press",
     )
     val hapticView = LocalView.current
-    Box(
+
+    GlassPopupSurface(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
-            .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
-            .videoTouchSpotlight(shape = CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onClick()
-                },
-            ),
-        contentAlignment = Alignment.Center,
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+        shape = CircleShape,
+        blurRadius = 2.dp,
+        interactive = true,
+        interactionSource = interactionSource,
     ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            maxLines = 1,
-        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    },
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
     }
 }
 
@@ -1120,24 +1137,6 @@ private fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val grainBrush = videoGlassGrainBrush
-    val glassSheen = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.12f),
-                Color.White.copy(alpha = 0.025f),
-                Color.Transparent,
-            )
-        )
-    }
-    val glassEdge = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.055f),
-            )
-        )
-    }
     val progressBrush = remember {
         Brush.horizontalGradient(
             colors = listOf(Color(0xFFF7FAFF), Color(0xFFBBD7FF))
@@ -1150,7 +1149,7 @@ private fun IosVideoScrubber(
         label = "video-seekbar-thickness",
     )
 
-    Canvas(
+    Box(
         modifier = modifier
             .height(32.dp)
             .pointerInput(duration, enabled) {
@@ -1208,77 +1207,52 @@ private fun IosVideoScrubber(
                 }
             },
     ) {
-        val currentPosition = position()
-        val fraction = if (duration > 0L) {
-            (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
-        }
-        val h = trackThickness.dp.toPx()
-        val top = (size.height - h) / 2f
-        val centerY = size.height / 2f
-        val radius = CornerRadius(h / 2f)
-        val trackTopLeft = Offset(0f, top)
-        val trackSize = Size(size.width, h)
+        GlassPopupSurface(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .height(trackThickness.dp),
+            shape = CircleShape,
+            blurRadius = 2.dp,
+            interactive = false,
+        ) {}
 
-        // Layer 1: dark translucent tint, allowing a restrained hint of the video through.
-        drawRoundRect(
-            color = Color(0xFF17191E).copy(alpha = 0.82f),
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val currentPosition = position()
+            val fraction = if (duration > 0L) {
+                (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+            } else {
+                0f
+            }
+            val h = trackThickness.dp.toPx()
+            val top = (size.height - h) / 2f
+            val centerY = size.height / 2f
+            val inset = 1.5.dp.toPx()
+            val usableWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+            val fillWidth = usableWidth * fraction
 
-        // Layer 2: cached repeating grain. No RenderEffect, backdrop capture, or live blur.
-        drawRoundRect(
-            brush = grainBrush,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            alpha = 0.055f,
-            cornerRadius = radius,
-        )
+            if (fillWidth > 0f) {
+                drawRoundRect(
+                    brush = progressBrush,
+                    topLeft = Offset(inset, top + 0.5.dp.toPx()),
+                    size = Size(fillWidth, (h - 1.dp.toPx()).coerceAtLeast(0f)),
+                    cornerRadius = CornerRadius(h / 2f),
+                )
+            }
 
-        // Soft top reflection and a fine gradient edge complete the frosted-glass surface.
-        drawRoundRect(
-            brush = glassSheen,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-        )
-        drawRoundRect(
-            brush = glassEdge,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-
-        // Playback progress remains a simple fill draw, independent of the grain shader.
-        val inset = 1.5.dp.toPx()
-        val usableWidth = (size.width - inset * 2f).coerceAtLeast(0f)
-        val fillWidth = usableWidth * fraction
-        if (fillWidth > 0f) {
-            drawRoundRect(
-                brush = progressBrush,
-                topLeft = Offset(inset, top + 0.5.dp.toPx()),
-                size = Size(fillWidth, (h - 1.dp.toPx()).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(h / 2f),
+            val thumbX = (inset + fillWidth).coerceIn(inset, size.width - inset)
+            val thumbRadius = if (isScrubbing || isExpanded) 5.2.dp.toPx() else 4.1.dp.toPx()
+            drawCircle(
+                color = Color.White.copy(alpha = 0.22f),
+                radius = thumbRadius + 2.2.dp.toPx(),
+                center = Offset(thumbX, centerY),
+            )
+            drawCircle(
+                color = Color.White,
+                radius = thumbRadius,
+                center = Offset(thumbX, centerY),
             )
         }
-
-        // Small glass thumb gives a clear drag target without a costly blur or shadow.
-        val thumbX = (inset + fillWidth).coerceIn(inset, size.width - inset)
-        val thumbRadius = if (isScrubbing || isExpanded) 5.2.dp.toPx() else 4.1.dp.toPx()
-        drawCircle(
-            color = Color.White.copy(alpha = 0.22f),
-            radius = thumbRadius + 2.2.dp.toPx(),
-            center = Offset(thumbX, centerY),
-        )
-        drawCircle(
-            color = Color.White,
-            radius = thumbRadius,
-            center = Offset(thumbX, centerY),
-        )
     }
 }
 
