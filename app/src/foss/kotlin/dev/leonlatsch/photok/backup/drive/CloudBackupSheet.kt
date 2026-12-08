@@ -103,9 +103,9 @@ fun CloudBackupSheet(
     val backupError by viewModel.error.collectAsState()
     val downloadedBackup by viewModel.downloadedBackup.collectAsState()
     val isDownloading by viewModel.isDownloading.collectAsState()
+    val connectedAccountEmail by viewModel.accountEmail.collectAsState()
 
     var showPicker by remember { mutableStateOf(false) }
-    var connectedAccountEmail by remember { mutableStateOf<String?>(null) }
     var authorizationError by remember { mutableStateOf<String?>(null) }
     var authorizationBusy by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf(BackupAction.Connect) }
@@ -134,7 +134,7 @@ fun CloudBackupSheet(
         scope.launch {
             try {
                 val email = authorization.getAccountEmail(token)
-                connectedAccountEmail = email
+                viewModel.setConnectedAccountEmail(email)
                 authorizationError = null
                 when (pendingAction) {
                     BackupAction.Connect -> Unit
@@ -481,7 +481,7 @@ private fun AccountConnectionCard(
                 )
             }
             GlassPopupActionButton(onClick = onConnect, enabled = !busy) {
-                Text(if (email == null) "Connect" else "Change")
+                Text(if (email == null) "Connect" else "Reconnect")
             }
         }
     }
