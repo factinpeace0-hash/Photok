@@ -18,6 +18,8 @@ package dev.leonlatsch.photok.transcoding.compose.model
 
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 
+const val ENCRYPTED_THUMBNAIL_CACHE_VERSION = 2
+
 enum class EncryptedImageLoadPriority {
     IMMEDIATE,
     HIGH,
@@ -41,7 +43,7 @@ sealed interface EncryptedImageRequestData {
         override val priority: EncryptedImageLoadPriority = EncryptedImageLoadPriority.NORMAL,
     ) : EncryptedImageRequestData {
         val memoryCacheKey: String
-            get() = "thumbnail#$uuid"
+            get() = "thumbnail#v$ENCRYPTED_THUMBNAIL_CACHE_VERSION#$uuid"
     }
 }
 
