@@ -231,7 +231,7 @@ fun BoxScope.ImageViewerImagePage(
         } else {
             null
         }
-        val fullResolutionPainter = if (isCurrentItem) {
+        val fullResolutionPainter = if (isCurrentItem && showFullResolution) {
             sharedFullResolutionPainter ?: rememberEncryptedImagePainter(
                 data = requestData,
                 placeholder = android.R.color.transparent,
