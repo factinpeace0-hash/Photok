@@ -17,6 +17,13 @@
 package dev.leonlatsch.photok.backup.drive
 
 import android.app.Activity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -75,6 +82,7 @@ import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -88,7 +96,9 @@ private enum class BackupAction {
 
 @Composable
 fun CloudBackupSheet(
+    visible: Boolean = true,
     onDismissRequest: () -> Unit,
+    mode: CloudBackupSheetMode = CloudBackupSheetMode.Create,
     viewModel: CloudBackupViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
@@ -110,6 +120,16 @@ fun CloudBackupSheet(
     var authorizationBusy by remember { mutableStateOf(false) }
     var pendingAction by remember { mutableStateOf(BackupAction.Connect) }
     var pendingSelectedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var dialogMounted by remember { mutableStateOf(visible) }
+
+    LaunchedEffect(visible) {
+        if (visible) {
+            dialogMounted = true
+        } else if (dialogMounted) {
+            delay(170L)
+            dialogMounted = false
+        }
+    }
 
     val isTransferring = progress.stage == CloudBackupProgress.Stage.Preparing ||
         progress.stage == CloudBackupProgress.Stage.Uploading
@@ -222,6 +242,7 @@ fun CloudBackupSheet(
             }
     }
 
+    if (dialogMounted) {
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -234,6 +255,18 @@ fun CloudBackupSheet(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
+                AnimatedVisibility(
+                    visible = visible,
+                    modifier = Modifier.fillMaxWidth(),
+                    enter = fadeIn(tween(170)) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = spring(dampingRatio = 0.76f, stiffness = 420f),
+                    ),
+                    exit = fadeOut(tween(130)) + scaleOut(
+                        targetScale = 0.96f,
+                        animationSpec = tween(130),
+                    ),
+                ) {
                 GlassPopupSurface(
                     modifier = Modifier
                         .fillMaxWidth(0.90f)
@@ -260,7 +293,11 @@ fun CloudBackupSheet(
                                     fontWeight = FontWeight.Bold,
                                 )
                                 Text(
-                                    if (showPicker) "Choose media" else "Cloud backup",
+                                    when {
+                                        mode == CloudBackupSheetMode.Restore -> "Restore backup"
+                                        showPicker -> "Choose media"
+                                        else -> "Create backup"
+                                    },
                                     style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold,
                                 )
@@ -276,7 +313,7 @@ fun CloudBackupSheet(
 
                         Spacer(Modifier.height(12.dp))
 
-                        if (showPicker) {
+                        if (showPicker && mode == CloudBackupSheetMode.Create) {
                             val pickerSelection = remember(photos) {
                                 MultiSelectionState(
                                     allItems = photos.map { it.uuid },
@@ -339,6 +376,7 @@ fun CloudBackupSheet(
                                     onConnect = { requestAuthorization(BackupAction.Connect) },
                                 )
 
+                                if (mode == CloudBackupSheetMode.Create) {
                                 Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                                     Text(
                                         "Back up your Moment library",
@@ -420,12 +458,25 @@ fun CloudBackupSheet(
                                     }
                                 }
 
-                                GlassPopupActionButton(
-                                    onClick = { requestAuthorization(BackupAction.Restore) },
-                                    enabled = !authorizationBusy && !isTransferring && !isDownloading,
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    Text(if (isDownloading) "Downloading backup…" else "Restore from Google Drive")
+                                }
+
+                                if (mode == CloudBackupSheetMode.Restore) {
+                                    SurfaceInfoCard {
+                                        Text("Restore from Google Drive", fontWeight = FontWeight.SemiBold)
+                                        Text(
+                                            "Moment downloads your latest encrypted backup and reconstructs any required earlier snapshots before opening the existing restore and unlock flow.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                    GlassPopupActionButton(
+                                        onClick = { requestAuthorization(BackupAction.Restore) },
+                                        enabled = !authorizationBusy && !isTransferring && !isDownloading,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        primary = true,
+                                    ) {
+                                        Text(if (isDownloading) "Downloading backup…" else "Download & restore")
+                                    }
                                 }
 
                                 if (progress.stage != CloudBackupProgress.Stage.Idle || hasRecoverableBackup) {
@@ -461,10 +512,12 @@ fun CloudBackupSheet(
                         }
                     }
                 }
+                }
             }
         }
     }
-}
+    }
+    }
 
 @Composable
 private fun AccountConnectionCard(
