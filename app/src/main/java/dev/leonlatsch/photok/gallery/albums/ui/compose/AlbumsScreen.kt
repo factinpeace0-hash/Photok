@@ -52,7 +52,6 @@ import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsUiEvent
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsViewModel
 import dev.leonlatsch.photok.gallery.albums.ui.navigation.AlbumsNavigator
-import dev.leonlatsch.photok.gallery.components.ImportSharedDialog
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
@@ -148,7 +147,6 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
             },
         )
 
-        ImportSharedDialog()
     }
 
     StartupSheets()
