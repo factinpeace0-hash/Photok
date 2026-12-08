@@ -119,6 +119,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -158,7 +159,9 @@ fun BoxScope.ImageViewerImagePage(
     showFullResolution: Boolean,
     uiState: ImageViewerUiState,
     sharedThumbnail: ImageBitmap? = null,
+    sharedThumbnailPainter: AsyncImagePainter? = null,
     sharedFullResolutionPainter: AsyncImagePainter? = null,
+    allowFullResolution: Boolean = true,
     heroTransition: PhotoHeroTransition? = null,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     modifier: Modifier = Modifier,
@@ -196,13 +199,13 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        val thumbnailPainter = if (sharedThumbnail == null || !isCurrentItem) {
+        val thumbnailPainter = if (!isCurrentItem) {
             rememberEncryptedImagePainter(
                 data = thumbnailRequestData,
                 placeholder = android.R.color.transparent,
                 placeholderMemoryCacheKey = thumbnailRequestData.memoryCacheKey,
                 sizeResolver = sizeResolver,
-                priority = if (isCurrentItem) EncryptedImageLoadPriority.IMMEDIATE else EncryptedImageLoadPriority.HIGH,
+                priority = EncryptedImageLoadPriority.HIGH,
             )
         } else {
             null
@@ -226,11 +229,16 @@ fun BoxScope.ImageViewerImagePage(
 
         // One Image node owns both states. The encrypted original replaces the thumbnail
         // painter in-place; there is no stacked thumbnail/full-resolution crossfade layer.
+        val selectedThumbnailPainter = when {
+            isCurrentItem && sharedThumbnailPainter != null -> sharedThumbnailPainter
+            isCurrentItem && sharedThumbnail != null -> sharedThumbnailPainter
+            else -> thumbnailPainter
+        }
         val displayedPainter = when {
             readyFullResolutionPainter != null &&
-                (showFullResolution || sharedFullResolutionPainter != null) -> readyFullResolutionPainter
-            sharedThumbnailPainter != null && isCurrentItem -> sharedThumbnailPainter
-            else -> thumbnailPainter
+                (showFullResolution || (allowFullResolution && sharedFullResolutionPainter != null)) ->
+                readyFullResolutionPainter
+            else -> selectedThumbnailPainter
         }
 
         if (displayedPainter != null) {
