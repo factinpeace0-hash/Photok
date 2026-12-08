@@ -489,4 +489,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">Lägg till i favoriter</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">Visa</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">Avmarkera alla</string>
+    <string name="share_waiting_for_unlock">Väntar på upplåsning</string>
 </resources>

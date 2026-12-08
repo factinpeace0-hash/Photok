@@ -16,6 +16,7 @@
 
 package dev.leonlatsch.photok.gallery.albums.ui
 
+import android.app.Application
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -36,9 +37,11 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
+import dev.leonlatsch.photok.gallery.albums.data.EmptyAlbumCleanupWorker
 
 @HiltViewModel
 class AlbumsViewModel @Inject constructor(
+    app: Application,
     private val albumsRepositoryImpl: AlbumRepository,
     private val albumUiStateFactory: AlbumUiStateFactory,
     private val config: Config,
@@ -46,9 +49,17 @@ class AlbumsViewModel @Inject constructor(
 
     private val showCreateDialog = MutableStateFlow(false)
 
+    private companion object {
+        const val EMPTY_ALBUM_RETENTION_MILLIS = 180L * 60L * 1000L
+    }
+
     init {
+        EmptyAlbumCleanupWorker.schedule(app)
         viewModelScope.launch {
             albumsRepositoryImpl.ensureFavoritesAlbum()
+            albumsRepositoryImpl.deleteExpiredEmptyAlbums(
+                System.currentTimeMillis() - EMPTY_ALBUM_RETENTION_MILLIS,
+            )
         }
     }
 

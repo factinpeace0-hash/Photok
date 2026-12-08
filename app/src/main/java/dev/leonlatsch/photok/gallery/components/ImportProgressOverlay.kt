@@ -83,6 +83,7 @@ fun ImportProgressOverlay(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    waitingForUnlock: Boolean = false,
 ) {
     LaunchedEffect(state.isCompleted, state.isAborted, state.totalCount) {
         if (state.isCompleted || state.isAborted) {
@@ -91,7 +92,7 @@ fun ImportProgressOverlay(
         }
     }
 
-    Box(modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = state.isMinimized,
             enter = fadeIn(tween(150)) + scaleIn(
@@ -217,6 +218,7 @@ fun ImportProgressOverlay(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = when {
+                                    waitingForUnlock -> stringResource(CoreR.string.share_waiting_for_unlock)
                                     state.isAborted -> stringResource(R.string.process_aborted)
                                     state.isRunning -> stringResource(R.string.import_importing)
                                     state.failuresCount > 0 -> stringResource(CoreR.string.common_error)

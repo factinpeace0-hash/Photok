@@ -488,4 +488,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">پسندیدہ میں شامل کریں</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">ظاہر کریں</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">سب کا انتخاب ختم کریں</string>
+    <string name="share_waiting_for_unlock">ان لاک ہونے کا انتظار</string>
 </resources>

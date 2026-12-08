@@ -489,4 +489,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">Favorilere ekle</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">Görünür yap</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">Tüm seçimi kaldır</string>
+    <string name="share_waiting_for_unlock">Kilidin açılması bekleniyor</string>
 </resources>

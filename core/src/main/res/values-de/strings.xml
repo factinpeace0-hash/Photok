@@ -492,4 +492,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">Zu Favoriten hinzufügen</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">Einblenden</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">Alle abwählen</string>
+    <string name="share_waiting_for_unlock">Warte auf Entsperrung</string>
 </resources>

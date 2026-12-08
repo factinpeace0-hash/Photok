@@ -488,4 +488,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">添加到收藏夹</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">取消隐藏</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">取消全选</string>
+    <string name="share_waiting_for_unlock">等待解锁</string>
 </resources>

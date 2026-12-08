@@ -488,4 +488,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">إضافة إلى المفضلة</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">إظهار</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">إلغاء تحديد الكل</string>
+    <string name="share_waiting_for_unlock">بانتظار إلغاء القفل</string>
 </resources>

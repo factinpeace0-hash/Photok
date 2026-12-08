@@ -83,6 +83,7 @@ import dev.leonlatsch.photok.backup.drive.CloudBackupProgressOverlay
 import dev.leonlatsch.photok.devsettings.ui.compose.DevSettingsScreen
 import dev.leonlatsch.photok.devsettings.ui.compose.PreferencesEditorScreen
 import dev.leonlatsch.photok.gallery.albums.detail.ui.compose.AlbumDetailScreen
+import dev.leonlatsch.photok.gallery.components.ImportSharedDialog
 import dev.leonlatsch.photok.gallery.components.MediaImportPickerSheet
 import dev.leonlatsch.photok.gallery.components.ImportProgressOverlay
 import dev.leonlatsch.photok.gallery.components.prefetchLatestMediaPickerThumbnails
@@ -278,6 +279,8 @@ fun MainTabsScreen(homeTab: MainTab) {
                         },
                     )
                 }
+
+            ImportSharedDialog()
 
             if (currentRoute in RoutesWithMenu || currentRoute is AppRoute.AlbumDetail) {
                 AnimatedVisibility(

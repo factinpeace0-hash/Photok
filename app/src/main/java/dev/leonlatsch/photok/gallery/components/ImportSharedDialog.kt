@@ -19,19 +19,17 @@ package dev.leonlatsch.photok.gallery.components
 import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.res.stringResource
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.ui.importing.ImportViewModel
 import dev.leonlatsch.photok.gallery.ui.importing.SharedUrisStore
 import dev.leonlatsch.photok.model.repositories.ImportSource
-import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -74,17 +72,15 @@ fun ImportSharedDialog() {
     val importViewModel = hiltViewModel<ImportViewModel>(viewModelStoreOwner = fragmentActivity)
     val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
 
-    ConfirmationDialog(
-        show = uiState.sharedUris.isNotEmpty() && !importProgress.isRunning,
-        text = stringResource(R.string.import_sharted_question, uiState.sharedUris.size),
-        onDismissRequest = { handleUiEvent(ImportSharedUiEvent.ClearSharedUris) },
-        onConfirm = {
+    LaunchedEffect(uiState.sharedUris, importProgress.isRunning) {
+        val pending = uiState.sharedUris
+        if (pending.isNotEmpty() && !importProgress.isRunning) {
             importViewModel.startImport(
-                uris = uiState.sharedUris,
+                uris = pending,
                 albumUUID = null,
                 importSource = ImportSource.Share,
             )
             handleUiEvent(ImportSharedUiEvent.ClearSharedUris)
         }
-    )
+    }
 }

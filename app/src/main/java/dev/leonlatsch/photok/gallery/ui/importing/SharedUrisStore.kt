@@ -16,25 +16,67 @@
 
 package dev.leonlatsch.photok.gallery.ui.importing
 
+import android.content.Context
 import android.net.Uri
+import org.json.JSONArray
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
-class SharedUrisStore {
+class SharedUrisStore(context: Context) {
 
-    private val sharedUris = MutableStateFlow<List<Uri>>(emptyList())
+    private val preferences = context.applicationContext.getSharedPreferences(
+        PREFERENCES_NAME,
+        Context.MODE_PRIVATE,
+    )
 
-    /**
-     * Only add uri if its not already in [sharedUris]
-     */
-    fun safeAddUri(uri: Uri) {
-        sharedUris.update { it + uri }
+    private val sharedUris = MutableStateFlow(readStoredUris())
+
+    fun safeAddUri(uri: Uri) = safeAddUris(listOf(uri))
+
+    fun safeAddUris(uris: Collection<Uri>) {
+        if (uris.isEmpty()) return
+        sharedUris.update { current ->
+            (current + uris).distinct().also(::persist)
+        }
+    }
+
+    fun removeUris(uris: Collection<Uri>) {
+        if (uris.isEmpty()) return
+        val toRemove = uris.toSet()
+        sharedUris.update { current ->
+            current.filterNot { it in toRemove }.also(::persist)
+        }
     }
 
     fun observeSharedUris() = sharedUris.asStateFlow()
 
     fun reset() {
-        sharedUris.update { emptyList() }
+        sharedUris.value = emptyList()
+        preferences.edit().remove(KEY_URIS).apply()
+    }
+
+    private fun readStoredUris(): List<Uri> = runCatching {
+        val json = preferences.getString(KEY_URIS, null) ?: return@runCatching emptyList()
+        val array = JSONArray(json)
+        buildList {
+            for (index in 0 until array.length()) {
+                array.optString(index).takeIf(String::isNotBlank)?.let { value ->
+                    add(Uri.parse(value))
+                }
+            }
+        }.distinct()
+    }.getOrDefault(emptyList())
+
+    private fun persist(uris: List<Uri>) {
+        val json = JSONArray().apply {
+            uris.forEach { put(it.toString()) }
+        }.toString()
+        preferences.edit().putString(KEY_URIS, json).apply()
+    }
+
+    private companion object {
+        const val PREFERENCES_NAME = "moment_pending_shared_uris"
+        const val KEY_URIS = "pending_uris"
     }
 }

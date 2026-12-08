@@ -86,7 +86,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideSharedUrisStore() = SharedUrisStore()
+    fun provideSharedUrisStore(@ApplicationContext app: Context) = SharedUrisStore(app)
 
     @Provides
     fun provideResources(@ApplicationContext context: Context): Resources = context.resources
