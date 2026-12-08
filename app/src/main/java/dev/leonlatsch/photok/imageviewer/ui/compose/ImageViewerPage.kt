@@ -291,6 +291,7 @@ fun BoxScope.ImageViewerImagePage(
 }
 
 
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun BoxScope.ImageViewerVideoPage(
     item: ImageViewerItem.Video,
@@ -505,38 +506,40 @@ private fun VideoTransportIconButton(
         label = "video-play-button-press",
     )
     val hapticView = LocalView.current
+
     GlassPopupSurface(
         modifier = Modifier
             .size(34.dp)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
         shape = CircleShape,
         blurRadius = 2.dp,
-        interactive = true,
+        interactive = enabled,
         interactionSource = interactionSource,
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().clickable(
-                enabled = enabled,
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onClick()
-                },
-            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
-        Icon(
-            painter = painterResource(icon),
-            contentDescription = contentDescription,
-            tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
-            modifier = Modifier.size(19.dp),
-        )
-    }
+            Icon(
+                painter = painterResource(icon),
+                contentDescription = contentDescription,
+                tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f),
+                modifier = Modifier.size(19.dp),
+            )
+        }
     }
 }
-
 
 @Composable
 private fun VideoTransportVolumeButton(
@@ -567,7 +570,7 @@ private fun VideoTransportVolumeButton(
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale },
         shape = CircleShape,
         blurRadius = 2.dp,
-        interactive = true,
+        interactive = enabled,
         interactionSource = interactionSource,
     ) {
         Canvas(
@@ -585,60 +588,60 @@ private fun VideoTransportVolumeButton(
                 )
                 .semantics { contentDescription = description },
         ) {
-        val unit = size.minDimension / 29f
-        val speaker = Path().apply {
-            moveTo(3f * unit, 9f * unit)
-            lineTo(7f * unit, 9f * unit)
-            lineTo(13f * unit, 4.5f * unit)
-            lineTo(13f * unit, 19.5f * unit)
-            lineTo(7f * unit, 15f * unit)
-            lineTo(3f * unit, 15f * unit)
-            close()
-        }
-        drawPath(speaker, tint)
-
-        if (isMuted || volumeFraction <= 0f) {
-            drawLine(
-                color = tint,
-                start = Offset(16f * unit, 8f * unit),
-                end = Offset(21f * unit, 16f * unit),
-                strokeWidth = 1.8f * unit,
-                cap = StrokeCap.Round,
-            )
-            drawLine(
-                color = tint,
-                start = Offset(21f * unit, 8f * unit),
-                end = Offset(16f * unit, 16f * unit),
-                strokeWidth = 1.8f * unit,
-                cap = StrokeCap.Round,
-            )
-        } else {
-            val waves = when {
-                volumeFraction < 0.28f -> 1
-                volumeFraction < 0.62f -> 2
-                else -> 3
+            val unit = size.minDimension / 29f
+            val speaker = Path().apply {
+                moveTo(3f * unit, 9f * unit)
+                lineTo(7f * unit, 9f * unit)
+                lineTo(13f * unit, 4.5f * unit)
+                lineTo(13f * unit, 19.5f * unit)
+                lineTo(7f * unit, 15f * unit)
+                lineTo(3f * unit, 15f * unit)
+                close()
             }
-            for (index in 0 until waves) {
-                val startX = (15f + index * 2.2f) * unit
-                val endX = (16.6f + index * 2.5f) * unit
-                val halfHeight = (3.2f + index * 2.35f) * unit
-                val wave = Path().apply {
-                    moveTo(startX, 12f * unit - halfHeight)
-                    quadraticTo(
-                        endX + halfHeight * 0.55f,
-                        12f * unit,
-                        startX,
-                        12f * unit + halfHeight,
+            drawPath(speaker, tint)
+
+            if (isMuted || volumeFraction <= 0f) {
+                drawLine(
+                    color = tint,
+                    start = Offset(16f * unit, 8f * unit),
+                    end = Offset(21f * unit, 16f * unit),
+                    strokeWidth = 1.8f * unit,
+                    cap = StrokeCap.Round,
+                )
+                drawLine(
+                    color = tint,
+                    start = Offset(21f * unit, 8f * unit),
+                    end = Offset(16f * unit, 16f * unit),
+                    strokeWidth = 1.8f * unit,
+                    cap = StrokeCap.Round,
+                )
+            } else {
+                val waves = when {
+                    volumeFraction < 0.28f -> 1
+                    volumeFraction < 0.62f -> 2
+                    else -> 3
+                }
+                for (index in 0 until waves) {
+                    val startX = (15f + index * 2.2f) * unit
+                    val endX = (16.6f + index * 2.5f) * unit
+                    val halfHeight = (3.2f + index * 2.35f) * unit
+                    val wave = Path().apply {
+                        moveTo(startX, 12f * unit - halfHeight)
+                        quadraticTo(
+                            endX + halfHeight * 0.55f,
+                            12f * unit,
+                            startX,
+                            12f * unit + halfHeight,
+                        )
+                    }
+                    drawPath(
+                        path = wave,
+                        color = tint,
+                        style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
                     )
                 }
-                drawPath(
-                    path = wave,
-                    color = tint,
-                    style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
-                )
             }
         }
-    }
     }
 }
 
@@ -658,6 +661,7 @@ private fun VideoTransportSpeedButton(
         label = "video-speed-button-press",
     )
     val hapticView = LocalView.current
+
     GlassPopupSurface(
         modifier = Modifier
             .size(34.dp)
@@ -668,24 +672,26 @@ private fun VideoTransportSpeedButton(
         interactionSource = interactionSource,
     ) {
         Box(
-            modifier = Modifier.fillMaxSize().clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                role = Role.Button,
-                onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                    onClick()
-                },
-            ),
+            modifier = Modifier
+                .fillMaxSize()
+                .clickable(
+                    interactionSource = interactionSource,
+                    indication = null,
+                    role = Role.Button,
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        onClick()
+                    },
+                ),
             contentAlignment = Alignment.Center,
         ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
-            maxLines = 1,
-        )
-    }
+            Text(
+                text = label,
+                fontSize = 10.sp,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
     }
 }
 
