@@ -310,11 +310,13 @@ fun CloudBackupSheet(
                                 selectionAction = {
                                     BackupSelectionPill(
                                         selectedPhotos = selectedPhotos,
+                                        enabled = !authorizationBusy && !isTransferring,
                                         onClick = {
                                             requestAuthorization(
                                                 BackupAction.BackupSelected,
                                                 selectedIds,
                                             )
+                                            showPicker = false
                                         },
                                     )
                                 },
@@ -563,6 +565,7 @@ private fun BackupProgressCard(
 @Composable
 private fun BackupSelectionPill(
     selectedPhotos: List<Photo>,
+    enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
     val selectedBytes = selectedPhotos.sumOf { it.size.coerceAtLeast(0L) }
@@ -575,6 +578,7 @@ private fun BackupSelectionPill(
             .padding(horizontal = 18.dp, vertical = 10.dp)
             .clip(RoundedCornerShape(22.dp))
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = null,
                 onClick = onClick,
