@@ -59,6 +59,7 @@ class IncomingShareActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
 
         sharedUris = extractSharedUris(intent)
+        sharedUrisStore.reset()
         sessionWasLockedOnLaunch = savedInstanceState
             ?.getBoolean(STATE_TEMPORARY_SESSION)
             ?: (sessionRepository.get() == null)
@@ -114,11 +115,10 @@ class IncomingShareActivity : FragmentActivity() {
 
         if (!deviceCanAuthenticate || !vaultHasBiometricProtection) {
             showShareMessage(MESSAGE_BIOMETRIC_UNAVAILABLE)
-            finishShareActivity(removePendingUris = true)
+            finishShareActivity()
             return
         }
 
-        sharedUrisStore.safeAddUris(sharedUris)
         unlockViewModel.unlockForIncomingShareWithBiometric(this)
     }
 
@@ -128,10 +128,10 @@ class IncomingShareActivity : FragmentActivity() {
             UnlockNavigationEvent.ShareAuthenticationFailed -> showShareMessage(MESSAGE_FAILED)
             UnlockNavigationEvent.ShareBiometricUnavailable -> {
                 showShareMessage(MESSAGE_BIOMETRIC_UNAVAILABLE)
-                finishShareActivity(removePendingUris = true)
+                finishShareActivity()
             }
             UnlockNavigationEvent.ShareBiometricCancelled -> {
-                finishShareActivity(removePendingUris = true)
+                finishShareActivity()
             }
             else -> Unit
         }
@@ -140,17 +140,15 @@ class IncomingShareActivity : FragmentActivity() {
     private fun beginQueuedImport() {
         if (isFinishing || importStarted || sessionRepository.get() == null) return
 
-        val queuedUris = sharedUrisStore.observeSharedUris().value
-        if (queuedUris.isEmpty()) {
+        if (sharedUris.isEmpty()) {
             finishShareActivity()
             return
         }
 
         temporaryShareSession = sessionWasLockedOnLaunch
-        sharedUrisStore.removeUris(queuedUris)
         importStarted = true
         importViewModel.startImport(
-            uris = queuedUris,
+            uris = sharedUris,
             albumUUID = null,
             importSource = ImportSource.Share,
         )
@@ -175,8 +173,7 @@ class IncomingShareActivity : FragmentActivity() {
         temporaryShareSession = false
     }
 
-    private fun finishShareActivity(removePendingUris: Boolean = false) {
-        if (removePendingUris) sharedUrisStore.removeUris(sharedUris)
+    private fun finishShareActivity() {
         resetTemporaryShareSession()
         unlockViewModel.cancelIncomingShareUnlock()
         finish()
@@ -199,7 +196,7 @@ class IncomingShareActivity : FragmentActivity() {
         if (importStarted && importViewModel.importProgress.value.isRunning) {
             importViewModel.cancel()
         } else {
-            finishShareActivity(removePendingUris = true)
+            finishShareActivity()
         }
     }
 
