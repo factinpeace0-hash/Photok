@@ -59,6 +59,18 @@ class MultiSelectionState(
         isActive.value = allItems.isNotEmpty()
     }
 
+    fun setItemSelected(uuid: String, selected: Boolean, keepActive: Boolean = false) {
+        if (selected) {
+            selectedItems.add(uuid)
+            isActive.value = true
+        } else {
+            selectedItems.remove(uuid)
+            if (selectedItems.isEmpty() && !keepActive) {
+                isActive.value = false
+            }
+        }
+    }
+
     fun cancelSelection() {
         selectedItems.clear()
         showMore.value = false
