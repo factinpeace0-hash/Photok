@@ -70,7 +70,6 @@ class IncomingShareActivity : FragmentActivity() {
             return
         }
 
-        retainGrantedUriAccess(sharedUris)
         configureTransparentWindow()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -217,18 +216,6 @@ class IncomingShareActivity : FragmentActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         overridePendingTransition(0, 0)
-    }
-
-    private fun retainGrantedUriAccess(uris: List<Uri>) {
-        if (intent.flags and Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION == 0) return
-        uris.forEach { uri ->
-            runCatching {
-                contentResolver.takePersistableUriPermission(
-                    uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-        }
     }
 
     private fun extractSharedUris(source: Intent): List<Uri> {
