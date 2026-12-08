@@ -24,6 +24,9 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,8 +60,18 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import dev.leonlatsch.photok.R
@@ -84,6 +97,11 @@ fun ImportProgressOverlay(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     waitingForUnlock: Boolean = false,
+    password: String = "",
+    biometricAvailable: Boolean = false,
+    onPasswordChanged: (String) -> Unit = {},
+    onPasswordSubmit: () -> Unit = {},
+    onBiometricUnlock: () -> Unit = {},
 ) {
     LaunchedEffect(state.isCompleted, state.isAborted, state.totalCount) {
         if (state.isCompleted || state.isAborted) {
@@ -181,7 +199,7 @@ fun ImportProgressOverlay(
         ) {
             Box {
                 GlassPopupSurface(
-                    modifier = Modifier.width(188.dp).height(248.dp),
+                    modifier = Modifier.width(208.dp).height(if (waitingForUnlock) 292.dp else 248.dp),
                     shape = RoundedCornerShape(25.dp),
                     blurRadius = 30.dp,
                 ) {
