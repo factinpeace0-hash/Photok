@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
@@ -56,14 +55,15 @@ fun LocalBackupExportDialog(
                 var archive: File? = null
                 var destinationTouched = false
                 try {
-                    archive = viewModel.createLocalBackup()
+                    val generatedArchive = viewModel.createLocalBackup()
+                    archive = generatedArchive
                     isSaving = true
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(destinationUri, "w")
                             ?: throw IOException("The selected save location could not be opened.")
                         destinationTouched = true
                         output.buffered(128 * 1024).use { sink ->
-                            archive.inputStream().buffered(128 * 1024).use { source ->
+                            generatedArchive.inputStream().buffered(128 * 1024).use { source ->
                                 source.copyTo(sink, 128 * 1024)
                             }
                         }
