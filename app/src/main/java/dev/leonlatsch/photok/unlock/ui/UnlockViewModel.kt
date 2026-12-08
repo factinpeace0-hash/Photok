@@ -248,7 +248,7 @@ class UnlockViewModel @Inject constructor(
                 vaultService.unlock(
                     UnlockRequest.Biometric(
                         activity = activity,
-                        onAuthenticationFailed = {
+                        onRejectedAttempt = {
                             if (incomingShareUnlock) {
                                 viewModelScope.launch {
                                     intruderWarningCaptureService.captureWrongBiometrics()
