@@ -55,6 +55,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -68,6 +69,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -95,6 +97,7 @@ import dev.leonlatsch.photok.pro.paywall.ui.components.ProGalleryBanner
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.LocalImageViewerOverlayPhotoUuid
 import dev.leonlatsch.photok.settings.ui.compose.LocalConfig
+import coil.compose.AsyncImagePainter
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -305,6 +308,7 @@ fun PhotoGallery(
                 photoTile = tile,
                 sourceBounds = previewSourceBounds,
                 onDismiss = {
+                    PhotoViewerTransitionBounds.clear(tile.uuid)
                     previewPhoto = null
                     previewSourceBounds = null
                 },
@@ -492,8 +496,7 @@ private fun LazyGridScope.addGalleryPhotoItems(
                     haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
                 },
                 selected = multiSelectionState.selectedItems.contains(photoTile.uuid),
-                onOpenPhoto = { tile, bounds ->
-                    bounds?.let { PhotoViewerTransitionBounds.capture(tile.uuid, it) }
+                onOpenPhoto = { tile, _ ->
                     openPhoto(tile)
                 },
                 onLongPress = { bounds ->
@@ -555,9 +558,21 @@ private fun GalleryPhotoTile(
             .combinedClickable(
                 role = Role.Image,
                 onClick = {
-                    if (multiSelectionActive) onClicked() else onOpenPhoto(photoTile, tileBounds.bounds)
+                    if (multiSelectionActive) {
+                        onClicked()
+                    } else {
+                        tileBounds.bounds?.let { bounds ->
+                            PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap)
+                        }
+                        onOpenPhoto(photoTile, tileBounds.bounds)
+                    }
                 },
-                onLongClick = { onLongPress(tileBounds.bounds) },
+                onLongClick = {
+                    tileBounds.bounds?.let { bounds ->
+                        PhotoViewerTransitionBounds.capture(photoTile.uuid, bounds, thumbnailBitmap)
+                    }
+                    onLongPress(tileBounds.bounds)
+                },
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
             )
@@ -581,12 +596,21 @@ private fun GalleryPhotoTile(
             }
 
             val sizeResolver = rememberEncryptedImageSizeResolver()
+            val thumbnailPainter = rememberEncryptedImagePainter(
+                data = requestData,
+                sizeResolver = sizeResolver,
+                priority = EncryptedImageLoadPriority.NORMAL,
+            )
+            val thumbnailPainterState by thumbnailPainter.state.collectAsState()
+            val thumbnailBitmap = remember(thumbnailPainterState) {
+                (thumbnailPainterState as? AsyncImagePainter.State.Success)
+                    ?.painter
+                    ?.let { it as? BitmapPainter }
+                    ?.image
+            }
+
             Image(
-                painter = rememberEncryptedImagePainter(
-                    data = requestData,
-                    sizeResolver = sizeResolver,
-                    priority = EncryptedImageLoadPriority.NORMAL,
-                ),
+                painter = thumbnailPainter,
                 contentDescription = photoTile.fileName,
                 modifier = contentModifier.then(sizeResolver),
                 contentScale = ContentScale.Crop,

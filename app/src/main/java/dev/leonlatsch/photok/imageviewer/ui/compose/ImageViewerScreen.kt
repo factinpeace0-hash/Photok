@@ -50,6 +50,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
@@ -210,6 +211,10 @@ fun ImageViewerScreen(
         val detailsSheetVisible =
             uiState.inputs.currentDialog == ImageViewerUiState.Dialog.DetailsSheet
         val sourceBounds = remember(photoUuid) { PhotoViewerTransitionBounds.get(photoUuid) }
+        // Snapshot the exact bitmap already rendered by the tapped grid cell.
+        val sourceThumbnailBitmap = remember(photoUuid) {
+            PhotoViewerTransitionBounds.getThumbnail(photoUuid)
+        }
         var viewerBounds by remember(photoUuid) { mutableStateOf<Rect?>(null) }
         val transitionProgress = remember(photoUuid) { Animatable(0f) }
         val morphClipPath = remember(photoUuid) { androidx.compose.ui.graphics.Path() }
@@ -278,10 +283,12 @@ fun ImageViewerScreen(
 
         // Entry morph: tile -> full screen with a critically damped spring (no overshoot).
         // Controls start fading in while the image is still settling (at 80% progress).
-        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid) {
+        LaunchedEffect(viewerBounds, currentItem?.photo?.uuid, sourceThumbnailBitmap) {
+            val initialMorphImageReady = sourceThumbnailBitmap != null ||
+                currentItem?.photo?.uuid == photoUuid
             if (
                 viewerBounds != null &&
-                currentItem?.photo?.uuid == photoUuid &&
+                initialMorphImageReady &&
                 !dismissingViewer &&
                 !entryTransitionCompleted &&
                 transitionProgress.value < 1f
@@ -569,63 +576,72 @@ fun ImageViewerScreen(
             // TextureView video surfaces must not remain inside transformed Compose layers.
             Box(modifier = Modifier.fillMaxSize()) {
                 if (morphEligible && (!entryTransitionCompleted || dismissingViewer)) {
-                    currentItem?.let { item ->
-                        // The square thumbnail is drawn once at full size (side = longest root edge)
-                        // and morphed with ONE uniform scale + a clip window, so it never stretches.
-                        val squareSide = with(LocalDensity.current) { maxOf(rootWidthPx, rootHeightPx).toDp() }
-                        val coverScale = maxOf(sourceWidthScale, sourceHeightScale)
+                    // Reuse the exact decoded grid bitmap. Only fall back to an encrypted
+                    // thumbnail request when no decoded bitmap existed at tap time.
+                    val morphThumbnailModifier = Modifier
+                        .wrapContentSize(Alignment.Center, unbounded = true)
+                        .size(with(LocalDensity.current) { maxOf(rootWidthPx, rootHeightPx).toDp() })
+                        .graphicsLayer {
+                            val p = transitionProgress.value.coerceIn(0f, 1f)
+                            val side = maxOf(rootWidthPx, rootHeightPx)
+                            val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
+                            val s = s0 + (1f - s0) * p
+                            scaleX = s
+                            scaleY = s
+                            translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - p)
+                            translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - p)
+                            alpha = 1f - morphPagerAlpha(p)
+                        }
+                        .drawWithContent {
+                            val p = transitionProgress.value.coerceIn(0f, 1f)
+                            val side = maxOf(rootWidthPx, rootHeightPx)
+                            val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
+                            val s = s0 + (1f - s0) * p
+                            val tileW = sourceWidthScale * rootWidthPx
+                            val tileH = sourceHeightScale * rootHeightPx
+                            val winW = (tileW + (rootWidthPx - tileW) * p) / s
+                            val winH = (tileH + (rootHeightPx - tileH) * p) / s
+                            val radius = 10.dp.toPx() * (1f - p) / s
+                            val left = (size.width - winW) / 2f
+                            val top = (size.height - winH) / 2f
+                            morphClipPath.reset()
+                            morphClipPath.addRoundRect(
+                                RoundRect(
+                                    left = left,
+                                    top = top,
+                                    right = left + winW,
+                                    bottom = top + winH,
+                                    radiusX = radius,
+                                    radiusY = radius,
+                                )
+                            )
+                            clipPath(morphClipPath) { this@drawWithContent.drawContent() }
+                        }
+
+                    if (sourceThumbnailBitmap != null) {
                         Image(
-                            painter = rememberEncryptedImagePainter(
-                                data = EncryptedImageRequestData.Thumbnail(
-                                    uuid = item.photo.uuid,
-                                    type = item.photo.type,
-                                    priority = EncryptedImageLoadPriority.IMMEDIATE,
-                                ),
-                                placeholder = android.R.color.black,
-                                priority = EncryptedImageLoadPriority.IMMEDIATE,
-                            ),
+                            bitmap = sourceThumbnailBitmap,
                             contentDescription = null,
-                            modifier = Modifier
-                                .wrapContentSize(Alignment.Center, unbounded = true)
-                                .size(squareSide)
-                                .graphicsLayer {
-                                    val p = transitionProgress.value.coerceIn(0f, 1f)
-                                    val side = maxOf(rootWidthPx, rootHeightPx)
-                                    val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
-                                    val s = s0 + (1f - s0) * p
-                                    scaleX = s
-                                    scaleY = s
-                                    translationX = (sourceCenterX - rootWidthPx / 2f) * (1f - p)
-                                    translationY = (sourceCenterY - rootHeightPx / 2f) * (1f - p)
-                                    alpha = 1f - morphPagerAlpha(p)
-                                }
-                                .drawWithContent {
-                                    val p = transitionProgress.value.coerceIn(0f, 1f)
-                                    val side = maxOf(rootWidthPx, rootHeightPx)
-                                    val s0 = maxOf(sourceWidthScale * rootWidthPx, sourceHeightScale * rootHeightPx) / side
-                                    val s = s0 + (1f - s0) * p
-                                    val tileW = sourceWidthScale * rootWidthPx
-                                    val tileH = sourceHeightScale * rootHeightPx
-                                    val winW = (tileW + (rootWidthPx - tileW) * p) / s
-                                    val winH = (tileH + (rootHeightPx - tileH) * p) / s
-                                    val radius = 10.dp.toPx() * (1f - p) / s
-                                    val left = (size.width - winW) / 2f
-                                    val top = (size.height - winH) / 2f
-                                    morphClipPath.reset()
-                                    morphClipPath.addRoundRect(
-                                        RoundRect(
-                                            left = left,
-                                            top = top,
-                                            right = left + winW,
-                                            bottom = top + winH,
-                                            radiusX = radius,
-                                            radiusY = radius,
-                                        )
-                                    )
-                                    clipPath(morphClipPath) { this@drawWithContent.drawContent() }
-                                },
+                            modifier = morphThumbnailModifier,
                             contentScale = ContentScale.Crop,
                         )
+                    } else {
+                        currentItem?.takeIf { it.photo.uuid == photoUuid }?.let { item ->
+                            Image(
+                                painter = rememberEncryptedImagePainter(
+                                    data = EncryptedImageRequestData.Thumbnail(
+                                        uuid = item.photo.uuid,
+                                        type = item.photo.type,
+                                        priority = EncryptedImageLoadPriority.IMMEDIATE,
+                                    ),
+                                    placeholder = android.R.color.black,
+                                    priority = EncryptedImageLoadPriority.IMMEDIATE,
+                                ),
+                                contentDescription = null,
+                                modifier = morphThumbnailModifier,
+                                contentScale = ContentScale.Crop,
+                            )
+                        }
                     }
                 }
 
@@ -677,6 +693,9 @@ fun ImageViewerScreen(
                                     isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                                     showFullResolution = item.photo.uuid == fullResolutionPhotoUuid,
                                     uiState = viewerUiState,
+                                    sharedThumbnail = sourceThumbnailBitmap.takeIf {
+                                        item.photo.uuid == photoUuid
+                                    },
                                     handleUiEvent = handleUiEvent,
                                 )
 
