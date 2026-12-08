@@ -79,7 +79,7 @@ class BiometricVaultProtectionHandler @Inject constructor(
             title = resources.getString(R.string.biometric_unlock_title),
             subtitle = resources.getString(R.string.biometric_unlock_subtitle),
             negativeButtonText = resources.getString(R.string.biometric_unlock_cancel),
-            onAuthenticationFailed = request.onAuthenticationFailed,
+            onRejectedAttempt = request.onRejectedAttempt,
         ).getOrThrow()
 
         val vmkBytes = unlockedCipher.doFinal(protection.wrappedVMK)
