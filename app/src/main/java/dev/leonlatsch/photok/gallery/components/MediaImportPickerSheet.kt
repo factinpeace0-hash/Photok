@@ -1230,6 +1230,7 @@ fun MediaImportPickerSheet(
             }
         }
     }
+    }
 
     BackHandler(enabled = open && previewMediaId == null && !showCamera) {
         // The preview has its own BackHandler below and keeps priority while it is open.
