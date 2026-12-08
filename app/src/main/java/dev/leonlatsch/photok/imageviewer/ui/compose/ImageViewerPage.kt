@@ -460,7 +460,9 @@ fun BoxScope.ImageViewerVideoPage(
     var videoBrightness by remember(photo.uuid) { mutableStateOf(1f) }
     var isLongPressFastForwarding by remember(photo.uuid) { mutableStateOf(false) }
     var activeAdjustment by remember(photo.uuid) { mutableStateOf<VideoAdjustment?>(null) }
+    var isAdjustmentInteractionActive by remember(photo.uuid) { mutableStateOf(false) }
     var adjustmentHideKey by remember(photo.uuid) { mutableIntStateOf(0) }
+    var hasMorphedFastForwardIcon by remember(photo.uuid) { mutableStateOf(false) }
 
     LaunchedEffect(audioManager) {
         while (true) {
@@ -470,12 +472,23 @@ fun BoxScope.ImageViewerVideoPage(
         }
     }
 
-    LaunchedEffect(adjustmentHideKey, activeAdjustment) {
+    LaunchedEffect(adjustmentHideKey, activeAdjustment, isAdjustmentInteractionActive) {
         val adjustment = activeAdjustment ?: return@LaunchedEffect
+        if (isAdjustmentInteractionActive) return@LaunchedEffect
         val keyAtStart = adjustmentHideKey
         delay(1_000L)
-        if (keyAtStart == adjustmentHideKey && activeAdjustment == adjustment) {
+        if (keyAtStart == adjustmentHideKey && activeAdjustment == adjustment && !isAdjustmentInteractionActive) {
             activeAdjustment = null
+        }
+    }
+
+    LaunchedEffect(isLongPressFastForwarding) {
+        if (isLongPressFastForwarding) {
+            hasMorphedFastForwardIcon = false
+            delay(120L)
+            hasMorphedFastForwardIcon = true
+        } else {
+            hasMorphedFastForwardIcon = false
         }
     }
 
@@ -540,6 +553,7 @@ fun BoxScope.ImageViewerVideoPage(
                         } else latestVideoBrightness.value
                         accumulatedDrag = 0f
                         activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
+                        isAdjustmentInteractionActive = true
                         adjustmentHideKey++
                     },
                     onVerticalDrag = { change, dragAmount ->
@@ -555,8 +569,14 @@ fun BoxScope.ImageViewerVideoPage(
                         adjustmentHideKey++
                         change.consume()
                     },
-                    onDragEnd = { adjustmentHideKey++ },
-                    onDragCancel = { adjustmentHideKey++ },
+                    onDragEnd = {
+                        isAdjustmentInteractionActive = false
+                        adjustmentHideKey++
+                    },
+                    onDragCancel = {
+                        isAdjustmentInteractionActive = false
+                        adjustmentHideKey++
+                    },
                 )
             }
             .zoomable(
@@ -586,8 +606,31 @@ fun BoxScope.ImageViewerVideoPage(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(painter = painterResource(R.drawable.ic_viewer_fast_forward), contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-            Text(text = "2.0x Speed", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+            val playIconAlpha by animateFloatAsState(
+                targetValue = if (hasMorphedFastForwardIcon) 0f else 1f,
+                animationSpec = tween(130),
+                label = "speed-pill-play-icon-alpha",
+            )
+            val fastForwardIconAlpha by animateFloatAsState(
+                targetValue = if (hasMorphedFastForwardIcon) 1f else 0f,
+                animationSpec = tween(150),
+                label = "speed-pill-fast-forward-icon-alpha",
+            )
+            Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_viewer_play),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.graphicsLayer { alpha = playIconAlpha; scaleX = 1f - (1f - playIconAlpha) * 0.18f; scaleY = scaleX },
+                )
+                Icon(
+                    painter = painterResource(R.drawable.ic_viewer_fast_forward),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.graphicsLayer { alpha = fastForwardIconAlpha; scaleX = 0.82f + fastForwardIconAlpha * 0.18f; scaleY = scaleX },
+                )
+            }
+            Text(text = "2.0X Speed", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
         }
     }
 
@@ -611,7 +654,8 @@ fun BoxScope.ImageViewerVideoPage(
                 } else videoBrightness = value
                 adjustmentHideKey++
             },
-            onInteractionEnd = { adjustmentHideKey++ },
+            onInteractionStart = { isAdjustmentInteractionActive = true; adjustmentHideKey++ },
+            onInteractionEnd = { isAdjustmentInteractionActive = false; adjustmentHideKey++ },
         )
     }
 
@@ -748,9 +792,11 @@ private fun VideoGestureSlider(
     adjustment: VideoAdjustment,
     value: Float,
     onValueChange: (Float) -> Unit,
+    onInteractionStart: () -> Unit,
     onInteractionEnd: () -> Unit,
 ) {
     val latestOnValueChange = rememberUpdatedState(onValueChange)
+    val latestOnInteractionStart = rememberUpdatedState(onInteractionStart)
     val latestOnInteractionEnd = rememberUpdatedState(onInteractionEnd)
     val isVolume = adjustment == VideoAdjustment.Volume
 
@@ -766,6 +812,7 @@ private fun VideoGestureSlider(
             .pointerInput(adjustment) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    latestOnInteractionStart.value()
                     fun updateFromY(y: Float) {
                         latestOnValueChange.value((1f - y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f))
                     }
