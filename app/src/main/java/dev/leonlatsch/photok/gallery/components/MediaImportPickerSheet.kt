@@ -829,11 +829,11 @@ fun MediaImportPickerSheet(
     ) {
         val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
         val partialOffsetPx = containerHeightPx * 0.35f
+        val sheetOffset = remember(containerHeightPx) { Animatable(containerHeightPx) }
+        val liveOffset = remember(containerHeightPx) { mutableFloatStateOf(containerHeightPx) }
         val sheetHeight = with(LocalDensity.current) {
             (containerHeightPx - liveOffset.floatValue).coerceAtLeast(0f).toDp()
         }
-        val sheetOffset = remember(containerHeightPx) { Animatable(containerHeightPx) }
-        val liveOffset = remember(containerHeightPx) { mutableFloatStateOf(containerHeightPx) }
         val settleJob = remember { mutableStateOf<Job?>(null) }
         val dismissing = remember { mutableStateOf(false) }
 
@@ -1026,9 +1026,7 @@ fun MediaImportPickerSheet(
                         .fillMaxWidth(),
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(bottom = 116.dp),
+                        modifier = Modifier.fillMaxSize(),
                     ) {
                         when {
                     !hasMediaAccess -> PickerEmptyState(
