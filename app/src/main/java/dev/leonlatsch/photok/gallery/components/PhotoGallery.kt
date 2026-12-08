@@ -92,7 +92,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -419,7 +418,8 @@ private fun PhotoGrid(
         modifier = modifier
             .fillMaxWidth()
             .pointerInput(displayedPhotos, gridState, multiSelectionState.isActive.value) {
-                if (!multiSelectionState.isActive.value || photos.isEmpty()) return@pointerInput
+                val edgeScrollScope = CoroutineScope(currentCoroutineContext())
+                if (!multiSelectionState.isActive.value || displayedPhotos.isEmpty()) return@pointerInput
 
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -467,41 +467,39 @@ private fun PhotoGrid(
                     }
 
                     down.consume()
-                    coroutineScope {
-                        var dragPosition = down.position
-                        val edgeScrollJob = launch {
-                            val edgeZonePx = viewConfiguration.touchSlop * 8f
-                            val maxScrollPerFrame = viewConfiguration.touchSlop * 0.75f
-                            while (isActive) {
-                                delay(16L)
-                                val y = dragPosition.y
-                                val height = size.height.toFloat()
-                                val scrollDelta = when {
-                                    y < edgeZonePx ->
-                                        -maxScrollPerFrame * ((edgeZonePx - y) / edgeZonePx).coerceIn(0f, 1f)
-                                    y > height - edgeZonePx ->
-                                        maxScrollPerFrame * ((y - (height - edgeZonePx)) / edgeZonePx).coerceIn(0f, 1f)
-                                    else -> 0f
-                                }
-                                if (scrollDelta != 0f) {
-                                    gridState.scrollBy(scrollDelta)
-                                    applyRange(dragPosition)
-                                }
+                    var dragPosition = down.position
+                    val edgeZonePx = viewConfiguration.touchSlop * 8f
+                    val maxScrollPerFrame = viewConfiguration.touchSlop * 0.75f
+                    val gestureHeight = size.height.toFloat()
+                    val edgeScrollJob = edgeScrollScope.launch {
+                        while (isActive) {
+                            delay(16L)
+                            val y = dragPosition.y
+                            val scrollDelta = when {
+                                y < edgeZonePx ->
+                                    -maxScrollPerFrame * ((edgeZonePx - y) / edgeZonePx).coerceIn(0f, 1f)
+                                y > gestureHeight - edgeZonePx ->
+                                    maxScrollPerFrame * ((y - (gestureHeight - edgeZonePx)) / edgeZonePx).coerceIn(0f, 1f)
+                                else -> 0f
                             }
-                        }
-                        try {
-                            applyRange(down.position)
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                dragPosition = change.position
+                            if (scrollDelta != 0f) {
+                                gridState.scrollBy(scrollDelta)
                                 applyRange(dragPosition)
-                                change.consume()
                             }
-                        } finally {
-                            edgeScrollJob.cancel()
                         }
+                    }
+                    try {
+                        applyRange(down.position)
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            dragPosition = change.position
+                            applyRange(dragPosition)
+                            change.consume()
+                        }
+                    } finally {
+                        edgeScrollJob.cancel()
                     }
                 }
             },
