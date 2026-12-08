@@ -41,7 +41,7 @@ sealed interface EncryptedImageRequestData {
         override val priority: EncryptedImageLoadPriority = EncryptedImageLoadPriority.NORMAL,
     ) : EncryptedImageRequestData {
         val memoryCacheKey: String
-            get() = "thumbnail#$uuid"
+            get() = "thumbnail#v${dev.leonlatsch.photok.model.io.ThumbnailFiles.VERSION}#$uuid"
     }
 }
 
