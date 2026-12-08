@@ -85,14 +85,20 @@ class UnlockViewModel @Inject constructor(
 
     private var lockoutJob: Job? = null
     private var incomingShareUnlock = false
+    private var incomingShareUnlockCanceled = false
     private var biometricUnlockInProgress = false
 
     /** Unlocks only for the pending external-share import; the caller handles the share UI. */
     fun cancelIncomingShareUnlock() {
-        incomingShareUnlock = false
+        if (incomingShareUnlock) {
+            incomingShareUnlock = false
+            incomingShareUnlockCanceled = true
+            sessionRepository.reset()
+        }
     }
 
     fun unlockForIncomingShare(password: String) {
+        incomingShareUnlockCanceled = false
         incomingShareUnlock = true
         _uiState.update { it.copy(password = password, wrongPassword = false) }
         unlockWithPassword()
@@ -100,6 +106,7 @@ class UnlockViewModel @Inject constructor(
 
     /** Uses the same Keystore-backed biometric protection as the regular vault unlock. */
     fun unlockForIncomingShareWithBiometric(activity: FragmentActivity) {
+        incomingShareUnlockCanceled = false
         incomingShareUnlock = true
         unlockWithBiometric(activity)
     }
@@ -175,6 +182,11 @@ class UnlockViewModel @Inject constructor(
                     .onSuccess { session ->
                         passwordAttemptsUseCase.onSuccessfulUnlock()
                         sessionRepository.set(session)
+                        if (incomingShareUnlockCanceled) {
+                            sessionRepository.reset()
+                            incomingShareUnlockCanceled = false
+                            return@onSuccess
+                        }
 
                         if (legacyEncryptionMigrator.migrationNeeded() || config.legacyCurrentlyMigrating) {
                             val legacySession = legacyEncryption.obtainSession(password)
@@ -231,6 +243,11 @@ class UnlockViewModel @Inject constructor(
                     .onSuccess { session ->
                         passwordAttemptsUseCase.onSuccessfulUnlock()
                         sessionRepository.set(session)
+                        if (incomingShareUnlockCanceled) {
+                            sessionRepository.reset()
+                            incomingShareUnlockCanceled = false
+                            return@onSuccess
+                        }
                         createMissingRecoveryPhrase(session)
                         sendUnlockSuccessEvent()
                     }
@@ -269,6 +286,12 @@ class UnlockViewModel @Inject constructor(
     }
 
     private fun sendUnlockSuccessEvent() {
+        if (incomingShareUnlockCanceled) {
+            incomingShareUnlock = false
+            incomingShareUnlockCanceled = false
+            sessionRepository.reset()
+            return
+        }
         if (incomingShareUnlock) {
             incomingShareUnlock = false
             navigationEventsChannel.trySend(UnlockNavigationEvent.ShareUnlocked)
