@@ -62,7 +62,6 @@ fun LocalBackupExportDialog(
             error = null
             scope.launch {
                 var archive: File? = null
-                var destinationTouched = true
                 try {
                     val generatedArchive = viewModel.createLocalBackup()
                     archive = generatedArchive
@@ -78,12 +77,10 @@ fun LocalBackupExportDialog(
                     }
                     saved = true
                 } catch (failure: Exception) {
-                    if (destinationTouched) {
-                        withContext(Dispatchers.IO) {
-                            runCatching { context.contentResolver.delete(destinationUri, null, null) }
-                        }
+                    error = buildString {
+                        append(failure.localizedMessage ?: "The encrypted backup could not be saved.")
+                        append(" If an incomplete ZIP was created, remove that file before retrying.")
                     }
-                    error = failure.localizedMessage ?: "The encrypted backup could not be saved."
                 } finally {
                     archive?.delete()
                     isWorking = false
