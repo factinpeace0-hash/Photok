@@ -355,6 +355,7 @@ fun ImageViewerScreen(
             currentItem?.photo?.uuid,
             sourceThumbnailBitmap,
             heroThumbnailPainter?.state,
+            pagerInitialized,
         ) {
             val initialMorphImageReady = if (currentItem is ImageViewerItem.Image) {
                 heroThumbnailReady
@@ -363,6 +364,7 @@ fun ImageViewerScreen(
             }
             if (
                 viewerBounds != null &&
+                pagerInitialized &&
                 initialMorphImageReady &&
                 !dismissingViewer &&
                 !entryTransitionCompleted &&
@@ -411,7 +413,8 @@ fun ImageViewerScreen(
         val isCurrentVideo = currentItem is ImageViewerItem.Video
         val morphEligible = !isCurrentVideo || MORPH_FOR_VIDEOS
         val photoHeroSurfaceActive =
-            currentItem is ImageViewerItem.Image &&
+            pagerInitialized &&
+                currentItem is ImageViewerItem.Image &&
                 currentItem.photo.uuid == photoUuid &&
                 sourceBounds != null &&
                 heroThumbnailReady &&
