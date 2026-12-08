@@ -40,6 +40,7 @@ import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -145,12 +146,21 @@ fun ControlBiometricsScreen(
             }
 
             when (sharingBiometricReady) {
-                true -> Text(
-                    text = "Sharing protection is ready and always on.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                true -> Column(
                     modifier = Modifier.padding(horizontal = 4.dp),
-                )
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Sharing protection is ready and always on.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { activity?.let(viewModel::setupSharingBiometrics) },
+                    ) {
+                        Text("Reconfigure sharing fingerprint")
+                    }
+                }
                 false -> Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
