@@ -238,9 +238,11 @@ fun ImageViewerScreen(
         } else {
             null
         }
-        // Start decrypting the original while the thumbnail is being morphed. This painter
-        // is shared with the pager page so the painter can be swapped in the same Image node.
-        val heroFullResolutionPainter = if (heroPhoto != null && !heroPhoto.type.isVideo) {
+        // Do not decrypt/decode the full-resolution original during the hero morph. The
+        // thumbnail owns the entire transition; full-resolution loading starts after it settles.
+        val heroFullResolutionPainter = if (
+            heroPhoto != null && !heroPhoto.type.isVideo && fullResolutionPhotoUuid == photoUuid
+        ) {
             rememberEncryptedImagePainter(
                 data = EncryptedImageRequestData.VaultFile(
                     internalFileName = heroPhoto.internalFileName,
@@ -377,7 +379,7 @@ fun ImageViewerScreen(
                     }
                     transitionProgress.animateTo(
                         targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 420f),
+                        animationSpec = spring(dampingRatio = 1f, stiffness = 620f),
                     )
                 }
                 entryTransitionCompleted = true
