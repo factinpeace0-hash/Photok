@@ -791,9 +791,13 @@ fun ImageViewerScreen(
                                     sharedThumbnail = sourceThumbnailBitmap.takeIf {
                                         item.photo.uuid == photoUuid
                                     },
-                                    sharedFullResolutionPainter = heroFullResolutionPainter.takeIf {
-                                        item.photo.uuid == photoUuid && heroThumbnailPresented
+                                    sharedThumbnailPainter = heroThumbnailPainter.takeIf {
+                                        item.photo.uuid == photoUuid
                                     },
+                                    sharedFullResolutionPainter = heroFullResolutionPainter.takeIf {
+                                        item.photo.uuid == photoUuid
+                                    },
+                                    allowFullResolution = item.photo.uuid != photoUuid || heroThumbnailPresented,
                                     heroTransition = if (
                                         photoHeroSurfaceActive &&
                                         item.photo.uuid == photoUuid &&
