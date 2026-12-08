@@ -101,7 +101,7 @@ fun ChangePasswordSheet(
 private fun SheetContent(
     uiState: ChangePasswordUiState,
     handleUiEvent: (ChangePasswordUiEvent) -> Unit,
-    visible: Boolean,
+    visible: Boolean = true,
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
