@@ -1159,6 +1159,7 @@ fun MediaImportPickerSheet(
                         }
                     }
                 }
+                    }
 
                     Column(
                         modifier = Modifier
