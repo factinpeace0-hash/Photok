@@ -68,7 +68,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.asImageBitmap
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -564,10 +565,10 @@ private fun GalleryPhotoTile(
     // Read the latest painter result only on a tap/long-press. This avoids adding
     // a Compose state collector (and extra recompositions) to every visible grid cell.
     val thumbnailBitmap = {
-        (thumbnailPainter.state.value as? AsyncImagePainter.State.Success)
-            ?.painter
-            ?.let { it as? BitmapPainter }
-            ?.image
+        (thumbnailPainter.state as? AsyncImagePainter.State.Success)
+            ?.result
+            ?.drawable
+            ?.let { (it as? BitmapDrawable)?.bitmap?.asImageBitmap() }
     }
 
     Box(
