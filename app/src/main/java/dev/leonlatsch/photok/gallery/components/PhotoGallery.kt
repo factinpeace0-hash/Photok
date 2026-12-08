@@ -329,6 +329,7 @@ fun PhotoGallery(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PhotoGrid(
     photos: List<PhotoTile>,
