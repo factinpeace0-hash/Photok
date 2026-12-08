@@ -112,11 +112,15 @@ jobs:
       - name: Verify APK signature and calculate checksum
         run: |
           set -euo pipefail
-          APK="$(find app/build/outputs/apk/foss/release -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          if [ -z "$APK" ]; then
+          APK_DIR="app/build/outputs/apk/foss/release"
+          ORIGINAL_APK="$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          if [ -z "$ORIGINAL_APK" ]; then
             echo "::error::FOSS release APK was not produced."
             exit 1
           fi
+
+          APK="$APK_DIR/Moment_x_Bistle.apk"
+          mv "$ORIGINAL_APK" "$APK"
 
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           if [ -z "$APKSIGNER" ]; then
