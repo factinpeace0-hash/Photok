@@ -79,11 +79,11 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- SEND LAUNCHER: Receives photos and videos as send to -->
+        <!-- SEND LAUNCHER: Opens only the lightweight translucent import surface. -->
         <activity-alias
             android:name=".SendLauncher"
             android:exported="true"
-            android:targetActivity=".main.ui.MainActivity">
+            android:targetActivity=".main.ui.IncomingShareActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
 
@@ -107,6 +107,12 @@
             android:configChanges="orientation|screenSize"
             android:theme="@style/SplashTheme"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".main.ui.IncomingShareActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:theme="@style/IncomingShareTheme" />
 
         <activity
             android:name=".forwarddialer.ForwardDialerActivity"

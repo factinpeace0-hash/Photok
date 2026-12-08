@@ -45,6 +45,19 @@
         <item name="alertDialogTheme">@style/AlertDialogStyle</item>
     </style>
 
+    <!-- A translucent share target: keeps the sending app visible underneath Moment. -->
+    <style name="IncomingShareTheme" parent="AppTheme">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:windowDimAmount">0.18</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowCloseOnTouchOutside">false</item>
+        <item name="android:windowSoftInputMode">stateAlwaysHidden</item>
+    </style>
+
     <!-- Splash screen theme. Uses the launcher icon background so the white icon
          foreground stays visible in light and dark mode. -->
     <style name="SplashTheme" parent="Theme.SplashScreen">
