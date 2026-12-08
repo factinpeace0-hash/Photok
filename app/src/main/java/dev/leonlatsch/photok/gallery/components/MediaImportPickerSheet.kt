@@ -56,6 +56,33 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import kotlinx.coroutines.Job
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -96,14 +123,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -178,6 +200,18 @@ private data class PickerMedia(
     val dateAdded: Long,
     val durationMs: Long,
 )
+
+private data class PickerAlbum(
+    val id: String?,
+    val name: String,
+    val mediaCount: Int,
+)
+
+private enum class PickerMediaFilter(val label: String) {
+    ALL_FILES("All files"),
+    PHOTOS("Photos"),
+    VIDEOS("Videos"),
+}
 
 private object DeviceMediaThumbnailCache {
     private val cachedKeys = mutableStateMapOf<String, Unit>()
@@ -568,7 +602,6 @@ fun MediaImportPickerSheet(
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val gridState = rememberLazyStaggeredGridState()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val selectedUris = remember { mutableStateListOf<Uri>() }
     // Keep layout coordinates outside snapshot state: scrolling must not recompose the picker on every frame.
     val tileBounds = remember { mutableMapOf<Long, Rect>() }
@@ -580,6 +613,7 @@ fun MediaImportPickerSheet(
     var hasCameraAccess by remember { mutableStateOf(context.hasPhotokCameraAccess()) }
     var refreshVersion by remember { mutableStateOf(0) }
     var selectedAlbumId by remember { mutableStateOf<String?>(null) }
+    var mediaFilter by remember { mutableStateOf(PickerMediaFilter.ALL_FILES) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     LaunchedEffect(hasMediaAccess) {
@@ -745,15 +779,37 @@ fun MediaImportPickerSheet(
     }
 
     val albums = remember(mediaItems) {
-        mediaItems.mapNotNull { item ->
-            val id = item.bucketId ?: return@mapNotNull null
-            val name = item.bucketName?.takeIf(String::isNotBlank) ?: return@mapNotNull null
-            id to name
-        }.distinctBy { it.first }.sortedBy { it.second.lowercase(Locale.ROOT) }
+        val bucketAlbums = mediaItems
+            .filter { !it.bucketId.isNullOrBlank() && !it.bucketName.isNullOrBlank() }
+            .groupBy { it.bucketId!! }
+            .map { (id, items) ->
+                PickerAlbum(
+                    id = id,
+                    name = items.first().bucketName!!.trim(),
+                    mediaCount = items.size,
+                )
+            }
+            .sortedWith(
+                compareByDescending<PickerAlbum> { it.mediaCount }
+                    .thenBy { it.name.lowercase(Locale.ROOT) },
+            )
+
+        listOf(PickerAlbum(id = null, name = "All media", mediaCount = mediaItems.size)) + bucketAlbums
     }
-    val visibleMedia = remember(mediaItems, selectedAlbumId) {
-        if (selectedAlbumId == null) mediaItems
-        else mediaItems.filter { it.bucketId == selectedAlbumId }
+    val visibleMedia = remember(mediaItems, selectedAlbumId, mediaFilter) {
+        mediaItems.filter { item ->
+            val inAlbum = selectedAlbumId == null || item.bucketId == selectedAlbumId
+            val inType = when (mediaFilter) {
+                PickerMediaFilter.ALL_FILES -> true
+                PickerMediaFilter.PHOTOS -> !item.isVideo
+                PickerMediaFilter.VIDEOS -> item.isVideo
+            }
+            inAlbum && inType
+        }
+    }
+
+    LaunchedEffect(selectedAlbumId, mediaFilter) {
+        gridState.scrollToItem(0)
     }
 
     fun toggleSelection(item: PickerMedia) {
@@ -770,104 +826,204 @@ fun MediaImportPickerSheet(
 
     val density = LocalDensity.current
 
-    ModalBottomSheet(
-        onDismissRequest = onDismissRequest,
-        sheetState = sheetState,
-        containerColor = Color(0xFF08090D),
-        contentColor = Color.White,
-        scrimColor = Color.Black.copy(alpha = 0.56f),
-        tonalElevation = 0.dp,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        dragHandle = {
-            Box(
-                Modifier
-                    .padding(top = 10.dp, bottom = 8.dp)
-                    .size(width = 34.dp, height = 4.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.30f)),
-            )
-        },
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .clipToBounds(),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(0.92f),
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { albumMenuExpanded = true }
-                            .padding(horizontal = 9.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = albums.firstOrNull { it.first == selectedAlbumId }?.second ?: "Gallery",
-                            color = Color.White,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 17.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text("  ▾", color = Color.White.copy(alpha = 0.72f), fontSize = 14.sp)
-                    }
-                    DropdownMenu(
-                        expanded = albumMenuExpanded,
-                        onDismissRequest = { albumMenuExpanded = false },
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("All media") },
-                            onClick = {
-                                selectedAlbumId = null
-                                albumMenuExpanded = false
-                            },
-                        )
-                        albums.forEach { (id, name) ->
-                            DropdownMenuItem(
-                                text = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                                onClick = {
-                                    selectedAlbumId = id
-                                    albumMenuExpanded = false
-                                },
-                            )
-                        }
-                    }
+        val containerHeightPx = with(LocalDensity.current) { maxHeight.toPx() }
+        val partialOffsetPx = containerHeightPx * 0.35f
+        val sheetOffset = remember(containerHeightPx) { Animatable(containerHeightPx) }
+        val liveOffset = remember(containerHeightPx) { mutableFloatStateOf(containerHeightPx) }
+        val settleJob = remember { mutableStateOf<Job?>(null) }
+        val dismissing = remember { mutableStateOf(false) }
+
+        fun cancelSettle() {
+            settleJob.value?.cancel()
+            settleJob.value = null
+        }
+
+        fun settleSheet(target: Float, onFinished: (() -> Unit)? = null) {
+            cancelSettle()
+            settleJob.value = scope.launch {
+                sheetOffset.snapTo(liveOffset.floatValue)
+                sheetOffset.animateTo(
+                    targetValue = target.coerceIn(0f, containerHeightPx),
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                ) {
+                    liveOffset.floatValue = value
                 }
-
-                Spacer(Modifier.weight(1f))
-
-                if (selectedUris.isNotEmpty()) {
-                    Text(
-                        text = selectedUris.size.toString() + " selected",
-                        color = Color.White.copy(alpha = 0.74f),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    TextButton(onClick = { selectedUris.clear() }) {
-                        Text("Clear", color = Color(0xFF83B9FF))
-                    }
-                }
-
-                Text(
-                    text = "×",
-                    color = Color.White.copy(alpha = 0.9f),
-                    fontSize = 28.sp,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable(onClick = onDismissRequest)
-                        .padding(start = 8.dp, end = 3.dp, top = 1.dp, bottom = 3.dp),
-                )
+                onFinished?.invoke()
             }
+        }
 
-            Column(Modifier.weight(1f).fillMaxWidth()) {
-                Column(Modifier.fillMaxSize()) {
+        fun dismissPicker(afterDismiss: () -> Unit = onDismissRequest) {
+            if (dismissing.value) return
+            dismissing.value = true
+            settleSheet(containerHeightPx) {
+                afterDismiss()
+            }
+        }
+
+        LaunchedEffect(containerHeightPx) {
+            if (containerHeightPx > 0f) {
+                liveOffset.floatValue = containerHeightPx
+                sheetOffset.snapTo(containerHeightPx)
+                sheetOffset.animateTo(
+                    targetValue = partialOffsetPx,
+                    animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                ) {
+                    liveOffset.floatValue = value
+                }
+            }
+        }
+
+        val sheetScrollConnection = remember(containerHeightPx, partialOffsetPx) {
+            object : NestedScrollConnection {
+                override fun onPreScroll(
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    val delta = available.y
+                    val current = liveOffset.floatValue
+                    if (delta >= 0f || current <= 0f) return Offset.Zero
+
+                    cancelSettle()
+                    val consumed = (-delta).coerceAtMost(current)
+                    liveOffset.floatValue = (current - consumed).coerceAtLeast(0f)
+                    return Offset(0f, -consumed)
+                }
+
+                override fun onPostScroll(
+                    consumed: Offset,
+                    available: Offset,
+                    source: NestedScrollSource,
+                ): Offset {
+                    val delta = available.y
+                    val current = liveOffset.floatValue
+                    val maxDrag = containerHeightPx * 0.78f
+                    if (delta <= 0f || current >= maxDrag) return Offset.Zero
+
+                    cancelSettle()
+                    val consumedY = delta.coerceAtMost(maxDrag - current)
+                    liveOffset.floatValue = (current + consumedY).coerceAtMost(maxDrag)
+                    return Offset(0f, consumedY)
+                }
+
+                override suspend fun onPostFling(
+                    consumed: Velocity,
+                    available: Velocity,
+                ): Velocity {
+                    val current = liveOffset.floatValue
+                    val target = when {
+                        available.y < -850f -> 0f
+                        available.y > 850f && current > partialOffsetPx * 1.55f -> containerHeightPx
+                        current > partialOffsetPx * 1.72f -> containerHeightPx
+                        current < partialOffsetPx * 0.52f -> 0f
+                        else -> partialOffsetPx
+                    }
+                    cancelSettle()
+                    sheetOffset.snapTo(current)
+                    sheetOffset.animateTo(
+                        targetValue = target,
+                        animationSpec = spring(dampingRatio = 0.82f, stiffness = 360f),
+                    ) {
+                        liveOffset.floatValue = value
+                    }
+                    if (target >= containerHeightPx * 0.98f) {
+                        dismissing.value = true
+                        onDismissRequest()
+                    }
+                    return Velocity.Zero
+                }
+            }
+        }
+
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Color.Black.copy(
+                            alpha = (0.56f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
+                                .coerceIn(0f, 0.56f),
+                        ),
+                    )
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { dismissPicker() },
+                    ),
+            )
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .offset { IntOffset(0, liveOffset.floatValue.roundToInt()) }
+                    .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
+                    .background(Color(0xF208090D))
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {},
+                    )
+                    .nestedScroll(sheetScrollConnection),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .draggable(
+                            orientation = androidx.compose.foundation.gestures.Orientation.Vertical,
+                            state = rememberDraggableState { delta ->
+                                cancelSettle()
+                                liveOffset.floatValue =
+                                    (liveOffset.floatValue + delta).coerceIn(0f, containerHeightPx * 0.78f)
+                            },
+                            onDragStopped = { velocity ->
+                                val current = liveOffset.floatValue
+                                val target = when {
+                                    velocity < -850f -> 0f
+                                    velocity > 850f && current > partialOffsetPx * 1.55f -> containerHeightPx
+                                    current > partialOffsetPx * 1.72f -> containerHeightPx
+                                    current < partialOffsetPx * 0.52f -> 0f
+                                    else -> partialOffsetPx
+                                }
+                                if (target >= containerHeightPx * 0.98f) {
+                                    dismissPicker()
+                                } else {
+                                    settleSheet(target)
+                                }
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Box(
+                        Modifier
+                            .size(width = 36.dp, height = 4.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.34f)),
+                    )
+                }
+
+                PickerAlbumHeader(
+                    albums = albums,
+                    selectedAlbumId = selectedAlbumId,
+                    onSelectAlbum = { selectedAlbumId = it },
+                    onOpenAlbumMenu = { albumMenuExpanded = true },
+                    onDismiss = { dismissPicker() },
+                )
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(bottom = 116.dp),
+                    ) {
                         when {
                     !hasMediaAccess -> PickerEmptyState(
                         title = "Allow photo access",
@@ -944,7 +1100,7 @@ fun MediaImportPickerSheet(
                                     start = 2.dp,
                                     end = 2.dp,
                                     top = 2.dp,
-                                    bottom = 10.dp,
+                                    bottom = 124.dp,
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 verticalItemSpacing = 2.dp,
@@ -996,56 +1152,82 @@ fun MediaImportPickerSheet(
                         }
                     }
                 }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(66.dp)
-                        .padding(horizontal = 14.dp, vertical = 7.dp)
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(Color(0xFF202126).copy(alpha = 0.97f))
-                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(24.dp))
-                        .padding(horizontal = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_nav_photos),
-                            contentDescription = "Gallery",
-                            tint = Color(0xFF75A9FF),
-                            modifier = Modifier.size(25.dp),
-                        )
-                        Text(
-                            "Gallery",
-                            color = Color(0xFF75A9FF),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
                     }
-                    Spacer(Modifier.weight(1f))
-                    AnimatedVisibility(
-                        visible = selectedUris.isNotEmpty(),
-                        enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.94f),
-                        exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f),
+
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .navigationBarsPadding()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Button(
-                            onClick = { onImport(selectedUris.toList()) },
-                            modifier = Modifier.height(46.dp),
+                        AnimatedVisibility(
+                            visible = selectedUris.isNotEmpty(),
+                            enter = fadeIn(tween(150)) + scaleIn(initialScale = 0.94f),
+                            exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.94f),
                         ) {
-                            Text(
-                                "Import " + selectedUris.size.toString(),
-                                fontWeight = FontWeight.SemiBold,
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                modifier = Modifier.padding(bottom = 9.dp),
+                            ) {
+                                GlassPopupActionButton(
+                                    onClick = { selectedUris.clear() },
+                                    primary = false,
+                                ) {
+                                    Text("Clear")
+                                }
+                                GlassPopupActionButton(
+                                    onClick = {
+                                        val importSelection = selectedUris.toList()
+                                        dismissPicker { onImport(importSelection) }
+                                    },
+                                    primary = true,
+                                ) {
+                                    Text(
+                                        "Import " + selectedUris.size.toString(),
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            PickerMediaFilter.values().forEach { filter ->
+                                PickerMediaFilterPill(
+                                    filter = filter,
+                                    selected = mediaFilter == filter,
+                                    onClick = { mediaFilter = filter },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
                 }
-                    }
             }
         }
     }
+
+    BackHandler(enabled = open && previewMediaId == null && !showCamera) {
+        // The preview has its own BackHandler below and keeps priority while it is open.
+        onDismissRequest()
+    }
+
+    PickerAlbumsDialog(
+        visible = albumMenuExpanded,
+        albums = albums,
+        selectedAlbumId = selectedAlbumId,
+        onSelectAlbum = { selectedAlbumId = it },
+        onDismiss = { albumMenuExpanded = false },
+    )
 
     BackHandler(enabled = previewMediaId != null) {
         previewBackRequest++
@@ -1087,6 +1269,353 @@ fun MediaImportPickerSheet(
     }
 }
 
+
+
+@Composable
+private fun PickerAlbumHeader(
+    albums: List<PickerAlbum>,
+    selectedAlbumId: String?,
+    onSelectAlbum: (String?) -> Unit,
+    onOpenAlbumMenu: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(52.dp)
+            .padding(start = 12.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val menuInteraction = remember { MutableInteractionSource() }
+        GlassPopupSurface(
+            modifier = Modifier.size(40.dp),
+            shape = CircleShape,
+            interactionSource = menuInteraction,
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = menuInteraction,
+                        indication = null,
+                        onClick = onOpenAlbumMenu,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_folder),
+                    contentDescription = "Browse albums",
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .height(44.dp),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp)
+                    .horizontalScroll(rememberScrollState())
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.White,
+                                    0.78f to Color.White,
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                albums.forEach { album ->
+                    PickerAlbumPill(
+                        album = album,
+                        selected = selectedAlbumId == album.id,
+                        onClick = { onSelectAlbum(album.id) },
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(width = 46.dp, height = 44.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color(0x0008090D),
+                                Color(0xF208090D),
+                            ),
+                        ),
+                    ),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                val closeInteraction = remember { MutableInteractionSource() }
+                GlassPopupSurface(
+                    modifier = Modifier.size(40.dp),
+                    shape = CircleShape,
+                    interactionSource = closeInteraction,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = closeInteraction,
+                                indication = null,
+                                onClick = onDismiss,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_close),
+                            contentDescription = "Close media picker",
+                            tint = Color.White,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PickerAlbumPill(
+    album: PickerAlbum,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    GlassPopupSurface(
+        modifier = Modifier
+            .height(38.dp)
+            .widthIn(min = 104.dp, max = 190.dp),
+        shape = CircleShape,
+        interactionSource = interaction,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                    else Color.White.copy(alpha = 0.045f),
+                    CircleShape,
+                )
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .size(16.dp)
+                        .clip(CircleShape)
+                        .background(Color.White),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "✓",
+                        color = MaterialTheme.colorScheme.primary,
+                        fontSize = 10.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.horizontalGradient(
+                                colorStops = arrayOf(
+                                    0f to Color.White,
+                                    0.70f to Color.White,
+                                    1f to Color.Transparent,
+                                ),
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                Text(
+                    text = album.name,
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Clip,
+                )
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) Color.White.copy(alpha = 0.18f)
+                        else Color.White.copy(alpha = 0.12f),
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = formatAlbumBadgeCount(album.mediaCount),
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    lineHeight = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+private fun formatAlbumBadgeCount(count: Int): String =
+    if (count > 999) "999+" else count.coerceAtLeast(0).toString()
+
+@Composable
+private fun PickerMediaFilterPill(
+    filter: PickerMediaFilter,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    GlassPopupSurface(
+        modifier = modifier.height(43.dp),
+        shape = CircleShape,
+        interactionSource = interaction,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.88f)
+                    else Color.White.copy(alpha = 0.055f),
+                    CircleShape,
+                )
+                .clickable(
+                    interactionSource = interaction,
+                    indication = null,
+                    onClick = onClick,
+                )
+                .padding(horizontal = 8.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = filter.label,
+                color = Color.White.copy(alpha = if (selected) 1f else 0.82f),
+                fontSize = 12.sp,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@Composable
+private fun PickerAlbumsDialog(
+    visible: Boolean,
+    albums: List<PickerAlbum>,
+    selectedAlbumId: String?,
+    onSelectAlbum: (String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    GlassPopupDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        modifier = Modifier.widthIn(max = 370.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(18.dp),
+        ) {
+            Text(
+                text = "Choose album",
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                albums.forEach { album ->
+                    val isSelected = selectedAlbumId == album.id
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+                                else Color.Transparent,
+                            )
+                            .clickable {
+                                onSelectAlbum(album.id)
+                                onDismiss()
+                            }
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = album.name,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 14.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            text = album.mediaCount.toString(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                        )
+                        if (isSelected) {
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "✓",
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @Composable
 private fun PickerEmptyState(
