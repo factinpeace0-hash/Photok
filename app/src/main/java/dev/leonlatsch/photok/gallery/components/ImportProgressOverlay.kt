@@ -205,7 +205,7 @@ fun ImportProgressOverlay(
                             )
                             if (passwordError) {
                                 Text(
-                                    text = "Incorrect password",
+                                    text = stringResource(R.string.unlock_wrong_password),
                                     color = MaterialTheme.colorScheme.error,
                                     fontSize = 10.sp,
                                     modifier = Modifier.padding(top = 3.dp),
