@@ -234,7 +234,13 @@ class UnlockViewModel @Inject constructor(
 
     private fun unlockWithBiometric(activity: FragmentActivity) {
         // A bruteforce lockout must not be skippable by falling back to biometrics.
-        if (_uiState.value.lockedUntil != null || biometricUnlockInProgress) return
+        if (_uiState.value.lockedUntil != null) {
+            if (incomingShareUnlock) {
+                navigationEventsChannel.trySend(UnlockNavigationEvent.ShareBiometricUnavailable)
+            }
+            return
+        }
+        if (biometricUnlockInProgress) return
         biometricUnlockInProgress = true
 
         viewModelScope.launch {
