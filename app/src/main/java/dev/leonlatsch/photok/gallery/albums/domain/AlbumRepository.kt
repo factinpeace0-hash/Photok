@@ -33,6 +33,7 @@ interface AlbumRepository {
     fun observeFavoritePhotoUUIDs(): Flow<Set<String>>
     suspend fun setFavorite(photoUUID: String, favorite: Boolean)
     suspend fun deleteAlbum(album: Album): Result<Unit>
+    suspend fun deleteExpiredEmptyAlbums(cutoffMillis: Long): Int
     suspend fun deleteAll()
 
     suspend fun link(photoUUIDs: List<String>, albumUUID: String)

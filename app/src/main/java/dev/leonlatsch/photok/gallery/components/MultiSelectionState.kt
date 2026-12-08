@@ -49,6 +49,18 @@ class MultiSelectionState(
         isActive.value = selectedItems.isNotEmpty()
     }
 
+    fun setSelectedItems(items: Collection<String>) {
+        selectedItems.clear()
+        selectedItems.addAll(items.filter { it in allItems })
+        isActive.value = true
+    }
+
+    fun clearSelectedItems() {
+        selectedItems.clear()
+        showMore.value = false
+        isActive.value = true
+    }
+
     fun startSelection() {
         isActive.value = allItems.isNotEmpty()
     }

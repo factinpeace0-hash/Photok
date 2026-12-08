@@ -84,7 +84,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -144,6 +145,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -176,6 +178,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -278,7 +281,7 @@ private object DeviceMediaRepository {
 
     suspend fun loadLatest(context: Context, limit: Int): List<PickerMedia> =
         withContext(Dispatchers.IO) {
-            queryMedia(context, limit = limit)
+            cachedItems?.take(limit) ?: queryMedia(context, limit = limit)
         }
 
     suspend fun load(context: Context): List<PickerMedia> =
@@ -611,6 +614,7 @@ fun MediaImportPickerSheet(
     var mediaFilter by remember { mutableStateOf(PickerMediaFilter.ALL_FILES) }
     var albumMenuExpanded by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
+    var cameraSessionRequested by remember { mutableStateOf(false) }
     LaunchedEffect(hasMediaAccess) {
         if (hasMediaAccess) {
             prefetchLatestMediaPickerThumbnails(context)
@@ -629,8 +633,8 @@ fun MediaImportPickerSheet(
     var cameraError by remember { mutableStateOf<String?>(null) }
 
     // One persistent CameraX session is shared by the tile and expanded capture view.
-    DisposableEffect(context, lifecycleOwner, hasCameraAccess, cameraPreviewView) {
-        if (!hasCameraAccess) {
+    DisposableEffect(context, lifecycleOwner, hasCameraAccess, cameraSessionRequested, cameraPreviewView) {
+        if (!hasCameraAccess || !cameraSessionRequested) {
             onDispose { }
         } else {
             var active = true
@@ -682,6 +686,8 @@ fun MediaImportPickerSheet(
     var previewBackRequest by remember { mutableStateOf(0) }
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dragSelectTarget by remember { mutableStateOf(true) }
+    var dragSelectionAnchorId by remember { mutableStateOf<Long?>(null) }
+    var dragSelectionBaseline by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var lastDraggedMediaId by remember { mutableStateOf<Long?>(null) }
 
     val mediaPermissionLauncher = rememberLauncherForActivityResult(
@@ -697,6 +703,7 @@ fun MediaImportPickerSheet(
     ) {
         hasCameraAccess = context.hasPhotokCameraAccess()
         if (hasCameraAccess) {
+            cameraSessionRequested = true
             cameraSourceBounds = cameraTileBounds
             showCamera = true
         }
@@ -726,6 +733,9 @@ fun MediaImportPickerSheet(
         try {
             for (attempt in 0..2) {
                 try {
+                    if (mediaItems.isEmpty()) {
+                        mediaItems = DeviceMediaRepository.loadLatest(context, limit = 48)
+                    }
                     mediaItems = DeviceMediaRepository.load(context)
                     loaded = true
                     break
@@ -813,10 +823,18 @@ fun MediaImportPickerSheet(
     }
 
     fun applyRangeSelection(mediaId: Long) {
-        val item = visibleMedia.firstOrNull { it.id == mediaId } ?: return
-        val isSelected = selectedUris.contains(item.uri)
-        if (dragSelectTarget && !isSelected) selectedUris.add(item.uri)
-        if (!dragSelectTarget && isSelected) selectedUris.remove(item.uri)
+        val anchorIndex = visibleMedia.indexOfFirst { it.id == dragSelectionAnchorId }
+        val targetIndex = visibleMedia.indexOfFirst { it.id == mediaId }
+        if (anchorIndex < 0 || targetIndex < 0) return
+
+        val range = visibleMedia.subList(
+            minOf(anchorIndex, targetIndex),
+            maxOf(anchorIndex, targetIndex) + 1,
+        ).map { it.uri }
+        val next = LinkedHashSet(dragSelectionBaseline)
+        if (dragSelectTarget) next.addAll(range) else next.removeAll(range.toSet())
+        selectedUris.clear()
+        selectedUris.addAll(next)
     }
 
     val density = LocalDensity.current
@@ -1067,38 +1085,60 @@ fun MediaImportPickerSheet(
                                 .weight(1f)
                                 .fillMaxWidth()
                                 .onGloballyPositioned { gridBounds = it.boundsInWindow() }
-                                .pointerInput(visibleMedia) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = { localPosition ->
-                                            val absolute = Offset(
-                                                x = gridBounds.left + localPosition.x,
-                                                y = gridBounds.top + localPosition.y,
-                                            )
-                                            val hit = tileBounds.entries.firstOrNull { it.value.contains(absolute) }?.key
-                                            if (hit != null) {
-                                                val item = visibleMedia.firstOrNull { it.id == hit }
-                                                if (item != null) {
-                                                    dragSelectTarget = !selectedUris.contains(item.uri)
-                                                    lastDraggedMediaId = hit
-                                                    applyRangeSelection(hit)
+                                .pointerInput(visibleMedia, gridBounds) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial,
+                                        )
+                                        var cancelledBeforeLongPress = false
+                                        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                                            while (true) {
+                                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                val change = event.changes.firstOrNull { it.id == down.id }
+                                                if (change == null || !change.pressed ||
+                                                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                                ) {
+                                                    cancelledBeforeLongPress = true
+                                                    break
                                                 }
                                             }
-                                        },
-                                        onDrag = { change, _ ->
+                                        }
+                                        if (cancelledBeforeLongPress) return@awaitEachGesture
+
+                                        fun hitMediaId(position: Offset): Long? {
                                             val absolute = Offset(
-                                                x = gridBounds.left + change.position.x,
-                                                y = gridBounds.top + change.position.y,
+                                                x = gridBounds.left + position.x,
+                                                y = gridBounds.top + position.y,
                                             )
-                                            val hit = tileBounds.entries.firstOrNull { it.value.contains(absolute) }?.key
+                                            return tileBounds.entries.firstOrNull { it.value.contains(absolute) }?.key
+                                        }
+
+                                        val anchorId = hitMediaId(down.position) ?: return@awaitEachGesture
+                                        val anchor = visibleMedia.firstOrNull { it.id == anchorId }
+                                            ?: return@awaitEachGesture
+                                        dragSelectionAnchorId = anchorId
+                                        dragSelectionBaseline = selectedUris.toList()
+                                        dragSelectTarget = anchor.uri !in dragSelectionBaseline
+                                        lastDraggedMediaId = anchorId
+                                        down.consume()
+                                        applyRangeSelection(anchorId)
+
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (!change.pressed) break
+                                            val hit = hitMediaId(change.position)
                                             if (hit != null && hit != lastDraggedMediaId) {
                                                 lastDraggedMediaId = hit
                                                 applyRangeSelection(hit)
                                             }
                                             change.consume()
-                                        },
-                                        onDragEnd = { lastDraggedMediaId = null },
-                                        onDragCancel = { lastDraggedMediaId = null },
-                                    )
+                                        }
+                                        dragSelectionAnchorId = null
+                                        dragSelectionBaseline = emptyList()
+                                        lastDraggedMediaId = null
+                                    }
                                 },
                         ) {
                             LazyVerticalStaggeredGrid(
@@ -1119,12 +1159,13 @@ fun MediaImportPickerSheet(
                                 item(key = "photok-camera-tile") {
                                     CameraPreviewTile(
                                         hasCameraPermission = hasCameraAccess,
-                                        previewActive = !showCamera,
+                                        previewActive = cameraSessionRequested && !showCamera,
                                         previewView = cameraPreviewView,
                                         onBoundsChanged = { cameraTileBounds = it },
                                         onClick = {
                                             cameraSourceBounds = cameraTileBounds
                                             if (hasCameraAccess) {
+                                                cameraSessionRequested = true
                                                 showCamera = true
                                             } else {
                                                 cameraPermissionLauncher.launch(Manifest.permission.CAMERA)

@@ -114,13 +114,68 @@ abstract class AlbumDao {
     abstract suspend fun insert(ref: AlbumPhotoCrossRefTable)
 
     @Query("DELETE FROM album_photos_cross_ref WHERE album_uuid = :albumUUID AND photo_uuid IN (:photoUUIDs)")
-    abstract suspend fun unlink(photoUUIDs: List<String>, albumUUID: String)
+    protected abstract suspend fun removePhotoLinksFromAlbum(photoUUIDs: List<String>, albumUUID: String)
+
+    @Query("SELECT album_uuid FROM album_photos_cross_ref WHERE photo_uuid = :photoUUID")
+    protected abstract suspend fun getAlbumUuidsForPhoto(photoUUID: String): List<String>
 
     @Query("DELETE FROM album_photos_cross_ref WHERE photo_uuid = :photoUUID")
-    abstract suspend fun unlink(photoUUID: String)
+    protected abstract suspend fun removePhotoLinksForPhoto(photoUUID: String)
+
+    @Query("SELECT DISTINCT album_uuid FROM album_photos_cross_ref")
+    protected abstract suspend fun getAlbumUuidsWithPhotos(): List<String>
 
     @Query("DELETE FROM album_photos_cross_ref")
-    abstract suspend fun unlinkAll()
+    protected abstract suspend fun removeAllPhotoLinks()
+
+    @Query("""
+        UPDATE album
+        SET modified_at = :modifiedAt
+        WHERE album_uuid = :albumUUID
+          AND NOT EXISTS (
+              SELECT 1 FROM album_photos_cross_ref
+              WHERE album_uuid = :albumUUID
+          )
+    """)
+    protected abstract suspend fun markAlbumEmptyFromNow(albumUUID: String, modifiedAt: Long)
+
+    @Transaction
+    open suspend fun unlink(photoUUIDs: List<String>, albumUUID: String) {
+        if (photoUUIDs.isEmpty()) return
+        removePhotoLinksFromAlbum(photoUUIDs, albumUUID)
+        markAlbumEmptyFromNow(albumUUID, System.currentTimeMillis())
+    }
+
+    @Transaction
+    open suspend fun unlink(photoUUID: String) {
+        val affectedAlbums = getAlbumUuidsForPhoto(photoUUID).distinct()
+        removePhotoLinksForPhoto(photoUUID)
+        val now = System.currentTimeMillis()
+        affectedAlbums.forEach { markAlbumEmptyFromNow(it, now) }
+    }
+
+    @Transaction
+    open suspend fun unlinkAll() {
+        val affectedAlbums = getAlbumUuidsWithPhotos()
+        removeAllPhotoLinks()
+        val now = System.currentTimeMillis()
+        affectedAlbums.forEach { markAlbumEmptyFromNow(it, now) }
+    }
+
+    @Query("""
+        DELETE FROM album
+        WHERE album_uuid != :favouritesUUID
+          AND modified_at <= :cutoffMillis
+          AND NOT EXISTS (
+              SELECT 1 FROM album_photos_cross_ref
+              WHERE album_uuid = album.album_uuid
+          )
+    """)
+    protected abstract suspend fun removeExpiredEmptyAlbums(cutoffMillis: Long, favouritesUUID: String): Int
+
+    @Transaction
+    open suspend fun deleteExpiredEmptyAlbums(cutoffMillis: Long, favouritesUUID: String): Int =
+        removeExpiredEmptyAlbums(cutoffMillis, favouritesUUID)
 
     @Query("UPDATE album SET name = :newName WHERE album_uuid = :albumUUID")
     abstract suspend fun renameAlbum(albumUUID: String, newName: String)

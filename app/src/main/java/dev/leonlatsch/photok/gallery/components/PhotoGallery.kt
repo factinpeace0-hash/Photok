@@ -31,6 +31,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -70,6 +72,7 @@ import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.drawable.BitmapDrawable
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -82,9 +85,11 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.runtime.snapshotFlow
@@ -365,8 +370,11 @@ private fun PhotoGrid(
     val thumbnailPrefetchViewModel: GalleryThumbnailPrefetchViewModel? =
         if (isPreview) null else hiltViewModel()
     val showProBanner = proBannerViewModel?.uiState?.collectAsStateWithLifecycle()?.value == true
-    val photoIndexByUuid = remember(photos) {
-        photos.mapIndexed { index, photo -> photo.uuid to index }.toMap()
+    val displayedPhotos = remember(photos, photoSections, allFiles) {
+        if (allFiles) photoSections.flatMap { it.second } else photos
+    }
+    val photoIndexByUuid = remember(displayedPhotos) {
+        displayedPhotos.mapIndexed { index, photo -> photo.uuid to index }.toMap()
     }
 
     DisposableEffect(thumbnailPrefetchViewModel) {
@@ -401,7 +409,66 @@ private fun PhotoGrid(
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columnCount),
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .pointerInput(photos, gridState, multiSelectionState.isActive.value) {
+                if (!multiSelectionState.isActive.value || photos.isEmpty()) return@pointerInput
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    var cancelledBeforeLongPress = false
+                    withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null || !change.pressed ||
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                            ) {
+                                cancelledBeforeLongPress = true
+                                break
+                            }
+                        }
+                    }
+                    if (cancelledBeforeLongPress) return@awaitEachGesture
+
+                    fun photoIndexAt(position: Offset): Int? {
+                        val item = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+                            position.x >= info.offset.x &&
+                                position.x < info.offset.x + info.size.width &&
+                                position.y >= info.offset.y &&
+                                position.y < info.offset.y + info.size.height
+                        } ?: return null
+                        return (item.key as? String)?.let(photoIndexByUuid::get)
+                    }
+
+                    val anchorIndex = photoIndexAt(down.position) ?: return@awaitEachGesture
+                    val initialSelection = multiSelectionState.selectedItems.toSet()
+                    val shouldSelect = photos[anchorIndex].uuid !in initialSelection
+                    var lastIndex = -1
+
+                    fun applyRange(position: Offset) {
+                        val targetIndex = photoIndexAt(position) ?: return
+                        if (targetIndex == lastIndex) return
+                        lastIndex = targetIndex
+                        val range = displayedPhotos.subList(
+                            minOf(anchorIndex, targetIndex),
+                            maxOf(anchorIndex, targetIndex) + 1,
+                        ).map { it.uuid }.toSet()
+                        val next = if (shouldSelect) initialSelection + range else initialSelection - range
+                        multiSelectionState.setSelectedItems(next)
+                    }
+
+                    down.consume()
+                    applyRange(down.position)
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) break
+                        applyRange(change.position)
+                        change.consume()
+                    }
+                }
+            },
         state = gridState,
         contentPadding = contentPadding,
     ) {

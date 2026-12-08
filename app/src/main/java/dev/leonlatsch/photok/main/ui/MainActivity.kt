@@ -90,6 +90,7 @@ class MainActivity : AppCompatActivity() {
 
         val hasSession = getBaseApplication()?.sessionRepository?.get() != null
         super.onCreate(savedInstanceState.takeIf { hasSession })
+        EmptyAlbumCleanupWorker.schedule(applicationContext)
 
         launchLifecycleAwareJob {
             combine(

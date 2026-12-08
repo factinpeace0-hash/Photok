@@ -83,6 +83,7 @@ fun ImportProgressOverlay(
     onCancel: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    waitingForUnlock: Boolean = false,
 ) {
     LaunchedEffect(state.isCompleted, state.isAborted, state.totalCount) {
         if (state.isCompleted || state.isAborted) {
@@ -217,6 +218,7 @@ fun ImportProgressOverlay(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = when {
+                                    waitingForUnlock -> "Waiting for unlock"
                                     state.isAborted -> stringResource(R.string.process_aborted)
                                     state.isRunning -> stringResource(R.string.import_importing)
                                     state.failuresCount > 0 -> stringResource(CoreR.string.common_error)
@@ -246,7 +248,7 @@ fun ImportProgressOverlay(
                                 onClick = onCancel,
                                 modifier = Modifier.align(Alignment.End).padding(end = 10.dp),
                             ) {
-                                Text(stringResource(CoreR.string.common_cancel))
+                                Text(if (waitingForUnlock) "Cancel" else stringResource(CoreR.string.common_cancel))
                             }
                         }
                     }

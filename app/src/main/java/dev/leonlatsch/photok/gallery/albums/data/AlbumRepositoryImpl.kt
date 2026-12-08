@@ -107,6 +107,13 @@ class AlbumRepositoryImpl @Inject constructor(
     }
 
 
+    override suspend fun deleteExpiredEmptyAlbums(cutoffMillis: Long): Int = withContext(IO) {
+        albumDao.deleteExpiredEmptyAlbums(
+            cutoffMillis = cutoffMillis,
+            favouritesUUID = SpecialAlbums.FAVOURITES_UUID,
+        )
+    }
+
     override suspend fun deleteAll() = withContext(IO) {
         albumDao.deleteAll()
     }
