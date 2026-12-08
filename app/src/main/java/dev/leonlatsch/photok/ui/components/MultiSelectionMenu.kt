@@ -17,6 +17,8 @@
 package dev.leonlatsch.photok.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Arrangement
@@ -37,8 +39,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.graphicsLayer
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
@@ -174,26 +178,48 @@ fun SelectionModePill(
     multiSelectionState: MultiSelectionState,
     modifier: Modifier = Modifier,
 ) {
-    if (!multiSelectionState.isActive.value) {
-        val interactionSource = remember { MutableInteractionSource() }
-        GlassPopupSurface(
-            modifier = modifier
-                .padding(end = 8.dp)
-                .clip(CircleShape)
-                .clickable(
-                    interactionSource = interactionSource,
-                    indication = null,
-                ) { multiSelectionState.startSelection() },
-            shape = CircleShape,
-            interactionSource = interactionSource,
-        ) {
-            Text(
-                text = "Select",
-                color = MaterialTheme.colorScheme.onSurface,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
-            )
-        }
+    val isActive = multiSelectionState.isActive.value
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = 620f),
+        label = "selection-pill-squish",
+    )
+    val pressHeightScale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 680f),
+        label = "selection-pill-height-squish",
+    )
+
+    GlassPopupSurface(
+        modifier = modifier
+            .padding(end = 8.dp)
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressHeightScale
+            }
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Button,
+                interactionSource = interactionSource,
+                indication = null,
+            ) {
+                if (isActive) {
+                    multiSelectionState.unselectAll()
+                } else {
+                    multiSelectionState.startSelection()
+                }
+            },
+        shape = CircleShape,
+        interactionSource = interactionSource,
+    ) {
+        Text(
+            text = if (isActive) "Unselect all" else "Select",
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
+        )
     }
 }
 
