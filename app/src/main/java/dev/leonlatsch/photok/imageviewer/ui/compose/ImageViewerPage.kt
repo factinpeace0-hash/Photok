@@ -843,19 +843,21 @@ private fun VideoTransportIconButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-play-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-play-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-play-button-press-y",
     )
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
@@ -889,13 +891,15 @@ private fun VideoTransportVolumeButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-volume-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-volume-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-volume-button-press-y",
     )
     val hapticView = LocalView.current
     val tint = Color.White.copy(alpha = if (enabled) 1f else 0.45f)
@@ -906,7 +910,7 @@ private fun VideoTransportVolumeButton(
     Canvas(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
@@ -984,19 +988,21 @@ private fun VideoTransportSpeedButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.92f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "video-speed-button-press",
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (isPressed) 0.91f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-speed-button-press-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (isPressed) 1.055f else 1f,
+        animationSpec = spring(dampingRatio = 0.56f, stiffness = 620f),
+        label = "video-speed-button-press-y",
     )
     val hapticView = LocalView.current
     Box(
         modifier = Modifier
             .size(34.dp)
-            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .graphicsLayer { scaleX = pressScaleX; scaleY = pressScaleY }
             .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp)
             .videoTouchSpotlight(shape = CircleShape)
             .clickable(
