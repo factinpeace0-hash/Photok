@@ -86,6 +86,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -179,6 +180,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -1122,18 +1125,49 @@ fun MediaImportPickerSheet(
                                         dragSelectTarget = anchor.uri !in dragSelectionBaseline
                                         lastDraggedMediaId = anchorId
                                         down.consume()
-                                        applyRangeSelection(anchorId)
-
-                                        while (true) {
-                                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                            if (!change.pressed) break
-                                            val hit = hitMediaId(change.position)
-                                            if (hit != null && hit != lastDraggedMediaId) {
-                                                lastDraggedMediaId = hit
-                                                applyRangeSelection(hit)
+                                        coroutineScope {
+                                            var dragPosition = down.position
+                                            val edgeScrollJob = launch {
+                                                val edgeZonePx = viewConfiguration.touchSlop * 8f
+                                                val maxScrollPerFrame = viewConfiguration.touchSlop * 0.75f
+                                                while (isActive) {
+                                                    delay(16L)
+                                                    val y = dragPosition.y
+                                                    val height = size.height.toFloat()
+                                                    val scrollDelta = when {
+                                                        y < edgeZonePx ->
+                                                            -maxScrollPerFrame * ((edgeZonePx - y) / edgeZonePx).coerceIn(0f, 1f)
+                                                        y > height - edgeZonePx ->
+                                                            maxScrollPerFrame * ((y - (height - edgeZonePx)) / edgeZonePx).coerceIn(0f, 1f)
+                                                        else -> 0f
+                                                    }
+                                                    if (scrollDelta != 0f) {
+                                                        gridState.scrollBy(scrollDelta)
+                                                        val hit = hitMediaId(dragPosition)
+                                                        if (hit != null && hit != lastDraggedMediaId) {
+                                                            lastDraggedMediaId = hit
+                                                            applyRangeSelection(hit)
+                                                        }
+                                                    }
+                                                }
                                             }
-                                            change.consume()
+                                            try {
+                                                applyRangeSelection(anchorId)
+                                                while (true) {
+                                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                                    if (!change.pressed) break
+                                                    dragPosition = change.position
+                                                    val hit = hitMediaId(dragPosition)
+                                                    if (hit != null && hit != lastDraggedMediaId) {
+                                                        lastDraggedMediaId = hit
+                                                        applyRangeSelection(hit)
+                                                    }
+                                                    change.consume()
+                                                }
+                                            } finally {
+                                                edgeScrollJob.cancel()
+                                            }
                                         }
                                         dragSelectionAnchorId = null
                                         dragSelectionBaseline = emptyList()
