@@ -63,6 +63,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -113,6 +114,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -223,7 +225,7 @@ fun BoxScope.ImageViewerImagePage(
         val readyFullResolutionPainter = fullResolutionPainter?.takeIf {
             it.state is AsyncImagePainter.State.Success
         }
-        val sharedThumbnailPainter = remember(sharedThumbnail) {
+        val sharedBitmapPainter = remember(sharedThumbnail) {
             sharedThumbnail?.let(::BitmapPainter)
         }
 
@@ -231,7 +233,7 @@ fun BoxScope.ImageViewerImagePage(
         // painter in-place; there is no stacked thumbnail/full-resolution crossfade layer.
         val selectedThumbnailPainter = when {
             isCurrentItem && sharedThumbnailPainter != null -> sharedThumbnailPainter
-            isCurrentItem && sharedThumbnail != null -> sharedThumbnailPainter
+            isCurrentItem && sharedBitmapPainter != null -> sharedBitmapPainter
             else -> thumbnailPainter
         }
         val displayedPainter = when {
@@ -256,13 +258,13 @@ fun BoxScope.ImageViewerImagePage(
                         )
                     }
                     .size(
-                        width = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        width = with(LocalDensity.current) {
                             (
                                 transition.startRect.width +
                                     (transition.targetRect.width - transition.startRect.width) * transition.progress
                                 ).coerceAtLeast(1f).toDp()
                         },
-                        height = with(androidx.compose.ui.platform.LocalDensity.current) {
+                        height = with(LocalDensity.current) {
                             (
                                 transition.startRect.height +
                                     (transition.targetRect.height - transition.startRect.height) * transition.progress
