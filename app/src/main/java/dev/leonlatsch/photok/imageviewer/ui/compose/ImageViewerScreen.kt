@@ -291,6 +291,9 @@ fun ImageViewerScreen(
         var isVideoScrubberExpanded by remember(currentItem?.photo?.uuid) {
             mutableStateOf(false)
         }
+        var isVideoFastForwarding by remember(currentItem?.photo?.uuid) {
+            mutableStateOf(false)
+        }
 
         LaunchedEffect(isVideoScrubberInteractionActive, isVideoScrubberExpanded) {
             if (!isVideoScrubberInteractionActive && isVideoScrubberExpanded) {
@@ -304,6 +307,7 @@ fun ImageViewerScreen(
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
             !isFilmstripInteractionActive &&
+            !isVideoFastForwarding &&
             !isDraggingViewer &&
             !dismissingViewer
         val viewerUiState = remember(uiState, controlsVisible) {
@@ -836,6 +840,7 @@ fun ImageViewerScreen(
                                     onScrubberInteractionEnd = {
                                         isVideoScrubberInteractionActive = false
                                     },
+                                    onFastForwardingChange = { isVideoFastForwarding = it },
                                 )
                             }
                         }
