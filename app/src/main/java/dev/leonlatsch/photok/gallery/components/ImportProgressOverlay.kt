@@ -92,7 +92,7 @@ fun ImportProgressOverlay(
         }
     }
 
-    Box(modifier) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             visible = state.isMinimized,
             enter = fadeIn(tween(150)) + scaleIn(

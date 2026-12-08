@@ -413,7 +413,7 @@ private fun PhotoGrid(
         columns = GridCells.Fixed(columnCount),
         modifier = modifier
             .fillMaxWidth()
-            .pointerInput(photos, gridState, multiSelectionState.isActive.value) {
+            .pointerInput(displayedPhotos, gridState, multiSelectionState.isActive.value) {
                 if (!multiSelectionState.isActive.value || photos.isEmpty()) return@pointerInput
 
                 awaitEachGesture {
