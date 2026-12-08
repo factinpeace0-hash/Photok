@@ -20,7 +20,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -85,16 +84,13 @@ import dev.leonlatsch.photok.ui.performPhotokHaptic
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 30.dp
-private val FilmstripSelectedSlotWidth = 38.dp
-private val FilmstripSlotHeight = 40.dp
-private val FilmstripExpandedSlotHeight = 46.dp
-private val FilmstripSelectedHeight = 34.dp
-private val FilmstripRestingHeight = 28.dp
+private val FilmstripSlotWidth = 32.dp
+private val FilmstripSelectedSlotWidth = 42.dp
+private val FilmstripSlotHeight = 46.dp
+private val FilmstripSelectedHeight = 38.dp
+private val FilmstripRestingHeight = 31.dp
 private val FilmstripSpacing = 2.dp
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -115,7 +111,6 @@ internal fun ImageViewerFilmstrip(
     val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
     val hapticView = LocalView.current
     var isUserScrubbing by remember { mutableStateOf(false) }
-    var isExpanded by remember { mutableStateOf(false) }
     val latestSeekVideo by rememberUpdatedState(onSeekVideo)
     val latestInteractionCallback by rememberUpdatedState(onInteractionChange)
 
@@ -123,13 +118,7 @@ internal fun ImageViewerFilmstrip(
         if (isDragged) {
             isUserScrubbing = true
             hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
-            var interactionWasAnnounced = false
-            val interactionAnnouncer = launch {
-                delay(135L)
-                isExpanded = true
-                interactionWasAnnounced = true
-                latestInteractionCallback(true)
-            }
+            latestInteractionCallback(true)
             var lastScrubbedIndex = currentPageIndex
 
             try {
@@ -149,11 +138,7 @@ internal fun ImageViewerFilmstrip(
                         }
                     }
             } finally {
-                interactionAnnouncer.cancel()
-                if (interactionWasAnnounced) {
-                    isExpanded = false
-                    latestInteractionCallback(false)
-                }
+                latestInteractionCallback(false)
             }
         } else if (isUserScrubbing) {
             snapshotFlow { filmstripState.isScrollInProgress }
@@ -165,13 +150,8 @@ internal fun ImageViewerFilmstrip(
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val expandedSlotWidth = if (isExpanded) 42.dp else FilmstripSelectedSlotWidth
-        val stripHeight by animateDpAsState(
-            targetValue = if (isExpanded) FilmstripExpandedSlotHeight else FilmstripSlotHeight,
-            animationSpec = tween(durationMillis = 180),
-            label = "filmstrip-expanded-height",
-        )
-        val edgePadding = ((maxWidth - expandedSlotWidth) / 2).coerceAtLeast(0.dp)
+        val stripHeight = FilmstripSlotHeight
+        val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
 
         LaunchedEffect(currentPageIndex, isUserScrubbing, visible, items.size, maxWidth) {
             if (!visible || isUserScrubbing || currentPageIndex !in items.indices) {
@@ -237,35 +217,9 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    val slotWidth by animateDpAsState(
-                        targetValue = when {
-                            selected && !filmstripState.isScrollInProgress -> expandedSlotWidth
-                            isExpanded -> 32.dp
-                            else -> FilmstripSlotWidth
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "filmstrip-selected-slot",
-                    )
-                    val thumbnailWidth by animateDpAsState(
-                        targetValue = when {
-                            selected && isExpanded -> 32.dp
-                            selected -> 30.dp
-                            isExpanded -> 25.dp
-                            else -> 23.dp
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "filmstrip-thumbnail-width",
-                    )
-                    val thumbnailHeight by animateDpAsState(
-                        targetValue = when {
-                            selected && isExpanded -> 38.dp
-                            selected -> FilmstripSelectedHeight
-                            isExpanded -> 31.dp
-                            else -> FilmstripRestingHeight
-                        },
-                        animationSpec = tween(durationMillis = 180),
-                        label = "filmstrip-thumbnail-height",
-                    )
+                    val slotWidth = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
+                    val thumbnailWidth = if (selected) 32.dp else 25.dp
+                    val thumbnailHeight = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
                         EncryptedImageRequestData.Thumbnail(
                             uuid = photo.uuid,

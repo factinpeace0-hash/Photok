@@ -48,8 +48,8 @@
     <!-- Splash screen theme. Uses the launcher icon background so the white icon
          foreground stays visible in light and dark mode. -->
     <style name="SplashTheme" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/ic_launcher_background</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenBackground">#046EE7</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/moment_launcher</item>
         <item name="postSplashScreenTheme">@style/AppTheme</item>
     </style>
 
