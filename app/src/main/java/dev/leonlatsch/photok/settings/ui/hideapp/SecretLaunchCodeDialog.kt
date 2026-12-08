@@ -92,7 +92,7 @@ fun SecretLaunchCodeDialog(
     GlassPopupDialog(
         visible = show,
         onDismissRequest = onDismissRequest,
-        nativeStyle = true,
+        nativeStyle = false,
     ) {
         Column(
             verticalArrangement = Arrangement.spacedBy(12.dp),
