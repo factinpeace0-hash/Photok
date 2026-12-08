@@ -26,7 +26,7 @@ import java.io.File
  */
 object ThumbnailFiles {
     const val DIR = "thumbnails"
-    const val VERSION = 1
+    const val VERSION = 2
     const val CURRENT_DIR = "$DIR/v$VERSION"
 
     private const val EXTENSION = ".jpg"
