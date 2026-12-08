@@ -178,6 +178,10 @@ fun CloudBackupSheet(
 
     fun requestAuthorization(action: BackupAction, selectedIds: Set<String> = emptySet()) {
         if (authorizationBusy || isTransferring || isDownloading) return
+        if (hasRecoverableBackup && action in setOf(BackupAction.BackupAll, BackupAction.BackupSelected)) {
+            authorizationError = "Resume the unfinished backup before starting another one."
+            return
+        }
         pendingAction = action
         pendingSelectedIds = selectedIds
         authorizationError = null
@@ -310,7 +314,7 @@ fun CloudBackupSheet(
                                 selectionAction = {
                                     BackupSelectionPill(
                                         selectedPhotos = selectedPhotos,
-                                        enabled = !authorizationBusy && !isTransferring,
+                                        enabled = !authorizationBusy && !isTransferring && !isDownloading && !hasRecoverableBackup,
                                         onClick = {
                                             requestAuthorization(
                                                 BackupAction.BackupSelected,
@@ -331,7 +335,7 @@ fun CloudBackupSheet(
                             ) {
                                 AccountConnectionCard(
                                     email = connectedAccountEmail,
-                                    busy = authorizationBusy,
+                                    busy = authorizationBusy || isTransferring || isDownloading,
                                     onConnect = { requestAuthorization(BackupAction.Connect) },
                                 )
 
@@ -352,7 +356,7 @@ fun CloudBackupSheet(
                                     ) {
                                         GlassPopupActionButton(
                                             onClick = { requestAuthorization(BackupAction.BackupAll) },
-                                            enabled = photos.isNotEmpty() && !authorizationBusy && !isTransferring,
+                                            enabled = photos.isNotEmpty() && !authorizationBusy && !isTransferring && !isDownloading && !hasRecoverableBackup,
                                             primary = true,
                                             modifier = Modifier.weight(1f),
                                         ) {
@@ -360,7 +364,7 @@ fun CloudBackupSheet(
                                         }
                                         GlassPopupActionButton(
                                             onClick = { showPicker = true },
-                                            enabled = photos.isNotEmpty() && !isTransferring,
+                                            enabled = photos.isNotEmpty() && !isTransferring && !isDownloading && !hasRecoverableBackup,
                                             modifier = Modifier.weight(1f),
                                         ) {
                                             Text("Selected files")
@@ -408,7 +412,7 @@ fun CloudBackupSheet(
                                 if (hasRecoverableBackup) {
                                     GlassPopupActionButton(
                                         onClick = { requestAuthorization(BackupAction.Resume) },
-                                        enabled = !authorizationBusy && !isTransferring,
+                                        enabled = !authorizationBusy && !isTransferring && !isDownloading,
                                         modifier = Modifier.fillMaxWidth(),
                                         primary = true,
                                     ) {
