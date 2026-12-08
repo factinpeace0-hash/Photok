@@ -96,6 +96,7 @@ import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.pro.navigation.proEntries
 import dev.leonlatsch.photok.settings.ui.AboutScreen
 import dev.leonlatsch.photok.settings.ui.compose.SettingsScreen
+import dev.leonlatsch.photok.settings.ui.compose.ControlBiometricsScreen
 import dev.leonlatsch.photok.settings.ui.credits.CreditsScreen
 import dev.leonlatsch.photok.settings.ui.thirdparty.OssLicensesScreen
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
@@ -465,6 +466,9 @@ private val tabEntryProvider = entryProvider<NavKey> {
     }
     entry<AppRoute.Settings> {
         SettingsScreen()
+    }
+    entry<AppRoute.ControlBiometrics> {
+        ControlBiometricsScreen()
     }
     entry<AppRoute.About> {
         AboutScreen()

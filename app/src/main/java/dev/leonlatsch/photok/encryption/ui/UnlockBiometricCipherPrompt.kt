@@ -25,7 +25,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.suspendCoroutine
 
 class UserCanceledBiometricsException : Exception()
-class BiometricAuthenticationFailedException : Exception()
+class BiometricUnavailableException : Exception()
 
 /**
  * Unlocks a [Cipher] that is protected by biometric authentication.
@@ -44,7 +44,7 @@ class UnlockBiometricCipherPrompt @Inject constructor() {
         title: String,
         subtitle: String,
         negativeButtonText: String,
-        onAuthenticationFailed: () -> Unit = {},
+        onRejectedAttempt: () -> Unit = {},
     ): Result<Cipher> = suspendCoroutine { continuation ->
         var completed = false
 
@@ -63,8 +63,7 @@ class UnlockBiometricCipherPrompt @Inject constructor() {
 
                 override fun onAuthenticationFailed() {
                     super.onAuthenticationFailed()
-                    biometricPrompt.cancelAuthentication()
-                    resume(Result.failure(BiometricAuthenticationFailedException()))
+                    runCatching { onRejectedAttempt() }
                 }
 
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
@@ -85,10 +84,17 @@ class UnlockBiometricCipherPrompt @Inject constructor() {
                         BiometricPrompt.ERROR_USER_CANCELED,
                     )
 
-                    val error = if (noErrorMessages.contains(errorCode)) {
-                        UserCanceledBiometricsException()
-                    } else {
-                        Exception(errString.toString())
+                    val unavailableErrorMessages = setOf(
+                        BiometricPrompt.ERROR_HW_UNAVAILABLE,
+                        BiometricPrompt.ERROR_HW_NOT_PRESENT,
+                        BiometricPrompt.ERROR_NO_BIOMETRICS,
+                        BiometricPrompt.ERROR_LOCKOUT,
+                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT,
+                    )
+                    val error = when {
+                        noErrorMessages.contains(errorCode) -> UserCanceledBiometricsException()
+                        unavailableErrorMessages.contains(errorCode) -> BiometricUnavailableException()
+                        else -> Exception(errString.toString())
                     }
 
                     resume(Result.failure(error))

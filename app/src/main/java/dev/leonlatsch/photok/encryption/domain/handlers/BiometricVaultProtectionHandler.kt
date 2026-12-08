@@ -29,7 +29,9 @@ import dev.leonlatsch.photok.encryption.domain.models.CreateRequest
 import dev.leonlatsch.photok.encryption.domain.models.UnlockRequest
 import dev.leonlatsch.photok.encryption.domain.models.VaultProtection
 import dev.leonlatsch.photok.encryption.domain.models.VaultProtectionParams
+import dev.leonlatsch.photok.encryption.ui.BiometricUnavailableException
 import dev.leonlatsch.photok.encryption.ui.UnlockBiometricCipherPrompt
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.security.KeyStore
@@ -63,8 +65,12 @@ class BiometricVaultProtectionHandler @Inject constructor(
 
         val iv = Base64.decode(protection.params.iv)
 
-        val cipher = Cipher.getInstance(protection.params.algorithm.value).apply {
-            init(Cipher.DECRYPT_MODE, kek, IvParameterSpec(iv))
+        val cipher = try {
+            Cipher.getInstance(protection.params.algorithm.value).apply {
+                init(Cipher.DECRYPT_MODE, kek, IvParameterSpec(iv))
+            }
+        } catch (_: KeyPermanentlyInvalidatedException) {
+            throw BiometricUnavailableException()
         }
 
         val unlockedCipher = unlockCipher(
@@ -73,6 +79,7 @@ class BiometricVaultProtectionHandler @Inject constructor(
             title = resources.getString(R.string.biometric_unlock_title),
             subtitle = resources.getString(R.string.biometric_unlock_subtitle),
             negativeButtonText = resources.getString(R.string.biometric_unlock_cancel),
+            onRejectedAttempt = request.onRejectedAttempt,
         ).getOrThrow()
 
         val vmkBytes = unlockedCipher.doFinal(protection.wrappedVMK)
@@ -155,6 +162,7 @@ class BiometricVaultProtectionHandler @Inject constructor(
 
     override suspend fun reset() {
         getKeyStore().deleteEntry(WRAPPING_KEY_ALIAS)
+        prefs.edit { remove("wrapped_user_key") }
     }
 }
 

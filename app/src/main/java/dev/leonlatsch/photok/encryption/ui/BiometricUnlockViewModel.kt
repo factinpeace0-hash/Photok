@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.encryption.ui
 
 import androidx.appcompat.app.AppCompatActivity
+import androidx.biometric.BiometricManager
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -25,10 +26,12 @@ import dev.leonlatsch.photok.encryption.domain.SessionRepository
 import dev.leonlatsch.photok.encryption.domain.VaultService
 import dev.leonlatsch.photok.encryption.domain.models.CreateRequest
 import dev.leonlatsch.photok.encryption.domain.models.VaultProtectionType
-import dev.leonlatsch.photok.other.extensions.areBiometricsAvailable
 import dev.leonlatsch.photok.settings.data.Config
 import dev.leonlatsch.photok.uicomponnets.Dialogs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -45,11 +48,26 @@ class BiometricUnlockViewModel @Inject constructor(
         config.biometricAuthenticationEnabled
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), config.biometricAuthenticationEnabled)
 
+    private val _sharingBiometricReady = MutableStateFlow<Boolean?>(null)
+    val sharingBiometricReady = _sharingBiometricReady.asStateFlow()
+
+    init {
+        refreshSharingBiometricStatus()
+    }
+
+    fun refreshSharingBiometricStatus() = viewModelScope.launch(Dispatchers.IO) {
+        val configured = runCatching {
+            vaultService.isSetup(VaultProtectionType.Biometric) ||
+                vaultService.canMigrate(VaultProtectionType.Biometric)
+        }.getOrDefault(false)
+        _sharingBiometricReady.value = configured
+    }
+
     fun enableBiometricUnlock(activity: AppCompatActivity) = viewModelScope.launch {
-        if (activity.areBiometricsAvailable().not()) {
+        if (!hasStrongBiometric(activity)) {
             Dialogs.showLongToast(
                 activity,
-                activity.getString(R.string.settings_security_biometric_not_available),
+                "Biometric unavailable",
             )
             return@launch
         }
@@ -69,10 +87,50 @@ class BiometricUnlockViewModel @Inject constructor(
         }
 
         config.biometricAuthenticationEnabled = result.isSuccess
+        refreshSharingBiometricStatus()
     }
 
-    fun disableBiometricUnlock() = viewModelScope.launch {
-        vaultService.reset(VaultProtectionType.Biometric)
+    /**
+     * Disabling biometric app-unlock must not delete the biometric vault credential:
+     * incoming shares always require it, independently from the app-unlock preference.
+     */
+    fun disableBiometricUnlock() {
         config.biometricAuthenticationEnabled = false
     }
+
+    /**
+     * Creates the mandatory share credential without changing the app-unlock preference.
+     * This is deliberately separate from [enableBiometricUnlock].
+     */
+    fun setupSharingBiometrics(activity: AppCompatActivity) = viewModelScope.launch {
+        if (!hasStrongBiometric(activity)) {
+            Dialogs.showLongToast(activity, "Biometric unavailable")
+            return@launch
+        }
+
+        val appUnlockWasEnabled = config.biometricAuthenticationEnabled
+        val result = runCatching {
+            val session = requireNotNull(sessionRepository.get())
+            // Recreate the Keystore-backed wrapper as well as the database record. This
+            // repairs keys invalidated after the device's biometric enrollment changed.
+            vaultService.reset(VaultProtectionType.Biometric)
+            vaultService.create(CreateRequest.Biometric(session, activity))
+        }
+
+        config.biometricAuthenticationEnabled = appUnlockWasEnabled && result.isSuccess
+        result.onFailure {
+            if (it !is UserCanceledBiometricsException) {
+                Dialogs.showLongToast(
+                    activity,
+                    it.localizedMessage ?: activity.getString(R.string.common_error),
+                )
+            }
+        }
+        refreshSharingBiometricStatus()
+    }
+
+    private fun hasStrongBiometric(activity: AppCompatActivity): Boolean =
+        BiometricManager.from(activity)
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
 }

@@ -38,6 +38,9 @@ sealed interface AppRoute : NavKey {
     data object Settings : AppRoute
 
     @Serializable
+    data object ControlBiometrics : AppRoute
+
+    @Serializable
     data object About : AppRoute
 
     @Serializable
