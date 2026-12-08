@@ -288,17 +288,15 @@ fun SettingsCallbacks(
         }
     )
 
-    if (showRecoveryPhraseSheet) {
-        RecoveryPhraseSheet(
-            onDismissRequest = { showRecoveryPhraseSheet = false },
-        )
-    }
+    RecoveryPhraseSheet(
+        visible = showRecoveryPhraseSheet,
+        onDismissRequest = { showRecoveryPhraseSheet = false },
+    )
 
-    if (showChangePasswordSheet) {
-        ChangePasswordSheet(
-            onDismissRequest = { showChangePasswordSheet = false },
-        )
-    }
+    ChangePasswordSheet(
+        visible = showChangePasswordSheet,
+        onDismissRequest = { showChangePasswordSheet = false },
+    )
 
     if (showBruteforceProtectionSheet) {
         BruteforceProtectionSheet(
