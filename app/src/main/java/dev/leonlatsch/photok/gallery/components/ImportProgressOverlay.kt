@@ -218,7 +218,7 @@ fun ImportProgressOverlay(
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = when {
-                                    waitingForUnlock -> "Waiting for unlock"
+                                    waitingForUnlock -> stringResource(CoreR.string.share_waiting_for_unlock)
                                     state.isAborted -> stringResource(R.string.process_aborted)
                                     state.isRunning -> stringResource(R.string.import_importing)
                                     state.failuresCount > 0 -> stringResource(CoreR.string.common_error)
@@ -248,7 +248,7 @@ fun ImportProgressOverlay(
                                 onClick = onCancel,
                                 modifier = Modifier.align(Alignment.End).padding(end = 10.dp),
                             ) {
-                                Text(if (waitingForUnlock) "Cancel" else stringResource(CoreR.string.common_cancel))
+                                Text(stringResource(CoreR.string.common_cancel))
                             }
                         }
                     }

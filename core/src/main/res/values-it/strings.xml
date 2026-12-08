@@ -489,4 +489,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">Aggiungi ai preferiti</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">Mostra</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">Deseleziona tutto</string>
+    <string name="share_waiting_for_unlock">In attesa di sblocco</string>
 </resources>

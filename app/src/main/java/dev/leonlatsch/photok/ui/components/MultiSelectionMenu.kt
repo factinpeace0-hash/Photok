@@ -222,7 +222,7 @@ fun SelectionModePill(
             label = "selection-pill-label",
         ) { selectionActive ->
             Text(
-                text = if (selectionActive) "Unselect all" else "Select",
+                text = if (selectionActive) stringResource(R.string.menu_ms_unselect_all) else "Select",
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),

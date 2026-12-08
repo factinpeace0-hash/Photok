@@ -486,4 +486,6 @@
     <!-- Quick media preview -->
     <string name="quick_preview_add_to_favorite">Toevoegen aan favorieten</string> <!-- TODO: machine translated | EN: Add to Favorite -->
     <string name="quick_preview_unhide">Zichtbaar maken</string> <!-- TODO: machine translated | EN: Unhide -->
+    <string name="menu_ms_unselect_all">Alles deselecteren</string>
+    <string name="share_waiting_for_unlock">Wachten op ontgrendeling</string>
 </resources>
