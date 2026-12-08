@@ -68,6 +68,7 @@ import androidx.compose.foundation.layout.wrapContentSize
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.glassEffectContainer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -135,14 +136,9 @@ fun ImageViewerScreen(
 
         val context = LocalContext.current
 
-        // Only the media layer (black backdrop + pager) is the glass source. The controls are
-        // siblings drawn on top, so glass never samples a layer that contains itself.
+        // Photos sample the pager. Videos attach the backdrop to their TextureView only,
+        // keeping every floating control outside the backdrop source.
         val viewerGlassBackdrop = LocalPhotokGlassBackdrop.current
-        val viewerGlassSource = if (GLASS_ENABLED && viewerGlassBackdrop != null) {
-            Modifier.glassBackdrop(viewerGlassBackdrop)
-        } else {
-            Modifier
-        }
 
         val pagerState = rememberPagerState { uiState.items.size }
         val viewerScope = rememberCoroutineScope()
@@ -182,6 +178,16 @@ fun ImageViewerScreen(
 
         val currentItem by remember(uiState.items, settledPageIndex) {
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
+        }
+
+        val viewerGlassSource = if (
+            GLASS_ENABLED &&
+            viewerGlassBackdrop != null &&
+            currentItem !is ImageViewerItem.Video
+        ) {
+            Modifier.glassBackdrop(viewerGlassBackdrop)
+        } else {
+            Modifier
         }
 
         val player = remember(currentItem?.photo?.uuid) {
@@ -599,6 +605,13 @@ fun ImageViewerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
+                .then(
+                    if (GLASS_ENABLED && currentItem is ImageViewerItem.Video) {
+                        Modifier.glassEffectContainer(spacing = 8.dp)
+                    } else {
+                        Modifier
+                    }
+                )
                 .then(heroSizeResolver)
                 .onGloballyPositioned {
                     if (viewerBounds == null) viewerBounds = it.boundsInWindow()
