@@ -89,6 +89,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.delay
 import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.databinding.BindingConverters
 import dev.leonlatsch.photok.R
@@ -155,8 +156,28 @@ fun SettingsCallbacks(
     var showUsageDataSheet by rememberSaveable { mutableStateOf(false) }
     var showRecoveryPhraseSheet by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordSheet by rememberSaveable { mutableStateOf(false) }
+    var keepRecoveryPhraseSheetMounted by remember { mutableStateOf(false) }
+    var keepChangePasswordSheetMounted by remember { mutableStateOf(false) }
     var showConfirmPasswordDialogForReset by rememberSaveable { mutableStateOf(false) }
     var showBruteforceProtectionSheet by rememberSaveable {mutableStateOf(false) }
+
+    LaunchedEffect(showRecoveryPhraseSheet) {
+        if (showRecoveryPhraseSheet) {
+            keepRecoveryPhraseSheetMounted = true
+        } else if (keepRecoveryPhraseSheetMounted) {
+            delay(250L)
+            keepRecoveryPhraseSheetMounted = false
+        }
+    }
+
+    LaunchedEffect(showChangePasswordSheet) {
+        if (showChangePasswordSheet) {
+            keepChangePasswordSheetMounted = true
+        } else if (keepChangePasswordSheetMounted) {
+            delay(250L)
+            keepChangePasswordSheetMounted = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         activity ?: return@LaunchedEffect
@@ -288,15 +309,19 @@ fun SettingsCallbacks(
         }
     )
 
-    RecoveryPhraseSheet(
-        visible = showRecoveryPhraseSheet,
-        onDismissRequest = { showRecoveryPhraseSheet = false },
-    )
+    if (keepRecoveryPhraseSheetMounted) {
+        RecoveryPhraseSheet(
+            visible = showRecoveryPhraseSheet,
+            onDismissRequest = { showRecoveryPhraseSheet = false },
+        )
+    }
 
-    ChangePasswordSheet(
-        visible = showChangePasswordSheet,
-        onDismissRequest = { showChangePasswordSheet = false },
-    )
+    if (keepChangePasswordSheetMounted) {
+        ChangePasswordSheet(
+            visible = showChangePasswordSheet,
+            onDismissRequest = { showChangePasswordSheet = false },
+        )
+    }
 
     if (showBruteforceProtectionSheet) {
         BruteforceProtectionSheet(
@@ -318,7 +343,27 @@ fun SettingsScreen() {
     var showCreateChoices by rememberSaveable { mutableStateOf(false) }
     var showLocalBackupExport by rememberSaveable { mutableStateOf(false) }
     var showCloudBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var keepLocalBackupExportMounted by remember { mutableStateOf(false) }
+    var keepCloudBackupDialogMounted by remember { mutableStateOf(false) }
     var cloudBackupMode by rememberSaveable { mutableStateOf(CloudBackupSheetMode.Create) }
+
+    LaunchedEffect(showCloudBackupDialog) {
+        if (showCloudBackupDialog) {
+            keepCloudBackupDialogMounted = true
+        } else if (keepCloudBackupDialogMounted) {
+            delay(190L)
+            keepCloudBackupDialogMounted = false
+        }
+    }
+
+    LaunchedEffect(showLocalBackupExport) {
+        if (showLocalBackupExport) {
+            keepLocalBackupExportMounted = true
+        } else if (keepLocalBackupExportMounted) {
+            delay(190L)
+            keepLocalBackupExportMounted = false
+        }
+    }
 
     val localRestorePicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument(),
@@ -397,15 +442,19 @@ fun SettingsScreen() {
         onDismiss = { showCreateChoices = false },
     )
 
-    CloudBackupSheet(
-        visible = showCloudBackupDialog,
-        mode = cloudBackupMode,
-        onDismissRequest = { showCloudBackupDialog = false },
-    )
-    LocalBackupExportDialog(
-        visible = showLocalBackupExport,
-        onDismissRequest = { showLocalBackupExport = false },
-    )
+    if (keepCloudBackupDialogMounted) {
+        CloudBackupSheet(
+            visible = showCloudBackupDialog,
+            mode = cloudBackupMode,
+            onDismissRequest = { showCloudBackupDialog = false },
+        )
+    }
+    if (keepLocalBackupExportMounted) {
+        LocalBackupExportDialog(
+            visible = showLocalBackupExport,
+            onDismissRequest = { showLocalBackupExport = false },
+        )
+    }
 }
 
 @Composable
