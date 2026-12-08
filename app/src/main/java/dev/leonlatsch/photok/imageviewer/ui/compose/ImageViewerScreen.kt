@@ -52,8 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.draw.drawWithContent
@@ -257,13 +255,8 @@ fun ImageViewerScreen(
         } else {
             null
         }
-        val heroBitmapPainter = remember(sourceThumbnailBitmap) {
-            sourceThumbnailBitmap?.let(::BitmapPainter)
-        }
         val heroThumbnailReady = sourceThumbnailBitmap != null ||
             heroThumbnailPainter?.state is AsyncImagePainter.State.Success
-        val heroOriginalReady =
-            heroFullResolutionPainter?.state is AsyncImagePainter.State.Success
         var heroThumbnailPresented by remember(photoUuid) { mutableStateOf(false) }
         LaunchedEffect(heroThumbnailReady) {
             if (heroThumbnailReady && !heroThumbnailPresented) {
@@ -272,11 +265,6 @@ fun ImageViewerScreen(
                 withFrameNanos { }
                 heroThumbnailPresented = true
             }
-        }
-        val heroDisplayPainter: Painter? = when {
-            heroThumbnailPresented && heroOriginalReady -> heroFullResolutionPainter
-            heroBitmapPainter != null -> heroBitmapPainter
-            else -> heroThumbnailPainter
         }
         val heroAspectRatio = sourceThumbnailBitmap?.let {
             it.width.toFloat() / it.height.coerceAtLeast(1)
@@ -758,7 +746,7 @@ fun ImageViewerScreen(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .graphicsLayer { alpha = transitionProgress.value * 0.96f }
+                            .graphicsLayer { alpha = transitionProgress.value.coerceIn(0f, 1f) }
                             .background(Color.Black),
                     )
 
