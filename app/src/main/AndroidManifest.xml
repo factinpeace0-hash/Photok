@@ -114,6 +114,7 @@
             android:configChanges="orientation|screenSize"
             android:excludeFromRecents="true"
             android:exported="false"
+            android:taskAffinity="${applicationId}.incoming-share"
             android:theme="@style/IncomingShareTheme" />
 
         <activity
