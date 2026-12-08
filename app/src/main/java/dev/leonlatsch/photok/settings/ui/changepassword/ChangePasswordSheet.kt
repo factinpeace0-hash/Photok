@@ -79,6 +79,7 @@ import kotlin.time.Duration.Companion.milliseconds
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChangePasswordSheet(
+    visible: Boolean = true,
     onDismissRequest: () -> Unit,
 ) {
     DialogViewModelStoreOwner {
@@ -89,6 +90,7 @@ fun ChangePasswordSheet(
         SheetContent(
             uiState = uiState,
             handleUiEvent = viewModel::handleUiEvent,
+            visible = visible,
             onDismissRequest = onDismissRequest,
         )
     }
@@ -99,12 +101,13 @@ fun ChangePasswordSheet(
 private fun SheetContent(
     uiState: ChangePasswordUiState,
     handleUiEvent: (ChangePasswordUiEvent) -> Unit,
+    visible: Boolean,
     onDismissRequest: () -> Unit,
 ) {
     val context = LocalContext.current
 
     GlassPopupSheet(
-        visible = true,
+        visible = visible,
         onDismissRequest = onDismissRequest,
         nativeStyle = false,
     ) {
