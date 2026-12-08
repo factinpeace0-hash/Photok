@@ -93,7 +93,7 @@ fun RecoveryPhraseSheet(
         onDismissRequest = { showNewTwelveWordPhraseDialog = false },
         text = stringResource(R.string.recovery_phrase_create_new_confirm),
         onConfirm = { viewModel.handleUiEvent(RecoveryPhraseUiEvent.CreateNewPhrase(Bip39WordCount.Twelve)) },
-        nativeStyle = true,
+        nativeStyle = false,
     )
 
     ConfirmationDialog(
