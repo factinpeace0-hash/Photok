@@ -24,6 +24,7 @@ import coil.decode.DataSource
 import coil.request.ErrorResult
 import coil.request.ImageRequest
 import coil.request.SuccessResult
+import coil.size.Scale
 import dev.leonlatsch.photok.encryption.domain.crypto.CbcCryptoEngine
 import dev.leonlatsch.photok.encryption.domain.crypto.KeyGen
 import dev.leonlatsch.photok.encryption.domain.models.VaultSession
@@ -81,6 +82,45 @@ class ThumbnailGeneratorTest {
         // Thumbnails now live under noBackupFilesDir, not cacheDir. Remove both locations
         // through the storage abstraction so each Robolectric test starts with an empty cache.
         vaultCacheStorage.deleteDir(ThumbnailFiles.DIR)
+    }
+
+    @Test
+    fun `imported and regenerated thumbnails preserve the original aspect ratio`() = runTest {
+        val requestedScales = mutableListOf<Scale>()
+        val loader = mockk<ImageLoader> {
+            coEvery { execute(any()) } coAnswers {
+                val request = firstArg<ImageRequest>()
+                requestedScales += request.scale
+                SuccessResult(
+                    drawable = BitmapDrawable(
+                        app.resources,
+                        Bitmap.createBitmap(30, 20, Bitmap.Config.ARGB_8888),
+                    ),
+                    request = request,
+                    dataSource = DataSource.MEMORY,
+                )
+            }
+        }
+        val aspectRatioGenerator = ThumbnailGenerator(
+            context = app,
+            encryptedImageLoader = { loader },
+            imageLoader = loader,
+            vaultCacheStorage = vaultCacheStorage,
+            loadCoordinator = EncryptedImageLoadCoordinator(app),
+        )
+
+        aspectRatioGenerator.createFromImport(
+            uuid = "fit-import",
+            data = byteArrayOf(1),
+            isVideo = false,
+        ).getOrThrow()
+        val regenerated = aspectRatioGenerator.createFromVault(
+            uuid = "fit-vault",
+            type = PhotoType.JPEG,
+        ).getOrThrow()
+        (regenerated as? CreatedThumbnail.New)?.bitmap?.recycle()
+
+        assertEquals(listOf(Scale.FIT, Scale.FIT), requestedScales)
     }
 
     @Test

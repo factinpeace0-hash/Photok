@@ -46,7 +46,9 @@ import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
-private const val THUMBNAIL_SIZE = 720
+// A square request with FIT decoding produces a bounded, full-aspect thumbnail.
+// The gallery applies its own center-crop when drawing the 1:1 tile.
+private const val THUMBNAIL_SIZE = 512
 private const val THUMBNAIL_QUALITY = 80
 
 private const val LOCK_STRIPES = 64
@@ -182,7 +184,7 @@ class ThumbnailGenerator @Inject constructor(
 
     private fun ImageRequest.Builder.thumbnailSize() =
         size(THUMBNAIL_SIZE)
-            .scale(Scale.FILL)
+            .scale(Scale.FIT)
             .precision(Precision.EXACT)
             .allowHardware(false)
 
