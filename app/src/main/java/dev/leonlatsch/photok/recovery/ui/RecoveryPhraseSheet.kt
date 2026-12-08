@@ -74,6 +74,7 @@ private const val IMAGE_FILE_NAME = "photok-recovery-phrase.jpg"
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RecoveryPhraseSheet(
+    visible: Boolean = true,
     onDismissRequest: () -> Unit,
 ) {
     val viewModel: RecoveryPhraseViewModel = hiltViewModel()
@@ -93,7 +94,7 @@ fun RecoveryPhraseSheet(
         onDismissRequest = { showNewTwelveWordPhraseDialog = false },
         text = stringResource(R.string.recovery_phrase_create_new_confirm),
         onConfirm = { viewModel.handleUiEvent(RecoveryPhraseUiEvent.CreateNewPhrase(Bip39WordCount.Twelve)) },
-        nativeStyle = true,
+        nativeStyle = false,
     )
 
     ConfirmationDialog(
@@ -101,7 +102,7 @@ fun RecoveryPhraseSheet(
         onDismissRequest = { showNewTwentyFourWordPhraseDialog = false },
         text = stringResource(R.string.recovery_phrase_create_new_confirm),
         onConfirm = { viewModel.handleUiEvent(RecoveryPhraseUiEvent.CreateNewPhrase(Bip39WordCount.TwentyFour)) },
-        nativeStyle = true,
+        nativeStyle = false,
     )
 
     val saveImageFileLauncher =
@@ -125,10 +126,10 @@ fun RecoveryPhraseSheet(
     }
 
     GlassPopupSheet(
-        visible = true,
+        visible = visible,
         onDismissRequest = onDismissRequest,
         canDismiss = { canDismiss },
-        nativeStyle = true,
+        nativeStyle = false,
         onDismissBlocked = {
             Toast.makeText(context, R.string.recovery_phrase_save_warning, Toast.LENGTH_SHORT).show()
         },
