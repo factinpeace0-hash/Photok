@@ -88,7 +88,7 @@ fun LocalBackupExportDialog(
     GlassPopupDialog(
         visible = true,
         onDismissRequest = { if (!isWorking) onDismissRequest() },
-        nativeStyle = true,
+        nativeStyle = false,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(22.dp),
