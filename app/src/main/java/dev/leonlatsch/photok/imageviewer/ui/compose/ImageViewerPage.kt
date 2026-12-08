@@ -201,7 +201,9 @@ fun BoxScope.ImageViewerImagePage(
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
-        val thumbnailPainter = if (!isCurrentItem) {
+        val thumbnailPainter = if (
+            !isCurrentItem || (sharedThumbnail == null && sharedThumbnailPainter == null)
+        ) {
             rememberEncryptedImagePainter(
                 data = thumbnailRequestData,
                 placeholder = android.R.color.transparent,
