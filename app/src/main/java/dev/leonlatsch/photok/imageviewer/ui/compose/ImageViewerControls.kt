@@ -670,11 +670,12 @@ private fun ViewerControlSurface(
             ),
             label = "video-control-press",
         )
-        Box(
-            modifier = modifier
-                .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
-                .videoOpticalGlassSurface(shape = shape, elevation = 12.dp)
-                .videoTouchSpotlight(shape = shape),
+        GlassPopupSurface(
+            modifier = modifier.graphicsLayer { scaleX = pressScale; scaleY = pressScale },
+            shape = shape,
+            blurRadius = 2.dp,
+            interactive = interactionSource != null,
+            interactionSource = interactionSource,
             content = content,
         )
     }
