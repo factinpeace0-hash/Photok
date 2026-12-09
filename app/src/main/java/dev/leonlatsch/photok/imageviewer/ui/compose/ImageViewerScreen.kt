@@ -308,7 +308,8 @@ fun ImageViewerScreen(
             GLASS_ENABLED &&
             viewerGlassBackdrop != null &&
             currentItem !is ImageViewerItem.Video &&
-            entryTransitionCompleted
+            entryTransitionCompleted &&
+            !pagerState.isScrollInProgress
         ) {
             Modifier.glassBackdrop(viewerGlassBackdrop)
         } else {
