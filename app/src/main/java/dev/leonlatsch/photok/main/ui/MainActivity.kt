@@ -16,13 +16,22 @@
 
 package dev.leonlatsch.photok.main.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -36,6 +45,8 @@ import dev.leonlatsch.photok.BuildConfig
 import dev.leonlatsch.photok.gallery.albums.data.EmptyAlbumCleanupWorker
 import dev.leonlatsch.photok.gallery.ui.navigation.GetStartTab
 import dev.leonlatsch.photok.main.ui.navigation.AppNavHost
+import dev.leonlatsch.photok.other.CrashReporter
+import dev.leonlatsch.photok.other.CrashReporter.CrashReport
 import dev.leonlatsch.photok.other.extensions.getBaseApplication
 import dev.leonlatsch.photok.other.extensions.launchLifecycleAwareJob
 import dev.leonlatsch.photok.settings.data.Config
@@ -48,6 +59,7 @@ import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import java.util.Date
 import javax.inject.Inject
 
 /**
@@ -130,25 +142,126 @@ class MainActivity : AppCompatActivity() {
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         dispatchIntent()
-        showPendingCrashReport()
+        showPendingCrashReports()
     }
 
-    private fun showPendingCrashReport() {
-        val report = dev.leonlatsch.photok.other.CrashReporter.pending(this) ?: return
+    private fun showPendingCrashReports() {
+        val savedReports = CrashReporter.reports(this)
+        if (savedReports.isEmpty()) return
+        showCrashReport(savedReports, 0)
+    }
+
+    private fun showCrashReport(reports: List<CrashReport>, selectedIndex: Int) {
+        val report = reports.getOrNull(selectedIndex) ?: return
+
+        val reportText = TextView(this).apply {
+            text = report.content
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(12.dp(), 8.dp(), 12.dp(), 8.dp())
+        }
+
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            addView(
+                reportText,
+                ScrollView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val height = minOf(
+                (resources.displayMetrics.heightPixels * 0.48f).toInt(),
+                520.dp(),
+            )
+            addView(
+                scrollView,
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    height,
+                ),
+            )
+
+            if (reports.size > 1) {
+                addView(
+                    Button(this@MainActivity).apply {
+                        text = "View crash history (" + reports.size + ")"
+                        setOnClickListener { showCrashHistory(reports) }
+                    },
+                    LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ),
+                )
+            }
+
+            addView(
+                Button(this@MainActivity).apply {
+                    text = "Delete this report"
+                    setOnClickListener { confirmDeleteCrashReport(report.id) }
+                },
+                LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                ),
+            )
+        }
+
         androidx.appcompat.app.AlertDialog.Builder(this)
-            .setTitle("App crashed last time")
-            .setMessage(report.take(2000))
-            .setPositiveButton("Share") { _, _ ->
+            .setTitle("Moment diagnostics: " + report.title)
+            .setView(content)
+            .setPositiveButton("Copy full report") { _, _ ->
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(
+                    ClipData.newPlainText("Moment crash report", report.content),
+                )
+                Toast.makeText(this, "Crash report copied", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton("Share report") { _, _ ->
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, report)
+                    putExtra(Intent.EXTRA_TEXT, report.content)
                 }
-                startActivity(Intent.createChooser(send, "Share crash report"))
+                startActivity(Intent.createChooser(send, "Share Moment diagnostics"))
             }
             .setNegativeButton("Close", null)
-            .setOnDismissListener { dev.leonlatsch.photok.other.CrashReporter.clear(this) }
             .show()
     }
+
+    private fun showCrashHistory(reports: List<CrashReport>) {
+        val labels = reports.mapIndexed { index, report ->
+            (index + 1).toString() + ". " + report.title + "  •  " + Date(report.timestamp)
+        }.toTypedArray()
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Saved crash reports")
+            .setItems(labels) { _, selectedIndex ->
+                showCrashReport(reports, selectedIndex)
+            }
+            .setNegativeButton("Close", null)
+            .show()
+    }
+
+    private fun confirmDeleteCrashReport(reportId: String) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Delete crash report?")
+            .setMessage("This permanently removes the selected diagnostics file from this device.")
+            .setPositiveButton("Delete") { _, _ ->
+                CrashReporter.delete(this, reportId)
+                val remainingReports = CrashReporter.reports(this)
+                if (remainingReports.isNotEmpty()) {
+                    showCrashReport(remainingReports, 0)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun Int.dp(): Int = (this * resources.displayMetrics.density).toInt()
 
     private fun dispatchIntent() {
         when (intent.action) {

@@ -27,6 +27,7 @@ import dev.leonlatsch.photok.encryption.domain.SessionRepository
 import dev.leonlatsch.photok.main.ui.MainActivity
 import dev.leonlatsch.photok.model.io.ThumbnailMaintainer
 import dev.leonlatsch.photok.model.repositories.CleanupDeadFilesUseCase
+import dev.leonlatsch.photok.other.CrashReporter
 import dev.leonlatsch.photok.other.setAppDesign
 import dev.leonlatsch.photok.pro.ProFeaturesLifecycle
 import dev.leonlatsch.photok.pro.purchases.PurchaseService
@@ -92,11 +93,13 @@ class BaseApplication : Application(), DefaultLifecycleObserver {
     override fun onCreate() {
         super<Application>.onCreate()
 
+        // Install before app lifecycle hooks and telemetry so early startup crashes are captured too.
+        CrashReporter.install(this)
+
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
         proFeaturesLifecycle.register(ProcessLifecycleOwner.get().lifecycle)
 
         telemetryService.setup()
-        dev.leonlatsch.photok.other.CrashReporter.install(this)
 
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
