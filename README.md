@@ -83,7 +83,7 @@ The signed release workflow requires the repository's release-signing secrets to
 - `core/` — shared UI components, models and resources.
 - `gradle/` — Gradle wrapper and build configuration.
 
-The Android application ID is `com.bistle.moment`. The existing Kotlin namespace is retained for source and migration compatibility.
+The Android application ID is `com.bistle.moment`. The existing Kotlin namespace remains an internal source namespace and is different from the installed application ID.
 
 ## License and acknowledgements
 
