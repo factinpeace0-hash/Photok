@@ -165,6 +165,7 @@
         <item>Import media from your device gallery or share files directly into Moment.</item>
         <item>Organise photos and videos into personal albums.</item>
         <item>Browse photos in a zoomable viewer with swipe navigation and a filmstrip.</item>
+        <item>Select multiple items and perform bulk gallery actions.</item>
         <item>Play videos with playback controls, seeking, speed, brightness and volume controls.</item>
         <item>Biometric unlock, password protection and a recovery phrase.</item>
         <item>Automatic vault locking with a configurable timeout.</item>
@@ -174,7 +175,8 @@
         <item>Export and share media, with options to remove imported or exported originals.</item>
         <item>Choose light, dark or system appearance and supported app languages.</item>
         <item>Liquid Glass interface, responsive controls and polished media transitions.</item>
-        <item>Optional usage-data controls and additional protection features where available.</item>
+        <item>Local crash diagnostics retain detailed crash and process-exit reports for review on the device.</item>
+        <item>Optional usage-data controls, intruder warnings and brute-force protection where available.</item>
     </string-array>
 
     <!-- SETTINGS -->
