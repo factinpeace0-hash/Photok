@@ -46,7 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -455,6 +456,32 @@ internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
 
 private enum class VideoAdjustment { Volume, Brightness }
 
+internal enum class VideoSeekDirection(val feedbackLabel: String) {
+    Backward("5s"),
+    Forward("10s"),
+}
+
+internal fun calculateVideoDoubleTapSeekPosition(
+    currentPositionMs: Long,
+    durationMs: Long,
+    direction: VideoSeekDirection,
+): Long? {
+    if (durationMs <= 0L) return null
+
+    val safePosition = currentPositionMs.coerceIn(0L, durationMs)
+    val distance = when (direction) {
+        VideoSeekDirection.Backward -> minOf(5_000L, safePosition)
+        VideoSeekDirection.Forward -> minOf(10_000L, durationMs - safePosition)
+    }
+    val targetPosition = when (direction) {
+        VideoSeekDirection.Backward -> safePosition - distance
+        VideoSeekDirection.Forward -> safePosition + distance
+    }
+
+    // Do not show a seek confirmation when the requested direction is already at its boundary.
+    return targetPosition.takeIf { it != safePosition }
+}
+
 @androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 fun BoxScope.ImageViewerVideoPage(
@@ -498,6 +525,8 @@ fun BoxScope.ImageViewerVideoPage(
     }
     var videoBrightness by remember(photo.uuid) { mutableStateOf(1f) }
     var isLongPressFastForwarding by remember(photo.uuid) { mutableStateOf(false) }
+    var seekFeedbackDirection by remember(photo.uuid) { mutableStateOf<VideoSeekDirection?>(null) }
+    var seekFeedbackKey by remember(photo.uuid) { mutableIntStateOf(0) }
     var activeAdjustment by remember(photo.uuid) { mutableStateOf<VideoAdjustment?>(null) }
     var isAdjustmentInteractionActive by remember(photo.uuid) { mutableStateOf(false) }
     var adjustmentHideKey by remember(photo.uuid) { mutableIntStateOf(0) }
@@ -531,6 +560,15 @@ fun BoxScope.ImageViewerVideoPage(
             hasMorphedFastForwardIcon = true
         } else {
             hasMorphedFastForwardIcon = false
+        }
+    }
+
+    LaunchedEffect(seekFeedbackDirection, seekFeedbackKey) {
+        val direction = seekFeedbackDirection ?: return@LaunchedEffect
+        val keyAtStart = seekFeedbackKey
+        delay(720L)
+        if (seekFeedbackKey == keyAtStart && seekFeedbackDirection == direction) {
+            seekFeedbackDirection = null
         }
     }
 
@@ -569,32 +607,56 @@ fun BoxScope.ImageViewerVideoPage(
             .then(videoGlassSource)
             .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
                 if (!isCurrentItem || player == null) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
-                    if (!exoPlayerState.availableCommands.contains(Player.COMMAND_SET_SPEED_AND_PITCH)) {
-                        return@awaitEachGesture
-                    }
-                    longPress.consume()
-                    if (runCatching { player.setPlaybackSpeed(2f) }.isFailure) {
-                        return@awaitEachGesture
-                    }
-                    isLongPressFastForwarding = true
-                    onFastForwardingChange(true)
-                    try {
-                        var pressed = true
-                        while (pressed) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) pressed = false
-                            else change.consume()
+
+                var changedPlaybackSpeedForLongPress = false
+                detectTapGestures(
+                    onPress = {
+                        try {
+                            tryAwaitRelease()
+                        } finally {
+                            if (changedPlaybackSpeedForLongPress) {
+                                runCatching { player.setPlaybackSpeed(uiState.videoPlaybackSpeed) }
+                                changedPlaybackSpeedForLongPress = false
+                                isLongPressFastForwarding = false
+                                onFastForwardingChange(false)
+                            }
                         }
-                    } finally {
-                        runCatching { player.setPlaybackSpeed(uiState.videoPlaybackSpeed) }
-                        isLongPressFastForwarding = false
-                        onFastForwardingChange(false)
-                    }
-                }
+                    },
+                    onTap = {
+                        handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                    },
+                    onDoubleTap = { tapPosition ->
+                        if (exoPlayerState.availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
+                            val direction = if (tapPosition.x < size.width / 2f) {
+                                VideoSeekDirection.Backward
+                            } else {
+                                VideoSeekDirection.Forward
+                            }
+                            val targetPosition = calculateVideoDoubleTapSeekPosition(
+                                currentPositionMs = player.currentPosition,
+                                durationMs = player.duration,
+                                direction = direction,
+                            )
+                            if (
+                                targetPosition != null &&
+                                runCatching { player.seekTo(targetPosition) }.isSuccess
+                            ) {
+                                seekFeedbackDirection = direction
+                                seekFeedbackKey++
+                            }
+                        }
+                    },
+                    onLongPress = {
+                        if (
+                            exoPlayerState.availableCommands.contains(Player.COMMAND_SET_SPEED_AND_PITCH) &&
+                            runCatching { player.setPlaybackSpeed(2f) }.isSuccess
+                        ) {
+                            changedPlaybackSpeedForLongPress = true
+                            isLongPressFastForwarding = true
+                            onFastForwardingChange(true)
+                        }
+                    },
+                )
             }
             .pointerInput(isCurrentItem, audioManager, maximumMusicVolume) {
                 if (!isCurrentItem) return@pointerInput
@@ -675,9 +737,6 @@ fun BoxScope.ImageViewerVideoPage(
                 }
             }
             .zoomable(
-                onClick = {
-                    handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
-                },
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
@@ -694,45 +753,110 @@ fun BoxScope.ImageViewerVideoPage(
         visible = isLongPressFastForwarding,
         enter = fadeIn(tween(110)) + scaleIn(initialScale = 0.78f, animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f)),
         exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f)),
-        modifier = Modifier.align(Alignment.TopCenter).padding(top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 16.dp),
+        modifier = Modifier.align(Alignment.TopCenter).padding(top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 40.dp),
     ) {
         GlassPopupSurface(
-            modifier = Modifier.height(34.dp),
+            modifier = Modifier.height(36.dp),
             shape = CircleShape,
             blurRadius = 2.dp,
             interactive = true,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val playIconAlpha by animateFloatAsState(
-                targetValue = if (hasMorphedFastForwardIcon) 0f else 1f,
-                animationSpec = tween(130),
-                label = "speed-pill-play-icon-alpha",
-            )
-            val fastForwardIconAlpha by animateFloatAsState(
-                targetValue = if (hasMorphedFastForwardIcon) 1f else 0f,
-                animationSpec = tween(150),
-                label = "speed-pill-fast-forward-icon-alpha",
-            )
-            Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_viewer_play),
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.graphicsLayer { alpha = playIconAlpha; scaleX = 1f - (1f - playIconAlpha) * 0.18f; scaleY = scaleX },
+                modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val playIconAlpha by animateFloatAsState(
+                    targetValue = if (hasMorphedFastForwardIcon) 0f else 1f,
+                    animationSpec = tween(130),
+                    label = "speed-pill-play-icon-alpha",
                 )
+                val fastForwardIconAlpha by animateFloatAsState(
+                    targetValue = if (hasMorphedFastForwardIcon) 1f else 0f,
+                    animationSpec = tween(150),
+                    label = "speed-pill-fast-forward-icon-alpha",
+                )
+                Box(Modifier.size(15.dp), contentAlignment = Alignment.Center) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_viewer_play),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = playIconAlpha
+                            scaleX = 1f - (1f - playIconAlpha) * 0.18f
+                            scaleY = scaleX
+                        },
+                    )
+                    Icon(
+                        painter = painterResource(R.drawable.ic_viewer_fast_forward),
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.graphicsLayer {
+                            alpha = fastForwardIconAlpha
+                            scaleX = 0.82f + fastForwardIconAlpha * 0.18f
+                            scaleY = scaleX
+                        },
+                    )
+                }
+                Text(
+                    text = "2.0X Speed",
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+
+    AnimatedVisibility(
+        visible = seekFeedbackDirection != null && !isLongPressFastForwarding,
+        enter = fadeIn(tween(120)) + scaleIn(
+            initialScale = 0.84f,
+            animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
+        ),
+        exit = fadeOut(tween(140)) + scaleOut(
+            targetScale = 0.90f,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f),
+        ),
+        modifier = Modifier
+            .align(
+                if (seekFeedbackDirection == VideoSeekDirection.Backward) {
+                    Alignment.CenterStart
+                } else {
+                    Alignment.CenterEnd
+                },
+            )
+            .padding(horizontal = 28.dp),
+    ) {
+        val direction = seekFeedbackDirection ?: VideoSeekDirection.Forward
+        GlassPopupSurface(
+            modifier = Modifier.height(36.dp),
+            shape = CircleShape,
+            blurRadius = 2.dp,
+            interactive = true,
+        ) {
+            Row(
+                modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_viewer_fast_forward),
                     contentDescription = null,
                     tint = Color.White,
-                    modifier = Modifier.graphicsLayer { alpha = fastForwardIconAlpha; scaleX = 0.82f + fastForwardIconAlpha * 0.18f; scaleY = scaleX },
+                    modifier = Modifier.size(15.dp).graphicsLayer {
+                        scaleX = if (direction == VideoSeekDirection.Backward) -1f else 1f
+                    },
+                )
+                Text(
+                    text = direction.feedbackLabel,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                    maxLines = 1,
                 )
             }
-            Text(text = "2.0X Speed", color = Color.White, fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
-        }
         }
     }
 
@@ -1193,37 +1317,21 @@ private fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val grainBrush = videoGlassGrainBrush
-    val glassSheen = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.12f),
-                Color.White.copy(alpha = 0.025f),
-                Color.Transparent,
-            )
-        )
-    }
-    val glassEdge = remember {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.20f),
-                Color.White.copy(alpha = 0.055f),
-            )
-        )
-    }
     val progressBrush = remember {
         Brush.horizontalGradient(
-            colors = listOf(Color(0xFFF7FAFF), Color(0xFFBBD7FF))
+            colors = listOf(
+                Color.White.copy(alpha = 0.92f),
+                Color.White.copy(alpha = 0.98f),
+            ),
         )
     }
-
     val trackThickness by animateFloatAsState(
         targetValue = if (isScrubbing || isExpanded) 10f else 6.5f,
         animationSpec = spring(dampingRatio = 0.90f, stiffness = 260f),
         label = "video-seekbar-thickness",
     )
 
-    Canvas(
+    Box(
         modifier = modifier
             .height(32.dp)
             .pointerInput(duration, enabled) {
@@ -1251,7 +1359,8 @@ private fun IosVideoScrubber(
 
                             val deltaX = change.position.x - down.position.x
                             val deltaY = change.position.y - down.position.y
-                            if (!horizontalDragStarted &&
+                            if (
+                                !horizontalDragStarted &&
                                 kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
                                 kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
                             ) {
@@ -1280,80 +1389,75 @@ private fun IosVideoScrubber(
                     }
                 }
             },
+        contentAlignment = Alignment.Center,
     ) {
-        val currentPosition = position()
-        val fraction = if (duration > 0L) {
-            (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-        } else {
-            0f
+        GlassPopupSurface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(18.dp),
+            shape = CircleShape,
+            blurRadius = 2.dp,
+            interactive = true,
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val inset = 3.dp.toPx()
+                val trackWidth = (size.width - inset * 2f).coerceAtLeast(0f)
+                val trackHeight = (size.height - inset * 2f).coerceAtLeast(0f)
+                val currentPosition = position()
+                val fraction = if (duration > 0L) {
+                    (currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    0f
+                }
+                val trackThicknessPx = trackThickness.dp.toPx().coerceAtMost(trackHeight)
+                val top = (size.height - trackThicknessPx) / 2f
+                val centerY = top + trackThicknessPx / 2f
+                val corner = CornerRadius(trackThicknessPx / 2f)
+                val trackTopLeft = Offset(inset, top)
+                val trackSize = Size(trackWidth, trackThicknessPx)
+
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.22f),
+                    topLeft = trackTopLeft,
+                    size = trackSize,
+                    cornerRadius = corner,
+                )
+
+                val fillWidth = trackWidth * fraction
+                if (fillWidth > 0f) {
+                    drawRoundRect(
+                        brush = progressBrush,
+                        topLeft = trackTopLeft,
+                        size = Size(fillWidth, trackThicknessPx),
+                        cornerRadius = corner,
+                    )
+                }
+
+                drawRoundRect(
+                    color = Color.White.copy(alpha = 0.20f),
+                    topLeft = trackTopLeft,
+                    size = trackSize,
+                    cornerRadius = corner,
+                    style = Stroke(width = 1.dp.toPx()),
+                )
+
+                val thumbX = (inset + fillWidth).coerceIn(inset, inset + trackWidth)
+                val thumbRadius = if (isScrubbing || isExpanded) 5.2.dp.toPx() else 4.1.dp.toPx()
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.22f),
+                    radius = thumbRadius + 2.2.dp.toPx(),
+                    center = Offset(thumbX, centerY),
+                )
+                drawCircle(
+                    color = Color.White,
+                    radius = thumbRadius,
+                    center = Offset(thumbX, centerY),
+                )
+            }
         }
-        val h = trackThickness.dp.toPx()
-        val top = (size.height - h) / 2f
-        val centerY = size.height / 2f
-        val radius = CornerRadius(h / 2f)
-        val trackTopLeft = Offset(0f, top)
-        val trackSize = Size(size.width, h)
-
-        // Layer 1: dark translucent tint, allowing a restrained hint of the video through.
-        drawRoundRect(
-            color = Color(0xFF17191E).copy(alpha = 0.82f),
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-        )
-
-        // Layer 2: cached repeating grain. No RenderEffect, backdrop capture, or live blur.
-        drawRoundRect(
-            brush = grainBrush,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            alpha = 0.055f,
-            cornerRadius = radius,
-        )
-
-        // Soft top reflection and a fine gradient edge complete the frosted-glass surface.
-        drawRoundRect(
-            brush = glassSheen,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-        )
-        drawRoundRect(
-            brush = glassEdge,
-            topLeft = trackTopLeft,
-            size = trackSize,
-            cornerRadius = radius,
-            style = Stroke(width = 1.dp.toPx()),
-        )
-
-        // Playback progress remains a simple fill draw, independent of the grain shader.
-        val inset = 1.5.dp.toPx()
-        val usableWidth = (size.width - inset * 2f).coerceAtLeast(0f)
-        val fillWidth = usableWidth * fraction
-        if (fillWidth > 0f) {
-            drawRoundRect(
-                brush = progressBrush,
-                topLeft = Offset(inset, top + 0.5.dp.toPx()),
-                size = Size(fillWidth, (h - 1.dp.toPx()).coerceAtLeast(0f)),
-                cornerRadius = CornerRadius(h / 2f),
-            )
-        }
-
-        // Small glass thumb gives a clear drag target without a costly blur or shadow.
-        val thumbX = (inset + fillWidth).coerceIn(inset, size.width - inset)
-        val thumbRadius = if (isScrubbing || isExpanded) 5.2.dp.toPx() else 4.1.dp.toPx()
-        drawCircle(
-            color = Color.White.copy(alpha = 0.22f),
-            radius = thumbRadius + 2.2.dp.toPx(),
-            center = Offset(thumbX, centerY),
-        )
-        drawCircle(
-            color = Color.White,
-            radius = thumbRadius,
-            center = Offset(thumbX, centerY),
-        )
     }
 }
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BoxScope.TopGradient(visible: Boolean) {
