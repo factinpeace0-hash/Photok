@@ -243,7 +243,7 @@ fun GlassPopupSurface(
                 )
                 val drivesGlassInteraction = interactionSource == null
                 val press = PressInteraction.Press(down.position)
-                if (drivesGlassInteraction) surfaceInteractionSource.emit(press)
+                if (drivesGlassInteraction) surfaceInteractionSource.tryEmit(press)
                 var released = false
                 try {
                     while (true) {
@@ -264,7 +264,7 @@ fun GlassPopupSurface(
                     }
                 } finally {
                     if (drivesGlassInteraction) {
-                        surfaceInteractionSource.emit(
+                        surfaceInteractionSource.tryEmit(
                             if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press),
                         )
                     }
