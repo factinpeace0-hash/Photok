@@ -34,7 +34,6 @@ object CrashReporter {
     private const val PREFERENCES_NAME = "moment_crash_reporter"
     private const val LAST_EXIT_TIMESTAMP_KEY = "last_processed_exit_timestamp"
     private const val LEGACY_REPORT_ID = "legacy:last_crash.txt"
-    private const val MAX_REPORTS = 10
     private const val MAX_REPORT_CHARS = 120_000
     private const val MAX_TRACE_BYTES = 48 * 1024
     private const val MAX_EXIT_HISTORY = 10
@@ -158,25 +157,23 @@ object CrashReporter {
             val lastProcessedTimestamp = preferences.getLong(LAST_EXIT_TIMESTAMP_KEY, 0L)
             if (newestTimestamp <= lastProcessedTimestamp) return
 
-            val unseen = history.filter { it.timestamp > lastProcessedTimestamp }
-            val candidate = if (lastProcessedTimestamp == 0L) {
-                history.maxByOrNull { it.timestamp }?.takeIf { isReportableExit(it.reason) }
-            } else {
-                unseen.filter { isReportableExit(it.reason) }.maxByOrNull { it.timestamp }
+            val candidate = history
+                .asSequence()
+                .filter { it.timestamp > lastProcessedTimestamp && isReportableExit(it.reason) }
+                .maxByOrNull { it.timestamp }
+
+            if (candidate != null && !hasReportForExit(context, candidate.timestamp)) {
+                // Persist the report before advancing the marker, so a storage failure
+                // can be retried on the next launch instead of silently losing the event.
+                saveReport(
+                    context = context,
+                    report = buildSystemExitReport(context, candidate),
+                    timestamp = candidate.timestamp,
+                )
             }
 
-            // Advance the marker even for normal exits so old historical events are not
-            // rediscovered on every launch.
+            // Advance after successful handling (or when there was no abnormal exit).
             preferences.edit().putLong(LAST_EXIT_TIMESTAMP_KEY, newestTimestamp).apply()
-
-            candidate ?: return
-            if (hasReportForExit(context, candidate.timestamp)) return
-
-            saveReport(
-                context = context,
-                report = buildSystemExitReport(context, candidate),
-                timestamp = candidate.timestamp,
-            )
         }.onFailure { error ->
             Timber.w(error, "Could not inspect Android process-exit history")
         }
@@ -346,15 +343,6 @@ object CrashReporter {
         }
 
         if (timestamp > 0L) destination.setLastModified(timestamp)
-        trimReportHistory(directory)
-    }
-
-    private fun trimReportHistory(directory: File) {
-        directory.listFiles()
-            ?.filter { it.isFile && it.name.startsWith("crash-") && it.extension == "txt" }
-            ?.sortedByDescending { it.lastModified() }
-            ?.drop(MAX_REPORTS)
-            ?.forEach { it.delete() }
     }
 
     private fun reportDirectory(context: Context): File =
