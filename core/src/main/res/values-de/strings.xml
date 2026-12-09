@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Version:</string>
     <string name="about_developed_by">Entwickelt von:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Drittanbietersoftware</string>
     <string name="about_privacy_policy">Datenschutzerklärung</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy/de</string>
@@ -208,13 +208,13 @@
     <string name="settings_other_feedback_summary">Sende ein Feedback über Moment</string>
     <string name="settings_other_feedback_mail_subject">Feedback zu Moment</string>
     <string name="settings_other_feedback_mail_body">Schreibe ein Feedback zu Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Quellcode</string>
     <string name="settings_other_sourcecode_summary">Beteilige dich an Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Credits</string>
     <string name="settings_other_credits_summary">Mitwirkende und Credits</string>
     <string name="settings_other_telemetry_title">Nutzungsstatistiken</string>
@@ -328,7 +328,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Neu bei</string>
     <string name="news_view_changelog">Changelog ansehen</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Neu</string>
     <string name="news_change_kind_improved">Verbessert</string>
     <string name="news_change_kind_fixed">Behoben</string>
