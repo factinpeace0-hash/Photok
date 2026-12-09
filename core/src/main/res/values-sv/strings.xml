@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Version:</string>
     <string name="about_developed_by">Utvecklad av:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Tredjepartsprogramvara</string>
     <string name="about_privacy_policy">Integritetspolicy</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">Skicka ett mejl med feedback</string>
     <string name="settings_other_feedback_mail_subject">Feedback till Moment</string>
     <string name="settings_other_feedback_mail_body">Skriv feedback om Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Källkod</string>
     <string name="settings_other_sourcecode_summary">Bidra till Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Tack</string>
     <string name="settings_other_credits_summary">Bidragsgivare och erkännanden</string>
     <string name="settings_other_telemetry_title">Datainsamling</string>
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Nytt i</string>
     <string name="news_view_changelog">Visa ändringslogg</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Nytt</string>
     <string name="news_change_kind_improved">Förbättrat</string>
     <string name="news_change_kind_fixed">Åtgärdat</string>
