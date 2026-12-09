@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -42,8 +43,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.PreviewLightDark
@@ -55,6 +58,8 @@ import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.news.newfeatures.ui.NewFeaturesSheet
 import dev.leonlatsch.photok.other.openUrl
+import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
+import dev.leonlatsch.photok.ui.components.GlassPopupDialog
 import dev.leonlatsch.photok.ui.uicomponents.AppName
 
 sealed interface AboutUiEvent {
@@ -200,6 +205,89 @@ private fun AboutContent(
         NewFeaturesSheet(
             onDismissRequest = { showNewsDialog = false },
         )
+    }
+}
+
+
+/**
+ * Compact, scrollable About panel shown directly from Settings.
+ *
+ * The dialog is capped at 80% of the available screen height so the feature list remains
+ * readable on smaller devices without extending behind system navigation.
+ */
+@Composable
+fun MomentAboutDialog(
+    visible: Boolean,
+    onDismissRequest: () -> Unit,
+) {
+    val context = LocalContext.current
+    val dialogMaxHeight = LocalConfiguration.current.screenHeightDp.dp * 0.8f
+    val features = stringArrayResource(R.array.about_dialog_features)
+
+    GlassPopupDialog(
+        visible = visible,
+        onDismissRequest = onDismissRequest,
+        modifier = Modifier.heightIn(max = dialogMaxHeight),
+        nativeStyle = false,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = dialogMaxHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.about_dialog_title),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+            Text(
+                text = "Version ${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = stringResource(R.string.about_dialog_intro),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            Text(
+                text = stringResource(R.string.about_dialog_features_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+            features.forEach { feature ->
+                Text(
+                    text = "•  $feature",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            Text(
+                text = stringResource(R.string.about_dialog_security_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.about_dialog_security_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(
+                onClick = {
+                    context.openUrl("https://github.com/factinpeace0-hash/Photok")
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.about_dialog_repository))
+            }
+            GlassPopupActionButton(
+                onClick = onDismissRequest,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.about_dialog_close))
+            }
+        }
     }
 }
 
