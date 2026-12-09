@@ -475,7 +475,7 @@
     <string name="recovery_phrase_new_12_words">Ny fras med 12 ord</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Ny fras med 24 ord</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Sparad i galleriet</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">Leta efter den i Pictures/Photok. Om ditt galleri säkerhetskopieras till molnet laddas bilden också upp</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">Leta efter den i Pictures/Moment. Om ditt galleri säkerhetskopieras till molnet laddas bilden också upp</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Sparad i %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Sparad som fil</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">Du hittar den i mappen du valde</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->
