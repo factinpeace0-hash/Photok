@@ -475,7 +475,7 @@
     <string name="recovery_phrase_new_12_words">12 kelimelik yeni kurtarma kelimeleri</string>
     <string name="recovery_phrase_new_24_words">24 kelimelik yeni kurtarma kelimeleri</string>
     <string name="recovery_phrase_saved_photos_title">Galeriye kaydedildi</string>
-    <string name="recovery_phrase_saved_photos_description">Pictures/Photok klasörüne bak. Galerin buluta yedekleniyorsa görsel de yüklenir</string>
+    <string name="recovery_phrase_saved_photos_description">Pictures/Moment klasörüne bak. Galerin buluta yedekleniyorsa görsel de yüklenir</string>
     <string name="recovery_phrase_saved_to_file">%1$s konumuna kaydedildi</string>
     <string name="recovery_phrase_saved_as_file">Dosya olarak kaydedildi</string>
     <string name="recovery_phrase_saved_file_description">Seçtiğin klasörde bulabilirsin</string>
