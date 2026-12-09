@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">Новая фраза из 12 слов</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Новая фраза из 24 слов</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Сохранено в галерею</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">Ищите в Pictures/Photok. Если галерея синхронизируется с облаком, изображение тоже будет загружено</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">Ищите в Pictures/Moment. Если галерея синхронизируется с облаком, изображение тоже будет загружено</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Сохранено в %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Сохранено как файл</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">Найдите его в выбранной папке</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->
