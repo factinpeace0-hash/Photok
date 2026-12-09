@@ -395,7 +395,10 @@ internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
         .clip(shape)
         .pointerInput(Unit) {
             awaitEachGesture {
-                val down = awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial,
+                )
                 touchPosition = down.position
                 isTouching = true
                 try {
@@ -407,6 +410,14 @@ internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
                             pressed = false
                         } else {
                             touchPosition = change.position
+                            if (
+                                change.pressed &&
+                                (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                            ) {
+                                // A held viewer control owns its drag; do not let the parent
+                                // viewer dismiss or the media pager switch pages underneath it.
+                                change.consume()
+                            }
                             pressed = change.pressed
                         }
                     }
