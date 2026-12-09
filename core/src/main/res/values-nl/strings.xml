@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Versie:</string>
     <string name="about_developed_by">Ontwikkeld door:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Derde partij software</string>
     <string name="about_privacy_policy">Privacybeleid</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,11 +207,11 @@
     <string name="settings_other_feedback_summary">Stuur me een e-mail met feedback</string>
     <string name="settings_other_feedback_mail_subject">Feedback naar Moment</string>
     <string name="settings_other_feedback_mail_body">Schrijf feedback over Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
     <string name="settings_other_sourcecode_title">Broncode</string>
     <string name="settings_other_sourcecode_summary">Bijdragen aan Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Credits</string>
     <string name="settings_other_credits_summary">Bijdragers en credits</string>
     <string name="settings_other_telemetry_title">Gegevensverzameling</string> <!-- TODO: machine translated | EN: Data collection -->
@@ -325,7 +325,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Nieuw in</string>
     <string name="news_view_changelog">Bekijk changelog</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Nieuw</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Verbeterd</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Opgelost</string> <!-- TODO: machine translated | EN: Fixed -->
