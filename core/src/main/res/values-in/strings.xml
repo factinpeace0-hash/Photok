@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Versi:</string>
     <string name="about_developed_by">Dikembangkan oleh:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Perangkat Lunak Pihak Ketiga</string>
     <string name="about_privacy_policy">Kebijakan Privasi</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">Kirim email berisi masukan ke saya</string>
     <string name="settings_other_feedback_mail_subject">Masukan untuk Moment</string>
     <string name="settings_other_feedback_mail_body">Tulis masukanmu tentang Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Kode Sumber</string>
     <string name="settings_other_sourcecode_summary">Berkontribusi pada Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Kredit</string>
     <string name="settings_other_credits_summary">Kontributor dan kredit</string>
     <string name="settings_other_telemetry_title">Pengumpulan data</string>
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Baru di</string>
     <string name="news_view_changelog">Lihat Riwayat Perubahan</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Baru</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Ditingkatkan</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Diperbaiki</string> <!-- TODO: machine translated | EN: Fixed -->
