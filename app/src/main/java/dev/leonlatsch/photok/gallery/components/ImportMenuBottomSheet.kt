@@ -88,6 +88,7 @@ fun ImportMenuBottomSheet(
     onDismissRequest: () -> Unit,
     onImportChoice: (ImportChoice) -> Unit,
     albumName: String?,
+    onOpenMediaPicker: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     GlassPopupSheet(
@@ -100,6 +101,7 @@ fun ImportMenuBottomSheet(
             onImportChoice = onImportChoice,
             onDismissRequest = dismissSheet,
             albumName = albumName,
+            onOpenMediaPicker = onOpenMediaPicker,
         )
     }
 }
@@ -109,22 +111,9 @@ private fun ImportMenuDialogContent(
     onDismissRequest: () -> Unit,
     onImportChoice: (ImportChoice) -> Unit,
     albumName: String?,
+    onOpenMediaPicker: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
-    val onImportNewItems: (List<Uri>) -> Unit = { urisToImport ->
-        onDismissRequest()
-
-        if (urisToImport.isNotEmpty()) {
-            onImportChoice(
-                ImportChoice.AddNewFiles(fileUris = urisToImport)
-            )
-        }
-    }
-
-    val openDocumentLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.OpenMultipleDocuments()
-    ) { onImportNewItems(it) }
-
     val restoreBackupLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) {
             onDismissRequest()
@@ -159,10 +148,8 @@ private fun ImportMenuDialogContent(
                 }
             },
             onClick = {
-                openDocumentLauncher.launchAndIgnoreTimer(
-                    input = PhotoType.entries.map { it.mimeType }.toTypedArray(),
-                    activity = activity,
-                )
+                onDismissRequest()
+                onOpenMediaPicker()
             }
         )
 

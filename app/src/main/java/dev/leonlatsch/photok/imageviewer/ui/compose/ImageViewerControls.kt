@@ -139,7 +139,6 @@ fun ImageViewerControls(
     onScrubPage: (Int) -> Unit = onSelectPage,
     videoPosition: () -> Long = { 0L },
     videoDuration: Long = 0L,
-    onSeekVideo: (Long) -> Unit = {},
     isVideoScrubberExpanded: Boolean = false,
     keepFilmstripVisible: Boolean = false,
     onFilmstripInteractionChange: (Boolean) -> Unit = {},
@@ -211,7 +210,7 @@ fun ImageViewerControls(
                 } else {
                     fadeIn(animationSpec = tween(140))
                 },
-                exit = fadeOut(animationSpec = tween(120)),
+                exit = fadeOut(animationSpec = tween(260)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()
@@ -408,7 +407,6 @@ fun ImageViewerControls(
                 onScrubPage = onScrubPage,
                 videoPosition = videoPosition,
                 videoDuration = videoDuration,
-                onSeekVideo = onSeekVideo,
                 onInteractionChange = onFilmstripInteractionChange,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -420,7 +418,7 @@ fun ImageViewerControls(
             AnimatedVisibility(
                 visible = showButtons,
                 enter = fadeIn(animationSpec = tween(140)),
-                exit = fadeOut(animationSpec = tween(120)),
+                exit = fadeOut(animationSpec = tween(260)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {
                 Row(

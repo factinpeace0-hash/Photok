@@ -149,6 +149,7 @@ fun PhotoGallery(
 ) {
     val activity = LocalActivity.current
     var importMenuBottomSheetVisible by remember { mutableStateOf(false) }
+    var mediaImportPickerVisible by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     var previewPhoto by remember { mutableStateOf<PhotoTile?>(null) }
     var previewSourceBounds by remember { mutableStateOf<Rect?>(null) }
@@ -197,7 +198,24 @@ fun PhotoGallery(
                 open = importMenuBottomSheetVisible,
                 onDismissRequest = { importMenuBottomSheetVisible = false },
                 onImportChoice = onImportChoice,
+                onOpenMediaPicker = {
+                    scope.launch {
+                        delay(280L)
+                        mediaImportPickerVisible = true
+                    }
+                },
                 albumName = albumName,
+            )
+
+            MediaImportPickerSheet(
+                open = mediaImportPickerVisible,
+                onDismissRequest = { mediaImportPickerVisible = false },
+                onImport = { uris ->
+                    mediaImportPickerVisible = false
+                    if (uris.isNotEmpty()) {
+                        onImportChoice(ImportChoice.AddNewFiles(fileUris = uris))
+                    }
+                },
             )
         }
 

@@ -153,19 +153,6 @@ fun ImageViewerScreen(
             }
         }
 
-        // The filmstrip follows the pager's live page while the user swipes.
-        // Keep the media player tied to the settled page so a half-finished swipe
-        // does not repeatedly prepare and replace video sources.
-        val currentPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.currentPage) {
-            derivedStateOf {
-                if (pagerInitialized) {
-                    pagerState.currentPage
-                } else {
-                    itemIndices[anchoredPhotoUuid] ?: pagerState.currentPage
-                }
-            }
-        }
-
         val settledPageIndex by remember(itemIndices, anchoredPhotoUuid, pagerInitialized, pagerState.settledPage) {
             derivedStateOf {
                 if (pagerInitialized) {
@@ -178,16 +165,6 @@ fun ImageViewerScreen(
 
         val currentItem by remember(uiState.items, settledPageIndex) {
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
-        }
-
-        val viewerGlassSource = if (
-            GLASS_ENABLED &&
-            viewerGlassBackdrop != null &&
-            currentItem !is ImageViewerItem.Video
-        ) {
-            Modifier.glassBackdrop(viewerGlassBackdrop)
-        } else {
-            Modifier
         }
 
         val player = remember(currentItem?.photo?.uuid) {
@@ -319,10 +296,35 @@ fun ImageViewerScreen(
 
         val controlsVisible = uiState.inputs.showControls &&
             controlsReady &&
+            !pagerState.isScrollInProgress &&
             !isFilmstripInteractionActive &&
             !isVideoFastForwarding &&
             !isDraggingViewer &&
             !dismissingViewer
+
+        // Sampling the full-screen glass backdrop during the hero morph adds an extra
+        // render pass to every animation frame. Enable it only after the morph settles.
+        val viewerGlassSource = if (
+            GLASS_ENABLED &&
+            viewerGlassBackdrop != null &&
+            currentItem !is ImageViewerItem.Video &&
+            entryTransitionCompleted
+        ) {
+            Modifier.glassBackdrop(viewerGlassBackdrop)
+        } else {
+            Modifier
+        }
+
+        var previousSettledPhotoUuid by remember(photoUuid) { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentItem?.photo?.uuid, pagerInitialized) {
+            val currentUuid = currentItem?.photo?.uuid ?: return@LaunchedEffect
+            if (!pagerInitialized) return@LaunchedEffect
+            val previousUuid = previousSettledPhotoUuid
+            if (previousUuid != null && previousUuid != currentUuid) {
+                handleUiEvent(ImageViewerUiEvent.UpdateShowControls(false))
+            }
+            previousSettledPhotoUuid = currentUuid
+        }
         val viewerUiState = remember(uiState, controlsVisible) {
             uiState.copy(inputs = uiState.inputs.copy(showControls = controlsVisible))
         }
@@ -871,7 +873,7 @@ fun ImageViewerScreen(
                             showControls = controlsVisible,
                             currentItem = currentItem,
                             items = uiState.items,
-                            currentPageIndex = currentPageIndex,
+                            currentPageIndex = settledPageIndex,
                             onSelectPage = { index ->
                                 viewerScope.launch {
                                     pagerState.animateScrollToPage(index)
@@ -884,7 +886,6 @@ fun ImageViewerScreen(
                             },
                             videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,
-                            onSeekVideo = { position -> player?.seekTo(position) },
                             isVideoScrubberExpanded = isVideoScrubberExpanded,
                             keepFilmstripVisible = isFilmstripInteractionActive,
                             onFilmstripInteractionChange = { active ->
