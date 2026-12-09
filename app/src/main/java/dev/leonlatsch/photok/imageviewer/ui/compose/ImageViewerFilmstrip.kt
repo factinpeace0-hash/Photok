@@ -27,7 +27,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.animateScrollBy
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.snapping.SnapPosition
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -59,16 +58,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -103,7 +97,6 @@ internal fun ImageViewerFilmstrip(
     onScrubPage: (Int) -> Unit,
     videoPosition: () -> Long,
     videoDuration: Long,
-    onSeekVideo: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onInteractionChange: (Boolean) -> Unit = {},
 ) {
@@ -111,7 +104,6 @@ internal fun ImageViewerFilmstrip(
     val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
     val hapticView = LocalView.current
     var isUserScrubbing by remember { mutableStateOf(false) }
-    val latestSeekVideo by rememberUpdatedState(onSeekVideo)
     val latestInteractionCallback by rememberUpdatedState(onInteractionChange)
 
     LaunchedEffect(isDragged) {
@@ -128,7 +120,6 @@ internal fun ImageViewerFilmstrip(
                     .collect { index ->
                         if (index != lastScrubbedIndex) {
                             lastScrubbedIndex = index
-                            onScrubPage(index)
                             val effect = if (index == 0 || index == items.lastIndex) {
                                 PhotokHaptic.EDGE_REACHED
                             } else {
@@ -178,7 +169,7 @@ internal fun ImageViewerFilmstrip(
         AnimatedVisibility(
             visible = visible,
             enter = fadeIn(animationSpec = tween(140)),
-            exit = fadeOut(animationSpec = tween(120)),
+            exit = fadeOut(animationSpec = tween(260)),
         ) {
             LazyRow(
                 state = filmstripState,
@@ -191,24 +182,7 @@ internal fun ImageViewerFilmstrip(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(stripHeight)
-                    .graphicsLayer {
-                        compositingStrategy = CompositingStrategy.Offscreen
-                    }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.horizontalGradient(
-                                colorStops = arrayOf(
-                                    0f to Color.Transparent,
-                                    0.16f to Color.Black,
-                                    0.84f to Color.Black,
-                                    1f to Color.Transparent,
-                                ),
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
+                    .height(stripHeight),
             ) {
                 itemsIndexed(
                     items = items,
@@ -261,38 +235,7 @@ internal fun ImageViewerFilmstrip(
                                         modifier = Modifier
                                             .align(Alignment.BottomCenter)
                                             .fillMaxWidth()
-                                            .height(13.dp)
-                                            .pointerInput(videoDuration) {
-                                                var lastDispatchedPosition = Long.MIN_VALUE
-                                                var latestPosition = 0L
-
-                                                fun seekAt(x: Float) {
-                                                    val width = size.width.toFloat()
-                                                    if (videoDuration <= 0L || width <= 0f) return
-                                                    val fraction = (x / width).coerceIn(0f, 1f)
-                                                    latestPosition = (videoDuration * fraction).toLong()
-                                                    if (
-                                                        lastDispatchedPosition == Long.MIN_VALUE ||
-                                                        abs(latestPosition - lastDispatchedPosition) >= 80L
-                                                    ) {
-                                                        latestSeekVideo(latestPosition)
-                                                        lastDispatchedPosition = latestPosition
-                                                    }
-                                                }
-
-                                                detectDragGestures(
-                                                    onDragStart = { offset -> seekAt(offset.x) },
-                                                    onDrag = { change, _ ->
-                                                        change.consume()
-                                                        seekAt(change.position.x)
-                                                    },
-                                                    onDragEnd = {
-                                                        if (videoDuration > 0L && lastDispatchedPosition != latestPosition) {
-                                                            latestSeekVideo(latestPosition)
-                                                        }
-                                                    },
-                                                )
-                                            },
+                                            .height(13.dp),
                                     ) {
                                         val progress = if (videoDuration > 0L) {
                                             (videoPosition().toFloat() / videoDuration.toFloat()).coerceIn(0f, 1f)

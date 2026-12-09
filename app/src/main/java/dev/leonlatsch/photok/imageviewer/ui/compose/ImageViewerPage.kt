@@ -213,6 +213,14 @@ fun BoxScope.ImageViewerImagePage(
     }
 
     val sizeResolver = rememberEncryptedImageSizeResolver()
+    val zoomableState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
+    val zoomFraction = zoomableState.zoomFraction ?: 0f
+
+    LaunchedEffect(zoomFraction) {
+        if (zoomFraction > 0.01f) {
+            handleUiEvent(ImageViewerUiEvent.UpdateShowControls(false))
+        }
+    }
 
     Box(
         modifier = modifier
@@ -220,11 +228,13 @@ fun BoxScope.ImageViewerImagePage(
             .then(sizeResolver)
             .zoomable(
                 onClick = {
-                    handleUiEvent(
-                        ImageViewerUiEvent.ToggleShowControls
-                    )
+                    if (zoomFraction > 0.01f) {
+                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(false))
+                    } else {
+                        handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                    }
                 },
-                state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
+                state = zoomableState,
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     ) {
@@ -456,6 +466,15 @@ fun BoxScope.ImageViewerVideoPage(
         Modifier
     }
     val photo = item.photo
+    val videoThumbnailPainter = rememberEncryptedImagePainter(
+        data = EncryptedImageRequestData.Thumbnail(
+            uuid = photo.uuid,
+            type = photo.type,
+            priority = EncryptedImageLoadPriority.IMMEDIATE,
+        ),
+        placeholder = android.R.color.black,
+        priority = EncryptedImageLoadPriority.IMMEDIATE,
+    )
     val context = LocalContext.current
     val audioManager = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -513,14 +532,25 @@ fun BoxScope.ImageViewerVideoPage(
         surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         shutter = {
             Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .background(Color.Black) // Important! Otherwise last frame is background
                     .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator(
-                    color = LocalContentColor.current,
+                Image(
+                    painter = videoThumbnailPainter,
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize(),
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator(color = LocalContentColor.current)
+                }
             }
         },
         modifier = modifier
@@ -571,21 +601,36 @@ fun BoxScope.ImageViewerVideoPage(
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) break
 
+                            // Pinch belongs exclusively to Telephoto's zoom recognizer.
+                            // Never turn a two-finger gesture into a volume/brightness drag.
+                            if (event.changes.count { it.pressed } > 1) {
+                                if (dragStarted) {
+                                    dragStarted = false
+                                    activeAdjustment = null
+                                    isAdjustmentInteractionActive = false
+                                    adjustmentHideKey++
+                                }
+                                break
+                            }
+
                             val deltaX = change.position.x - down.position.x
                             val deltaY = change.position.y - down.position.y
+                            val horizontalDistance = kotlin.math.abs(deltaX)
+                            val verticalDistance = kotlin.math.abs(deltaY)
 
                             if (!dragStarted) {
-                                // Leave horizontal swipes to the pager; only claim a vertical intent.
-                                if (kotlin.math.abs(deltaX) > viewConfiguration.touchSlop &&
-                                    kotlin.math.abs(deltaX) > kotlin.math.abs(deltaY)
+                                // Require a clearly vertical, deliberate single-finger gesture.
+                                if (horizontalDistance > viewConfiguration.touchSlop * 1.5f &&
+                                    horizontalDistance > verticalDistance
                                 ) {
                                     break
                                 }
-                                if (kotlin.math.abs(deltaY) > viewConfiguration.touchSlop &&
-                                    kotlin.math.abs(deltaY) > kotlin.math.abs(deltaX)
+                                if (verticalDistance > viewConfiguration.touchSlop * 1.5f &&
+                                    verticalDistance > horizontalDistance * 1.35f
                                 ) {
                                     dragStarted = true
-                                    gestureIsVolume = down.position.x < size.width / 2f
+                                    // Right half controls volume; left half controls brightness.
+                                    gestureIsVolume = down.position.x >= size.width / 2f
                                     initialValue = if (gestureIsVolume) {
                                         val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
                                         systemMusicVolume = currentVolume
@@ -598,7 +643,7 @@ fun BoxScope.ImageViewerVideoPage(
                             }
 
                             if (dragStarted) {
-                                val nextValue = (initialValue - deltaY / (size.height * 0.30f)).coerceIn(0f, 1f)
+                                val nextValue = (initialValue - deltaY / (size.height * 0.18f)).coerceIn(0f, 1f)
                                 if (gestureIsVolume) {
                                     val nextVolume = (nextValue * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
                                     if (nextVolume != systemMusicVolume) {
@@ -682,9 +727,9 @@ fun BoxScope.ImageViewerVideoPage(
 
     AnimatedVisibility(
         visible = activeAdjustment != null && !isLongPressFastForwarding,
-        enter = fadeIn(tween(150)) + slideInHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) it / 2 else -it / 2 },
-        exit = fadeOut(tween(190)) + slideOutHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) it / 2 else -it / 2 },
-        modifier = Modifier.align(if (activeAdjustment == VideoAdjustment.Volume) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 16.dp),
+        enter = fadeIn(tween(150)) + slideInHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) -it / 2 else it / 2 },
+        exit = fadeOut(tween(260)) + slideOutHorizontally(tween(260)) { if (activeAdjustment == VideoAdjustment.Volume) -it / 2 else it / 2 },
+        modifier = Modifier.align(if (activeAdjustment == VideoAdjustment.Volume) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 16.dp),
     ) {
         val adjustment = activeAdjustment ?: VideoAdjustment.Volume
         VideoGestureSlider(
@@ -720,7 +765,7 @@ fun BoxScope.ImageViewerVideoPage(
                 stiffness = Spring.StiffnessMedium,
             ),
         ),
-        exit = fadeOut(animationSpec = tween(120)),
+        exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(
@@ -1319,7 +1364,7 @@ private fun BoxScope.TopGradient(visible: Boolean) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(140)),
-        exit = fadeOut(animationSpec = tween(120)),
+        exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.TopCenter)
 
     ) {
@@ -1352,7 +1397,7 @@ private fun BoxScope.BottomGradient(visible: Boolean) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(140)),
-        exit = fadeOut(animationSpec = tween(120)),
+        exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.BottomCenter)
 
     ) {
@@ -1386,7 +1431,7 @@ private fun BoxScope.BottomVideoGradient(visible: Boolean) {
     AnimatedVisibility(
         visible = visible,
         enter = fadeIn(animationSpec = tween(140)),
-        exit = fadeOut(animationSpec = tween(120)),
+        exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.BottomCenter)
 
     ) {

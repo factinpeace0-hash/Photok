@@ -739,6 +739,9 @@ fun MediaImportPickerSheet(
                     if (mediaItems.isEmpty()) {
                         mediaItems = DeviceMediaRepository.loadLatest(context, limit = 48)
                         kotlinx.coroutines.yield()
+                        // Let the sheet finish its entrance and render the recent items
+                        // before starting the more expensive complete MediaStore scan.
+                        delay(280L)
                     }
                     mediaItems = DeviceMediaRepository.load(context)
                     loaded = true
@@ -787,33 +790,44 @@ fun MediaImportPickerSheet(
         }
     }
 
-    val albums = remember(mediaItems) {
-        val bucketAlbums = mediaItems
-            .filter { !it.bucketId.isNullOrBlank() && !it.bucketName.isNullOrBlank() }
-            .groupBy { it.bucketId!! }
-            .map { (id, items) ->
-                PickerAlbum(
-                    id = id,
-                    name = items.first().bucketName!!.trim(),
-                    mediaCount = items.size,
+    val albums by produceState(
+        initialValue = listOf(PickerAlbum(id = null, name = "All media", mediaCount = mediaItems.size)),
+        mediaItems,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            val bucketAlbums = mediaItems
+                .filter { !it.bucketId.isNullOrBlank() && !it.bucketName.isNullOrBlank() }
+                .groupBy { it.bucketId!! }
+                .map { (id, items) ->
+                    PickerAlbum(
+                        id = id,
+                        name = items.first().bucketName!!.trim(),
+                        mediaCount = items.size,
+                    )
+                }
+                .sortedWith(
+                    compareByDescending<PickerAlbum> { it.mediaCount }
+                        .thenBy { it.name.lowercase(Locale.ROOT) },
                 )
-            }
-            .sortedWith(
-                compareByDescending<PickerAlbum> { it.mediaCount }
-                    .thenBy { it.name.lowercase(Locale.ROOT) },
-            )
-
-        listOf(PickerAlbum(id = null, name = "All media", mediaCount = mediaItems.size)) + bucketAlbums
+            listOf(PickerAlbum(id = null, name = "All media", mediaCount = mediaItems.size)) + bucketAlbums
+        }
     }
-    val visibleMedia = remember(mediaItems, selectedAlbumId, mediaFilter) {
-        mediaItems.filter { item ->
-            val inAlbum = selectedAlbumId == null || item.bucketId == selectedAlbumId
-            val inType = when (mediaFilter) {
-                PickerMediaFilter.ALL_FILES -> true
-                PickerMediaFilter.PHOTOS -> !item.isVideo
-                PickerMediaFilter.VIDEOS -> item.isVideo
+    val visibleMedia by produceState(
+        initialValue = emptyList<PickerMedia>(),
+        mediaItems,
+        selectedAlbumId,
+        mediaFilter,
+    ) {
+        value = withContext(Dispatchers.Default) {
+            mediaItems.filter { item ->
+                val inAlbum = selectedAlbumId == null || item.bucketId == selectedAlbumId
+                val inType = when (mediaFilter) {
+                    PickerMediaFilter.ALL_FILES -> true
+                    PickerMediaFilter.PHOTOS -> !item.isVideo
+                    PickerMediaFilter.VIDEOS -> item.isVideo
+                }
+                inAlbum && inType
             }
-            inAlbum && inType
         }
     }
 
@@ -964,7 +978,7 @@ fun MediaImportPickerSheet(
                     .fillMaxSize()
                     .background(Color.Black)
                     .graphicsLayer {
-                        alpha = (0.30f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
+                        alpha = (0.22f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
                             .coerceIn(0f, 0.30f)
                     }
                     .clickable(
