@@ -32,6 +32,7 @@ The vault encrypts media on the device. Decrypted image data is used in memory w
 - Organise private media into albums.
 - Full-screen photo viewing with zoom and pan gestures.
 - Swipe navigation between media and a filmstrip for quick browsing.
+- Multi-select media and run bulk gallery actions.
 - Video playback with seeking, playback-speed, brightness and volume controls.
 - Export or share selected media.
 - Optional cleanup of original files after import or export.
@@ -46,7 +47,8 @@ The vault encrypts media on the device. Decrypted image data is used in memory w
 - Liquid Glass-inspired interface and responsive floating controls.
 - Light, dark and system appearance options.
 - Support for multiple app languages.
-- Optional usage-data controls.
+- Local crash diagnostics retain detailed JVM crash and Android process-exit reports for review on the device.
+- Optional usage-data controls and additional protection tools where available.
 - Additional protection tools may depend on the distribution variant.
 
 ## Privacy and security
