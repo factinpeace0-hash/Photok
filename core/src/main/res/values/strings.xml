@@ -148,11 +148,34 @@
     <!-- ABOUT -->
     <string name="about_version">Version:</string>
     <string name="about_developed_by">Developed by:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Third Party Software</string>
     <string name="about_privacy_policy">Privacy Policy</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
+    <string name="about_dialog_title">About Moment</string>
+    <string name="about_dialog_intro">Moment is a private photo and video vault for Android. It protects personal media in an encrypted on-device safe, with a modern gallery, albums, secure sharing and backup tools.</string>
+    <string name="about_dialog_features_title">Features</string>
+    <string name="about_dialog_security_title">Privacy and security</string>
+    <string name="about_dialog_security_body">Your vault files are encrypted on your device. Decrypted image data is kept in a session-bound memory cache and is cleared when the vault session ends. Cloud backup is an explicit action and stores an encrypted backup.</string>
+    <string name="about_dialog_repository">View source code</string>
+    <string name="about_dialog_close">Close</string>
+    <string-array name="about_dialog_features">
+        <item>Private photo and video vault protected with AES-256 encryption.</item>
+        <item>Import media from your device gallery or share files directly into Moment.</item>
+        <item>Organise photos and videos into personal albums.</item>
+        <item>Browse photos in a zoomable viewer with swipe navigation and a filmstrip.</item>
+        <item>Play videos with playback controls, seeking, speed, brightness and volume controls.</item>
+        <item>Biometric unlock, password protection and a recovery phrase.</item>
+        <item>Automatic vault locking with a configurable timeout.</item>
+        <item>Hide the app icon and launch Moment with a private dialer code.</item>
+        <item>Control whether screenshots are allowed.</item>
+        <item>Create encrypted local backups and Google Drive backups, then restore them.</item>
+        <item>Export and share media, with options to remove imported or exported originals.</item>
+        <item>Choose light, dark or system appearance and supported app languages.</item>
+        <item>Liquid Glass interface, responsive controls and polished media transitions.</item>
+        <item>Optional usage-data controls and additional protection features where available.</item>
+    </string-array>
 
     <!-- SETTINGS -->
     <string name="settings_title">Settings</string>
@@ -207,13 +230,13 @@
     <string name="settings_other_feedback_summary">Send me an email with feedback</string>
     <string name="settings_other_feedback_mail_subject">Feedback to Moment</string>
     <string name="settings_other_feedback_mail_body">Write a feedback about Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Source Code</string>
     <string name="settings_other_sourcecode_summary">Contribute to Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Credits</string>
     <string name="settings_other_credits_summary">Contributors and credits</string>
     <string name="settings_other_telemetry_title">Data collection</string>
@@ -327,7 +350,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">New in</string>
     <string name="news_view_changelog">View Changelog</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">New</string>
     <string name="news_change_kind_improved">Improved</string>
     <string name="news_change_kind_fixed">Fixed</string>
@@ -475,7 +498,7 @@
     <string name="recovery_phrase_new_12_words">New phrase with 12 words</string>
     <string name="recovery_phrase_new_24_words">New phrase with 24 words</string>
     <string name="recovery_phrase_saved_photos_title">Saved to gallery</string>
-    <string name="recovery_phrase_saved_photos_description">Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too</string>
+    <string name="recovery_phrase_saved_photos_description">Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too</string>
     <string name="recovery_phrase_saved_to_file">Saved to %1$s</string>
     <string name="recovery_phrase_saved_as_file">Saved as file</string>
     <string name="recovery_phrase_saved_file_description">Find it in the folder you picked</string>
