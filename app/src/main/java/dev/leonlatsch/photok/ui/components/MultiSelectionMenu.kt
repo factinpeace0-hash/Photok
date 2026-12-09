@@ -18,12 +18,14 @@ package dev.leonlatsch.photok.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
@@ -35,7 +37,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -188,46 +189,64 @@ fun SelectionModePill(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val active = multiSelectionState.isActive.value
-    val scale by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.48f, stiffness = 680f),
-        label = "selection-pill-press-scale",
+    val selectedCount = multiSelectionState.selectedItems.size
+    val label = when {
+        !active -> "Select"
+        selectedCount == 0 -> "Select all"
+        else -> stringResource(R.string.common_cancel)
+    }
+
+    // The capsule follows its content width and settles with a soft, spring-driven morph.
+    val pressScaleX by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.42f, stiffness = 620f),
+        label = "selection-pill-press-scale-x",
+    )
+    val pressScaleY by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.44f, stiffness = 620f),
+        label = "selection-pill-press-scale-y",
     )
 
     GlassPopupSurface(
         modifier = modifier
             .padding(end = 8.dp)
-            .widthIn(min = 116.dp)
+            .animateContentSize(
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 430f),
+            )
             .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
+                scaleX = pressScaleX
+                scaleY = pressScaleY
             }
             .clip(CircleShape)
             .clickable(
+                role = Role.Button,
                 interactionSource = interactionSource,
                 indication = null,
             ) {
-                if (multiSelectionState.isActive.value) {
-                    multiSelectionState.cancelSelection()
-                } else {
-                    multiSelectionState.startSelection()
+                when {
+                    !multiSelectionState.isActive.value -> multiSelectionState.startSelection()
+                    multiSelectionState.selectedItems.isEmpty() -> multiSelectionState.selectAll()
+                    else -> multiSelectionState.cancelSelection()
                 }
             },
         shape = CircleShape,
         interactionSource = interactionSource,
     ) {
         AnimatedContent(
-            targetState = active,
+            targetState = label,
             transitionSpec = {
-                (fadeIn(tween(150)) + scaleIn(initialScale = 0.94f)) togetherWith
-                    (fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.94f))
+                (fadeIn(tween(150)) + scaleIn(initialScale = 0.84f) + slideInVertically { it / 5 }) togetherWith
+                    (fadeOut(tween(100)) + androidx.compose.animation.scaleOut(targetScale = 0.92f) +
+                        slideOutVertically { -it / 5 })
             },
             label = "selection-pill-label",
-        ) { selectionActive ->
+        ) { currentLabel ->
             Text(
-                text = if (selectionActive) stringResource(R.string.menu_ms_unselect_all) else "Select",
+                text = currentLabel,
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 6.dp),
             )
         }

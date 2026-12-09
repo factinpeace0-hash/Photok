@@ -49,6 +49,24 @@ class MultiSelectionState(
         isActive.value = selectedItems.isNotEmpty()
     }
 
+    /**
+     * Toggles a complete group of items. A partially selected group is completed;
+     * an already fully selected group is cleared while selection mode stays active.
+     */
+    fun toggleItems(items: Collection<String>) {
+        val validItems = items.filter { it in allItems }.toSet()
+        if (validItems.isEmpty()) return
+
+        if (validItems.all { it in selectedItems }) {
+            selectedItems.removeAll(validItems)
+        } else {
+            selectedItems.addAll(validItems)
+        }
+
+        isActive.value = true
+        showMore.value = false
+    }
+
     fun setSelectedItems(items: Collection<String>) {
         selectedItems.clear()
         selectedItems.addAll(items.filter { it in allItems })

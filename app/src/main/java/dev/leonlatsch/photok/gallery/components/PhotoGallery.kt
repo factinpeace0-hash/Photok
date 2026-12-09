@@ -21,8 +21,16 @@ import android.net.Uri
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -30,14 +38,17 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +82,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.ui.geometry.Offset
@@ -89,6 +101,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -556,7 +570,18 @@ private fun PhotoGrid(
                     contentType = { "date_header" },
                 ) {
                     FirstLaunchStaggeredItem(index = dateHeaderIndex, enabled = animateInitialItems) {
-                        GalleryDateHeader(date)
+                        val dayPhotoIds = remember(dayPhotos) { dayPhotos.map { it.uuid } }
+                        val selectedCount = dayPhotoIds.count { it in multiSelectionState.selectedItems }
+                        GalleryDateHeader(
+                            date = date,
+                            selectionModeActive = multiSelectionState.isActive.value,
+                            selectedCount = selectedCount,
+                            totalCount = dayPhotoIds.size,
+                            onToggleSelection = {
+                                multiSelectionState.toggleItems(dayPhotoIds)
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            },
+                        )
                     }
                 }
                 firstAnimationIndex++
@@ -630,21 +655,143 @@ private fun LazyGridScope.addGalleryPhotoItems(
 }
 
 @Composable
-private fun GalleryDateHeader(date: LocalDate) {
+private fun GalleryDateHeader(
+    date: LocalDate,
+    selectionModeActive: Boolean,
+    selectedCount: Int,
+    totalCount: Int,
+    onToggleSelection: () -> Unit,
+) {
     val pattern = if (date.year == LocalDate.now().year) {
         "EEEE, d MMMM"
     } else {
         "EEEE, d MMMM yyyy"
     }
-    Text(
-        text = date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())),
-        color = MaterialTheme.colorScheme.onSurface,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = 8.dp, top = 14.dp, bottom = 8.dp),
+            .padding(start = 8.dp, end = 8.dp, top = 14.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = date.format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault())),
+            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+            modifier = Modifier.weight(1f),
+        )
+
+        if (selectionModeActive) {
+            GalleryDateSelectionCheckbox(
+                selectedCount = selectedCount,
+                totalCount = totalCount,
+                onClick = onToggleSelection,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GalleryDateSelectionCheckbox(
+    selectedCount: Int,
+    totalCount: Int,
+    onClick: () -> Unit,
+) {
+    val checked = totalCount > 0 && selectedCount == totalCount
+    val partiallySelected = selectedCount > 0 && !checked
+    val visualState = when {
+        checked -> 2
+        partiallySelected -> 1
+        else -> 0
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+
+    val boxScale by animateFloatAsState(
+        targetValue = when {
+            pressed -> 0.88f
+            checked -> 1.06f
+            partiallySelected -> 1.02f
+            else -> 1f
+        },
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 520f),
+        label = "gallery-date-checkbox-scale",
     )
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            checked -> MaterialTheme.colorScheme.primary
+            partiallySelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.58f)
+            else -> Color.Transparent
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "gallery-date-checkbox-fill",
+    )
+    val outlineColor by animateColorAsState(
+        targetValue = if (checked || partiallySelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+        },
+        animationSpec = tween(durationMillis = 180),
+        label = "gallery-date-checkbox-outline",
+    )
+
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Checkbox,
+                interactionSource = interactionSource,
+                indication = null,
+                onClick = onClick,
+            )
+            .semantics {
+                stateDescription = when {
+                    checked -> "All $totalCount items selected"
+                    partiallySelected -> "$selectedCount of $totalCount items selected"
+                    else -> "Select all $totalCount items"
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .graphicsLayer {
+                    scaleX = boxScale
+                    scaleY = boxScale
+                }
+                .clip(RoundedCornerShape(7.dp))
+                .background(containerColor)
+                .border(1.dp, outlineColor, RoundedCornerShape(7.dp)),
+            contentAlignment = Alignment.Center,
+        ) {
+            AnimatedContent(
+                targetState = visualState,
+                transitionSpec = {
+                    (fadeIn(tween(110)) + androidx.compose.animation.scaleIn(initialScale = 0.68f)) togetherWith
+                        (fadeOut(tween(80)) + androidx.compose.animation.scaleOut(targetScale = 0.68f))
+                },
+                label = "gallery-date-checkbox-mark",
+            ) { state ->
+                when (state) {
+                    2 -> Text(
+                        text = "✓",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                    1 -> Text(
+                        text = "−",
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    )
+                }
+            }
+        }
+    }
 }
 
 private class TileBoundsHolder {
