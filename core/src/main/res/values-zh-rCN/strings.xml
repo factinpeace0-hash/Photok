@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">版本号:</string>
     <string name="about_developed_by">开发者:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">第三方软件</string>
     <string name="about_privacy_policy">隐私政策</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -205,13 +205,13 @@
     <string name="settings_other_feedback_summary">给我发送一封带反馈的电子邮件</string>
     <string name="settings_other_feedback_mail_subject">向 Moment 提供反馈</string>
     <string name="settings_other_feedback_mail_body">写一则 Moment 的反馈 :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">源代码</string>
     <string name="settings_other_sourcecode_summary">给 Moment 作贡献</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">致谢</string>
     <string name="settings_other_credits_summary">贡献者和致谢</string>
     <string name="settings_other_telemetry_title">数据收集</string>
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">新功能</string>
     <string name="news_view_changelog">查看变更记录</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">新增</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">改进</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">修复</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">12 个单词的新短语</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">24 个单词的新短语</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">已保存到相册</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">在 Pictures/Photok 中查找。如果你的图库会备份到云端，这张图片也会被上传</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">在 Pictures/Moment 中查找。如果你的图库会备份到云端，这张图片也会被上传</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">已保存到 %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">已保存为文件</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">在你选择的文件夹中查找</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->

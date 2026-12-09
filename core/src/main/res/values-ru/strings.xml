@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Версия:</string>
     <string name="about_developed_by">Разработано:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Стороннее программное обеспечение</string>
     <string name="about_privacy_policy">Политика конфиденциальности</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">Отправить письмо мне с отзывом</string>
     <string name="settings_other_feedback_mail_subject">Отзыв о Moment</string>
     <string name="settings_other_feedback_mail_body">Напишите отзыв о Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Исходный код</string>
     <string name="settings_other_sourcecode_summary">Внести вклад в Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Титры</string>
     <string name="settings_other_credits_summary">Вкладчики и титры</string>
     <string name="settings_other_telemetry_title">Сбор данных</string> <!-- TODO: machine translated | EN: Data collection -->
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Нововведения в</string>
     <string name="news_view_changelog">Посмотреть список изменений</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Новое</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Улучшено</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Исправлено</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">Новая фраза из 12 слов</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Новая фраза из 24 слов</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Сохранено в галерею</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">Ищите в Pictures/Photok. Если галерея синхронизируется с облаком, изображение тоже будет загружено</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">Ищите в Pictures/Moment. Если галерея синхронизируется с облаком, изображение тоже будет загружено</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Сохранено в %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Сохранено как файл</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">Найдите его в выбранной папке</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->

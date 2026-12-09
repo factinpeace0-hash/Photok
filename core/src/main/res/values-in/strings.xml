@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Versi:</string>
     <string name="about_developed_by">Dikembangkan oleh:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Perangkat Lunak Pihak Ketiga</string>
     <string name="about_privacy_policy">Kebijakan Privasi</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">Kirim email berisi masukan ke saya</string>
     <string name="settings_other_feedback_mail_subject">Masukan untuk Moment</string>
     <string name="settings_other_feedback_mail_body">Tulis masukanmu tentang Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Kode Sumber</string>
     <string name="settings_other_sourcecode_summary">Berkontribusi pada Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Kredit</string>
     <string name="settings_other_credits_summary">Kontributor dan kredit</string>
     <string name="settings_other_telemetry_title">Pengumpulan data</string>
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Baru di</string>
     <string name="news_view_changelog">Lihat Riwayat Perubahan</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Baru</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Ditingkatkan</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Diperbaiki</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">Frasa baru dengan 12 kata</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Frasa baru dengan 24 kata</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Disimpan ke galeri</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">Cari di Pictures/Photok. Jika galerimu dicadangkan ke cloud, gambar ini juga ikut diunggah</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">Cari di Pictures/Moment. Jika galerimu dicadangkan ke cloud, gambar ini juga ikut diunggah</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Disimpan ke %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Disimpan sebagai file</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">Temukan di folder yang kamu pilih</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->

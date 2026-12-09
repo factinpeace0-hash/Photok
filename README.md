@@ -1,146 +1,102 @@
-![Photok](fastlane/metadata/android/en-US/images/featureGraphic.jpg)
+# Moment
 
-[![GitHub release](https://img.shields.io/github/v/release/leonlatsch/Photok.svg?logo=github&label=GitHub)](https://github.com/leonlatsch/Photok/releases/latest)
-[![Google Play](https://img.shields.io/endpoint?color=green&logo=google-play&logoColor=white&url=https%3A%2F%2Fplay.cuzi.workers.dev%2Fplay%3Fi%3Ddev.leonlatsch.photok%26l%3DGPlay%26m%3D%24version)](https://play.google.com/store/apps/details?id=dev.leonlatsch.photok)
-[![F-Droid](https://img.shields.io/f-droid/v/dev.leonlatsch.photok.svg?logo=f-droid&label=F-Droid)](https://f-droid.org/packages/dev.leonlatsch.photok/)
-[![IzzyOnDroid](https://img.shields.io/f-droid/v/dev.leonlatsch.photok.svg?logo=f-droid&label=IzzyOnDroid&baseUrl=https%3A%2F%2Fapt.izzysoft.de%2Ffdroid)](https://apt.izzysoft.de/fdroid/index/apk/dev.leonlatsch.photok)
-![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/leonlatsch/Photok/ci.yml?branch=main)
-[![GitHub](https://img.shields.io/github/license/leonlatsch/Photok)](./LICENSE)
-![Maintenance](https://img.shields.io/maintenance/yes/2026)
-![Twitch Status](https://img.shields.io/twitch/status/leonlatsch?style=flat&logo=twitch)
-![Subreddit subscribers](https://img.shields.io/reddit/subreddit-subscribers/photok?style=flat)
+**A private photo and video vault for Android.**
 
-Private photo vault to hide photos and videos with strong on-device encryption.
+Moment keeps selected personal media inside an encrypted on-device vault. It combines private storage with a modern gallery, albums, a responsive photo and video viewer, and encrypted backup options.
+
+[![CI](https://github.com/factinpeace0-hash/Photok/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/factinpeace0-hash/Photok/actions/workflows/ci.yml)
+[![Signed FOSS release](https://github.com/factinpeace0-hash/Photok/actions/workflows/build-release-apk.yml/badge.svg?branch=main)](https://github.com/factinpeace0-hash/Photok/actions/workflows/build-release-apk.yml)
+[![License](https://img.shields.io/github/license/factinpeace0-hash/Photok)](LICENSE)
 
 ## About
 
-Photok is a secure private photo vault for Android that helps you hide photos and videos using strong AES-256 encryption.
-It protects sensitive media in an encrypted gallery and keeps your private memories safe on your own device.
+Moment is designed for people who want a dedicated, private place for photos and videos that should not remain in their everyday gallery. Import media into your vault, organise it into albums, browse it in a polished viewer, and create encrypted backups when you choose.
 
-All files are encrypted locally and only decrypted in memory while you use the app. No cloud upload is required.
+The vault encrypts media on the device. Decrypted image data is used in memory while the vault is unlocked; the encrypted-image memory cache is tied to the active vault session and is cleared when that session ends. Moment does not require cloud storage to use the vault.
 
-Photok is open source, ad-free, and built with a privacy-first philosophy. It is developed by me (Leon) and public volunteers.
-
-<p align="center">
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.jpg" width="24%" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.jpg" width="24%" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.jpg" width="24%" />
-  <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.jpg" width="24%" />
-</p>
-
-## Download
-
-Photok is available on Google Play and F-Droid. Aswell as some alternatives.
-
-[<img src="https://play.google.com/intl/en_us/badges/images/generic/en_badge_web_generic.png"
-      alt="Download from Google Play"
-      height="80">](https://play.google.com/store/apps/details?id=dev.leonlatsch.photok)
-[<img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png"
-      alt="Get it on F-Droid"
-      height="80">](https://f-droid.org/packages/dev.leonlatsch.photok/)
-[<img src="https://raw.githubusercontent.com/andOTP/andOTP/master/assets/badges/get-it-on-github.png"
-      alt="Get it on GitHub"
-      height="80">](https://github.com/leonlatsch/Photok/releases/latest)
-[<img src="https://gitlab.com/IzzyOnDroid/repo/-/raw/master/assets/IzzyOnDroid.png"
-      alt="Get it on IzzyOnDroid"
-      height="80">](https://apt.izzysoft.de/fdroid/index/apk/dev.leonlatsch.photok)
+**Application ID:** `com.bistle.moment`
 
 ## Features
 
-- Import photos and videos from your gallery
-- Organize private media into albums
-- Export files anytime
-- Create and restore encrypted backups
-- Unlock your vault with fingerprint authentication
-- Share media directly to the vault
-- Option to hide the app icon
-- Automatically delete original files after import
+### Private storage
+- AES-256 encryption for vault media.
+- Password-protected vault with biometric unlock support.
+- Recovery phrase support for account recovery.
+- Configurable automatic lock timeout.
+- Option to hide the app icon and open Moment with a private dialer code.
+- Screenshot permission control.
 
-## Privacy-Focused Design
+### Gallery and media
+- Import photos and videos from the device gallery.
+- Share files directly to Moment from other Android apps.
+- Organise private media into albums.
+- Full-screen photo viewing with zoom and pan gestures.
+- Swipe navigation between media and a filmstrip for quick browsing.
+- Multi-select media and run bulk gallery actions.
+- Video playback with seeking, playback-speed, brightness and volume controls.
+- Export or share selected media.
+- Optional cleanup of original files after import or export.
 
-Photok is designed for people who want real control over their private photos and videos.
-Encryption happens on your device, and imported files are only decrypted in memory while the app is in use.
+### Backup and recovery
+- Create encrypted local backups.
+- Create encrypted Google Drive backups.
+- Restore backups and recover media and album information.
+- Manage backup and restore from inside the app.
 
-Photok can use minimal privacy-friendly analytics to improve stability and user experience.
-These analytics are never used for advertising or cross-app tracking.
+### Experience and controls
+- Liquid Glass-inspired interface and responsive floating controls.
+- Light, dark and system appearance options.
+- Support for multiple app languages.
+- Local crash diagnostics retain detailed JVM crash and Android process-exit reports for review on the device.
+- Optional usage-data controls and additional protection tools where available.
+- Additional protection tools may depend on the distribution variant.
 
-## Translations
-Photok is available in the following languages.
-<!-- BEGIN-TRANSLATIONS -->
-![English](https://img.shields.io/badge/English-blue)
-![Arabic](https://img.shields.io/badge/Arabic-blue)
-![Chinese (China)](https://img.shields.io/badge/Chinese%20(China)-blue)
-![Dutch](https://img.shields.io/badge/Dutch-blue)
-![French](https://img.shields.io/badge/French-blue)
-![German](https://img.shields.io/badge/German-blue)
-![Indonesian](https://img.shields.io/badge/Indonesian-blue)
-![Italian](https://img.shields.io/badge/Italian-blue)
-![Portuguese (Brazil)](https://img.shields.io/badge/Portuguese%20(Brazil)-blue)
-![Russian](https://img.shields.io/badge/Russian-blue)
-![Spanish](https://img.shields.io/badge/Spanish-blue)
-![Swedish](https://img.shields.io/badge/Swedish-blue)
-![Turkish](https://img.shields.io/badge/Turkish-blue)
-![Urdu (India)](https://img.shields.io/badge/Urdu%20(India)-blue)
-<!-- END-TRANSLATIONS -->
+## Privacy and security
 
-Initial texts are hand picked for English and German. The rest is machine translated.
-Contributors from the community then review and fix these machine translations on demand.
+- Vault files are encrypted locally using AES-256.
+- Decrypted images are not written to a plaintext image disk cache.
+- The in-memory image cache is scoped to the active vault session and is cleared when the vault locks or the session ends.
+- Google Drive is used only when the user chooses to create or restore a cloud backup.
+- Usage-data collection can be managed from Settings. The FOSS distribution keeps telemetry disabled by default.
 
-> You want to help translating Photok? See [CONTRIBUTING](CONTRIBUTING.md#Translations)
+Memory caches are subject to Android memory pressure and may evict older images. Moment uses bounded decoding and cache keys that distinguish the same file rendered at different sizes; this improves repeat viewing without keeping unlimited full-size bitmaps in memory.
 
-## Differences Between Google Play and FOSS
+## Build
 
-Photok is distributed in two variants: **Google Play** and **FOSS** (F-Droid, GitHub, IzzyOnDroid).
-The core app is identical, but some features differ due to platform requirements and privacy expectations.
+The project is an Android application built with Kotlin and Jetpack Compose.
 
-| Feature | Google Play | FOSS |
-| --- | --- | --- |
-| **Telemetry** | Enabled by default (can be disabled in settings) | Disabled by default (can be enabled in settings) |
-| **Telemetry opt-in prompt** | No prompt shown | Shown once after first unlock |
-| **In-App Review** | Requested after usage milestones | Not available |
-| **Photok Pro** | Available as an optional add-on | Not available |
+Build the FOSS debug APK locally:
 
-> **Why is telemetry off by default on FOSS?** F-Droid flags apps that transmit data without explicit opt-in as having the *Tracking* anti-feature. No data is ever transmitted unless the user has actively opted in.
+```bash
+./gradlew :app:assembleFossDebug
+```
 
-## Photok Pro
+Build the signed FOSS release APK through GitHub Actions:
 
-Photok Pro is an optional add-on for the Google Play version of Photok. It unlocks additional features while supporting ongoing development and helping me build more features for Photok.
+1. Open [Build Moment FOSS Release APK](https://github.com/factinpeace0-hash/Photok/actions/workflows/build-release-apk.yml).
+2. Select **Run workflow**.
+3. The workflow builds `:app:assembleFossRelease`, verifies the APK signature, calculates a SHA-256 checksum, and uploads the APK as an artifact.
 
-The FOSS will stay true to its name and continue to be free open source software.
+The signed release workflow requires the repository's release-signing secrets to be configured.
 
-- No ads
-- No payments
-- Fully open source under the same Apache 2.0 License.
+## Project structure
 
-## Community
+- `app/` — Android application, gallery, viewer, settings, encryption, backups and platform integration.
+- `core/` — shared UI components, models and resources.
+- `gradle/` — Gradle wrapper and build configuration.
 
-### Contributors
+The Android application ID is `com.bistle.moment`. The existing Kotlin namespace remains an internal source namespace and is different from the installed application ID.
 
-<a href="https://github.com/leonlatsch/Photok/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=leonlatsch/Photok"  alt="Photok Contributors"/>
-</a>
+## License and acknowledgements
 
-## Related Tools
+Moment is distributed under the [Apache License 2.0](LICENSE). Existing third-party notices and copyright headers are retained.
 
-[![RecWare-Photok](https://github-readme-stats.vercel.app/api/pin/?username=Blk-S-Bellamy&repo=RecWare-Photok&show_owner=true&theme=transparent)](https://github.com/Blk-S-Bellamy/RecWare-Photok)
+This repository contains an independently maintained and extensively modified version of the open-source **Photok** project originally created by Leon Latsch. The original project and its contributors are acknowledged; the original Apache-2.0 licensing terms continue to apply to the covered source files.
 
-LICENSE
-=======
+## Contact
 
-    Copyright 2020-2026 Leon Latsch
+For feedback and support, email **haseebgondaledits@gmail.com**.
 
-    Licensed under the Apache License, Version 2.0 (the "License");
-    you may not use this file except in compliance with the License.
-    You may obtain a copy of the License at
+---
 
-        http://www.apache.org/licenses/LICENSE-2.0
-
-    Unless required by applicable law or agreed to in writing, software
-    distributed under the License is distributed on an "AS IS" BASIS,
-    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-    See the License for the specific language governing permissions and
-    limitations under the License.
-
-**Legal Notice**
-
-Google Play and the Google Play logo are trademarks of Google LLC
+[Source code](https://github.com/factinpeace0-hash/Photok) · [Issues](https://github.com/factinpeace0-hash/Photok/issues) · [Releases](https://github.com/factinpeace0-hash/Photok/releases)

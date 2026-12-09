@@ -330,7 +330,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
         val photos = if (selectedPhotoUuids == null) all else all.filter { it.uuid in selectedPhotoUuids }
         require(photos.isNotEmpty()) { "There are no files to back up." }
         require(selectedPhotoUuids == null || photos.size == selectedPhotoUuids.size) {
-            "Some selected files are no longer available in Photok."
+            "Some selected files are no longer available in Moment."
         }
         val missing = photos.firstOrNull { !app.getFileStreamPath(it.internalFileName).isFile }
         require(missing == null) {
@@ -341,7 +341,7 @@ class CloudBackupArchiveBuilder @Inject constructor(
 
     private suspend fun activeVaultSession(): VaultSession =
         (sessionRepository.get() as? VaultSession)
-            ?: throw IOException("Unlock Photok before creating a cloud backup.")
+            ?: throw IOException("Unlock Moment before creating a cloud backup.")
 
     private fun mediaFiles(
         photo: dev.leonlatsch.photok.model.database.entity.Photo,

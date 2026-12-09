@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Versão:</string>
     <string name="about_developed_by">Desenvolvido por:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Software de terceiros</string>
     <string name="about_privacy_policy">Política de Privacidade</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -203,13 +203,13 @@
     <string name="settings_other_feedback_summary">Envie-me um e-mail com o feedback</string>
     <string name="settings_other_feedback_mail_subject">Feedback para Moment</string>
     <string name="settings_other_feedback_mail_body">Escreva um feedback sobre Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Código fonte</string>
     <string name="settings_other_sourcecode_summary">Contribuir para o Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Créditos</string>
     <string name="settings_other_credits_summary">Colaboradores e créditos</string>
     <string name="settings_other_telemetry_title">Coleta de dados</string>
@@ -325,7 +325,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Novo em</string>
     <string name="news_view_changelog">Ver registro de mudanças</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Novo</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Melhorado</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Corrigido</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -477,7 +477,7 @@
     <string name="recovery_phrase_new_12_words">Nova frase com 12 palavras</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Nova frase com 24 palavras</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Salvo na galeria</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">Procure em Pictures/Photok. Se sua galeria faz backup na nuvem, a imagem também é enviada</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">Procure em Pictures/Moment. Se sua galeria faz backup na nuvem, a imagem também é enviada</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Salvo em %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Salvo como arquivo</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">Procure na pasta que você escolheu</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->

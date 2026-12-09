@@ -126,7 +126,7 @@ class CloudBackupViewModel @Inject constructor(
             mutableIsDownloading.value = true
             mutableDownloadedBackup.value = null
             try {
-                val destination = File(app.cacheDir, "recovery/photok_cloud_restore.zip")
+                val destination = File(app.cacheDir, "recovery/moment_cloud_restore.zip")
                 mutableDownloadedBackup.value = uploader.downloadLatestBackup(accessToken, destination)
             } catch (cancelled: CancellationException) {
                 throw cancelled

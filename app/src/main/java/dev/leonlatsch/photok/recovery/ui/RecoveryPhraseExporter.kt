@@ -52,8 +52,8 @@ import java.io.IOException
 import javax.inject.Inject
 
 private const val SHARE_DIR = "recovery"
-private const val IMAGE_FILE_NAME = "photok-recovery-phrase.jpg"
-private const val PHOTOS_SUB_DIR = "Photok"
+private const val IMAGE_FILE_NAME = "moment-recovery-phrase.jpg"
+private const val PHOTOS_SUB_DIR = "Moment"
 private const val ACTION_SHARE_TARGET_CHOSEN = "dev.leonlatsch.photok.RECOVERY_PHRASE_SHARE_TARGET_CHOSEN"
 
 class RecoveryPhraseExporter @Inject constructor(
@@ -165,7 +165,7 @@ class RecoveryPhraseExporter @Inject constructor(
 
     suspend fun copyToClipboard(clipboard: Clipboard, phrase: RecoveryPhrase): RecoveryPhraseSavedTo.Clipboard {
         val clipData = ClipData.newPlainText(
-            "photok-recovery-phrase",
+            "moment-recovery-phrase",
             phrase.toMnemonicString()
         )
         clipboard.setClipEntry(ClipEntry(clipData))

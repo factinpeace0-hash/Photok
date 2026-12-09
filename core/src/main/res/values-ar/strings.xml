@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">إصدار:</string>
     <string name="about_developed_by">عُرِبَ بواسطة:</string>
-    <string name="about_website_label">MRX7014</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">برامج الطرف الثالث</string>
     <string name="about_privacy_policy">سياسة الخصوصية</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -208,11 +208,11 @@
     <string name="settings_other_feedback_summary">أرسل لي بريدًا إلكترونيًا مع التعليقات</string>
     <string name="settings_other_feedback_mail_subject">ردود الفعل على Moment </string>
     <string name="settings_other_feedback_mail_body">اكتب تعليقًا عن Moment :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
     <string name="settings_other_sourcecode_title">الكود البرمجي للتطبيق</string>
     <string name="settings_other_sourcecode_summary">المساهمة في Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">الاعتمادات</string>
     <string name="settings_other_credits_summary">المساهمون والاعتمادات</string>
     <string name="settings_other_telemetry_title">جمع البيانات</string> <!-- TODO: machine translated | EN: Data collection -->
@@ -326,7 +326,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">الجديد في</string>
     <string name="news_view_changelog">مشاهدة ملف Changelog</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">جديد</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">محسّن</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">تم الإصلاح</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">عبارة جديدة من 12 كلمة</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">عبارة جديدة من 24 كلمة</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">حُفظت في المعرض</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">ابحث عنها في Pictures/Photok. إذا كان معرض الصور ينسخ احتياطيًا إلى السحابة، فسيتم رفع الصورة أيضًا</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">ابحث عنها في Pictures/Moment. إذا كان معرض الصور ينسخ احتياطيًا إلى السحابة، فسيتم رفع الصورة أيضًا</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">حُفظت في %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">حُفظت كملف</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">ستجدها في المجلد الذي اخترته</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->

@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">ورژن:</string>
     <string name="about_developed_by">بنانے والا:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">دیگر سافٹ ویئر</string>
     <string name="about_privacy_policy">رازداری کی پالیسی</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">ہمیں ای میل کر کے بتائیں کہ ایپ کیسی ہے</string>
     <string name="settings_other_feedback_mail_subject">Moment کے بارے میں رائے</string>
     <string name="settings_other_feedback_mail_body">Moment کے بارے میں کچھ لکھیں :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">سورس کوڈ</string>
     <string name="settings_other_sourcecode_summary">ایپ بنانے میں حصہ لیں</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">شکریہ</string>
     <string name="settings_other_credits_summary">مدد کرنے والوں کے نام</string>
     <string name="settings_other_telemetry_title">ڈیٹا اکٹھا کرنا</string> <!-- TODO: machine translated | EN: Data collection -->
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">نیا کیا ہے</string>
     <string name="news_view_changelog">تبدیلیوں کی لسٹ دیکھیں</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">نیا</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">بہتر</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">درست کیا گیا</string> <!-- TODO: machine translated | EN: Fixed -->
@@ -474,7 +474,7 @@
     <string name="recovery_phrase_new_12_words">12 الفاظ والی نئی فریز</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">24 الفاظ والی نئی فریز</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">گیلری میں محفوظ ہو گئی</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">اسے Pictures/Photok میں دیکھیں۔ اگر آپ کی گیلری کا بیک اپ کلاؤڈ پر جاتا ہے تو یہ تصویر بھی اپ لوڈ ہو جائے گی</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">اسے Pictures/Moment میں دیکھیں۔ اگر آپ کی گیلری کا بیک اپ کلاؤڈ پر جاتا ہے تو یہ تصویر بھی اپ لوڈ ہو جائے گی</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">%1$s میں محفوظ ہو گئی</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">فائل کے طور پر محفوظ ہو گئی</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">اسے اپنے چنے ہوئے فولڈر میں دیکھیں</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->
