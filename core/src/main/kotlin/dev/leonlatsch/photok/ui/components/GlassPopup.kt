@@ -38,7 +38,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -81,6 +84,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -192,9 +196,11 @@ fun GlassPopupSurface(
     blurRadius: Dp = 3.dp,
     interactive: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
+    preventParentGesturesOnDrag: Boolean = false,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val backdrop = LocalPhotokGlassBackdrop.current
+    val surfaceInteractionSource = interactionSource ?: remember { MutableInteractionSource() }
     val glassState = if (GLASS_ENABLED && !nativeStyle && backdrop != null) {
         rememberGlassEffectState()
     } else {
@@ -218,7 +224,7 @@ fun GlassPopupSurface(
             glass = glassMaterial,
             shape = glassShape,
             state = glassState,
-            interactionSource = interactionSource,
+            interactionSource = surfaceInteractionSource,
         )
     } else {
         Modifier
@@ -226,10 +232,54 @@ fun GlassPopupSurface(
             .background(fallbackColor, shape)
     }
 
+    val touchInteractionModifier = if (
+        interactive && (interactionSource == null || preventParentGesturesOnDrag)
+    ) {
+        Modifier.pointerInput(surfaceInteractionSource, preventParentGesturesOnDrag) {
+            awaitEachGesture {
+                val down = awaitFirstDown(
+                    requireUnconsumed = false,
+                    pass = PointerEventPass.Initial,
+                )
+                val drivesGlassInteraction = interactionSource == null
+                val press = PressInteraction.Press(down.position)
+                if (drivesGlassInteraction) surfaceInteractionSource.tryEmit(press)
+                var released = false
+                try {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            released = true
+                            break
+                        }
+                        if (
+                            preventParentGesturesOnDrag &&
+                            (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                        ) {
+                            // A drag that starts on a glass control belongs to that control,
+                            // not to the viewer pager or the swipe-to-dismiss parent.
+                            change.consume()
+                        }
+                    }
+                } finally {
+                    if (drivesGlassInteraction) {
+                        surfaceInteractionSource.tryEmit(
+                            if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press),
+                        )
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
+
     Box(
         modifier = modifier
             .then(materialModifier)
             .clip(shape)
+            .then(touchInteractionModifier)
             .then(
                 when {
                     nativeStyle -> Modifier.border(

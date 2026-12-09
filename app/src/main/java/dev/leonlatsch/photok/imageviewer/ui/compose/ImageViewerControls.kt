@@ -658,6 +658,7 @@ private fun ViewerControlSurface(
             modifier = modifier,
             shape = shape,
             interactionSource = interactionSource,
+            preventParentGesturesOnDrag = true,
             content = content,
         )
     } else {
