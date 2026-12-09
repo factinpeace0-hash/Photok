@@ -122,6 +122,7 @@ import dev.leonlatsch.photok.settings.domain.PrefsScreenConfig
 import dev.leonlatsch.photok.settings.domain.models.SettingsEnum
 import dev.leonlatsch.photok.settings.domain.models.SystemDesignEnum
 import dev.leonlatsch.photok.settings.ui.SettingsActionKeys
+import dev.leonlatsch.photok.settings.ui.MomentAboutDialog
 import dev.leonlatsch.photok.settings.ui.changepassword.ChangePasswordSheet
 import dev.leonlatsch.photok.settings.ui.hideapp.SecretLaunchCodeDialog
 import dev.leonlatsch.photok.settings.ui.hideapp.ToggleAppVisibilityDialog
@@ -138,7 +139,7 @@ val LocalPreferencesValues: ProvidableCompositionLocal<Map<String, *>> =
     compositionLocalOf { emptyMap<String, String>() }
 
 fun createBackupFilename(): String =
-    "photok_backup_${BindingConverters.millisToFormattedDateConverter(System.currentTimeMillis())}.zip"
+    "moment_backup_${BindingConverters.millisToFormattedDateConverter(System.currentTimeMillis())}.zip"
 
 
 @SuppressLint("LocalContextGetResourceValueCall")
@@ -153,6 +154,7 @@ fun SettingsCallbacks(
 
     var showSecretLaunchCodeDialog by remember { mutableStateOf(false) }
     var showUsageDataSheet by rememberSaveable { mutableStateOf(false) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     var showRecoveryPhraseSheet by rememberSaveable { mutableStateOf(false) }
     var showChangePasswordSheet by rememberSaveable { mutableStateOf(false) }
     var keepRecoveryPhraseSheetMounted by remember { mutableStateOf(false) }
@@ -269,7 +271,7 @@ fun SettingsCallbacks(
         }
 
         viewModel.registerPreferenceCallback(SettingsActionKeys.KEY_ACTION_ABOUT) {
-            navigator.navigate(AppRoute.About)
+            showAboutDialog = true
             false
         }
 
@@ -283,6 +285,11 @@ fun SettingsCallbacks(
     TelemetryExplanationSheet(
         visible = showUsageDataSheet,
         onDismissRequest = { showUsageDataSheet = false },
+    )
+
+    MomentAboutDialog(
+        visible = showAboutDialog,
+        onDismissRequest = { showAboutDialog = false },
     )
 
     ConfirmPasswordDialog(
