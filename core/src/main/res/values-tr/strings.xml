@@ -147,8 +147,8 @@
     <!-- ABOUT -->
     <string name="about_version">Sürüm:</string>
     <string name="about_developed_by">Geliştirici:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Üçüncü Parti Yazılımlar</string>
     <string name="about_privacy_policy">Gizlilik Politikası</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -206,13 +206,13 @@
     <string name="settings_other_feedback_summary">Geri bildirim içeren bir e-posta gönder</string>
     <string name="settings_other_feedback_mail_subject">Moment Hakkında Geri Bildirim</string>
     <string name="settings_other_feedback_mail_body">Moment hakkında geri bildiriminizi yazın :)</string>
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Kaynak Kod</string>
     <string name="settings_other_sourcecode_summary">Moment\'a katkıda bulunun</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Katkıda Bulunanlar</string>
     <string name="settings_other_credits_summary">Katkıda bulunanlar ve teşekkürler</string>
     <string name="settings_other_telemetry_title">Veri toplama</string>
@@ -326,7 +326,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Yenilikler</string>
     <string name="news_view_changelog">Değişiklik Günlüğünü Görüntüle</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Yeni</string> 
     <string name="news_change_kind_improved">Geliştirildi</string>
     <string name="news_change_kind_fixed">Düzeltildi</string> 
