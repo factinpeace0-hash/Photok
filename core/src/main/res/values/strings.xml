@@ -157,7 +157,7 @@
     <string name="about_dialog_intro">Moment is a private photo and video vault for Android. It protects personal media in an encrypted on-device safe, with a modern gallery, albums, secure sharing and backup tools.</string>
     <string name="about_dialog_features_title">Features</string>
     <string name="about_dialog_security_title">Privacy and security</string>
-    <string name="about_dialog_security_body">Your vault files are encrypted on your device. Decrypted image data is kept in a session-bound memory cache and is cleared when the vault session ends. Cloud backup is an explicit action and stores an encrypted backup.</string>
+    <string name="about_dialog_security_body">Your vault files are encrypted on your device. Decrypted image data is kept in a bounded, session-bound memory cache and is cleared when the vault session ends; Android may evict older cached images earlier under memory pressure. Cloud backup is an explicit action and stores an encrypted backup.</string>
     <string name="about_dialog_repository">View source code</string>
     <string name="about_dialog_close">Close</string>
     <string-array name="about_dialog_features">
