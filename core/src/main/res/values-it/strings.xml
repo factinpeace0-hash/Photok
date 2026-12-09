@@ -475,7 +475,7 @@
     <string name="recovery_phrase_new_12_words">Nuova frase di 12 parole</string> <!-- TODO: machine translated | EN: New phrase with 12 words -->
     <string name="recovery_phrase_new_24_words">Nuova frase di 24 parole</string> <!-- TODO: machine translated | EN: New phrase with 24 words -->
     <string name="recovery_phrase_saved_photos_title">Salvata nella galleria</string> <!-- TODO: machine translated | EN: Saved to gallery -->
-    <string name="recovery_phrase_saved_photos_description">La trovi in Pictures/Photok. Se la tua galleria fa il backup sul cloud, anche l\'immagine viene caricata</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Photok. If your gallery backs up to the cloud, the image is uploaded too -->
+    <string name="recovery_phrase_saved_photos_description">La trovi in Pictures/Moment. Se la tua galleria fa il backup sul cloud, anche l\'immagine viene caricata</string> <!-- TODO: machine translated | EN: Look for it in Pictures/Moment. If your gallery backs up to the cloud, the image is uploaded too -->
     <string name="recovery_phrase_saved_to_file">Salvata in %1$s</string> <!-- TODO: machine translated | EN: Saved to %1$s -->
     <string name="recovery_phrase_saved_as_file">Salvata come file</string> <!-- TODO: machine translated | EN: Saved as file -->
     <string name="recovery_phrase_saved_file_description">La trovi nella cartella che hai scelto</string> <!-- TODO: machine translated | EN: Find it in the folder you picked -->
