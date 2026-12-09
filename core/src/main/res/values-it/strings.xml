@@ -148,8 +148,8 @@
     <!-- ABOUT -->
     <string name="about_version">Versione:</string>
     <string name="about_developed_by">Sviluppato da:</string>
-    <string name="about_website_label">leonlatsch.dev</string>
-    <string name="about_website_url">https://leonlatsch.dev</string>
+    <string name="about_website_label">Moment on GitHub</string>
+    <string name="about_website_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="about_third_party">Software di terze parti</string>
     <string name="about_privacy_policy">Informativa sulla privacy</string>
     <string name="about_privacy_policy_url">https://photok.app/privacy</string>
@@ -207,13 +207,13 @@
     <string name="settings_other_feedback_summary">Inviami un\'email con il tuo feedback</string>
     <string name="settings_other_feedback_mail_subject">Feedback to Moment</string> <!-- KEPT IN ENGLISH FOR EMAIL SUBJECT -->
     <string name="settings_other_feedback_mail_body">Write a feedback about Moment :)</string> <!-- KEPT IN ENGLISH FOR EMAIL BODY -->
-    <string name="settings_other_feedback_mail_emailaddress">support@photok.app</string>
+    <string name="settings_other_feedback_mail_emailaddress">haseebgondaledits@gmail.com</string>
 
 
 
     <string name="settings_other_sourcecode_title">Codice Sorgente</string>
     <string name="settings_other_sourcecode_summary">Contribuisci a Moment</string>
-    <string name="settings_other_sourcecode_url">https://github.com/leonlatsch/Photok</string>
+    <string name="settings_other_sourcecode_url">https://github.com/factinpeace0-hash/Photok</string>
     <string name="settings_other_credits_title">Crediti</string>
     <string name="settings_other_credits_summary">Collaboratori e crediti</string>
     <string name="settings_other_telemetry_title">Raccolta dati</string> <!-- TODO: machine translated | EN: Data collection -->
@@ -327,7 +327,7 @@
     <!-- NEWS -->
     <string name="news_new_in_title">Novità in</string> 
     <string name="news_view_changelog">Visualizza Changelog</string>
-    <string name="news_changelog_url">https://github.com/leonlatsch/Photok/releases</string>
+    <string name="news_changelog_url">https://github.com/factinpeace0-hash/Photok/releases</string>
     <string name="news_change_kind_new">Nuovo</string> <!-- TODO: machine translated | EN: New -->
     <string name="news_change_kind_improved">Migliorato</string> <!-- TODO: machine translated | EN: Improved -->
     <string name="news_change_kind_fixed">Corretto</string> <!-- TODO: machine translated | EN: Fixed -->
