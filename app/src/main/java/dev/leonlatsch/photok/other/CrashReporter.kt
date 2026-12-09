@@ -5,6 +5,7 @@ import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.os.Build
+import dev.leonlatsch.photok.BuildConfig
 import timber.log.Timber
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -283,7 +284,7 @@ object CrashReporter {
         appendLine("APP AND DEVICE DETAILS")
         appendLine("App: " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ")")
         appendLine("Package: " + context.packageName)
-        appendLine("Build type: " + if (BuildConfig.DEBUG) "debug" else "release")
+        appendLine("Build type: " + (if (BuildConfig.DEBUG) "debug" else "release"))
         appendLine("Device: " + Build.MANUFACTURER + " " + Build.MODEL)
         appendLine("Brand / device: " + Build.BRAND + " / " + Build.DEVICE)
         appendLine("Android: " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + ")")
