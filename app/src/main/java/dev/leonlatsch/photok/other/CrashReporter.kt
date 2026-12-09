@@ -13,6 +13,7 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.io.PrintWriter
 import java.io.StringWriter
+import java.util.Base64
 import java.util.Date
 
 /**
@@ -230,7 +231,13 @@ object CrashReporter {
         exitInfo: ApplicationExitInfo,
     ): String {
         val trace = runCatching {
-            exitInfo.traceInputStream?.use { input -> input.readUtf8Limited(MAX_TRACE_BYTES) }
+            exitInfo.traceInputStream?.use { input ->
+                if (exitInfo.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                    input.readBase64Limited(MAX_TRACE_BYTES)
+                } else {
+                    input.readUtf8Limited(MAX_TRACE_BYTES)
+                }
+            }
         }.getOrNull()
 
         val category = reasonLabel(exitInfo.reason)
@@ -274,6 +281,9 @@ object CrashReporter {
             if (trace.isNullOrBlank()) {
                 appendLine("Android did not expose a trace for this process exit.")
             } else {
+                if (exitInfo.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+                    appendLine("Format: Base64-encoded Android native tombstone protobuf.")
+                }
                 appendLine(trace)
             }
         }.take(MAX_REPORT_CHARS)
@@ -359,6 +369,26 @@ object CrashReporter {
     }
 
     private fun InputStream.readUtf8Limited(maxBytes: Int): String {
+        val bytes = readLimitedBytes(maxBytes)
+        val text = String(bytes, Charsets.UTF_8)
+        return if (bytes.size >= maxBytes) {
+            text + "\n[Trace truncated at " + maxBytes + " bytes.]"
+        } else {
+            text
+        }
+    }
+
+    private fun InputStream.readBase64Limited(maxBytes: Int): String {
+        val bytes = readLimitedBytes(maxBytes)
+        val encoded = Base64.getEncoder().encodeToString(bytes)
+        return if (bytes.size >= maxBytes) {
+            encoded + "\n[Binary trace truncated at " + maxBytes + " bytes.]"
+        } else {
+            encoded
+        }
+    }
+
+    private fun InputStream.readLimitedBytes(maxBytes: Int): ByteArray {
         val output = ByteArrayOutputStream()
         val buffer = ByteArray(4 * 1024)
         while (output.size() < maxBytes) {
@@ -366,11 +396,6 @@ object CrashReporter {
             if (count <= 0) break
             output.write(buffer, 0, count)
         }
-        val text = output.toString("UTF-8")
-        return if (output.size() >= maxBytes) {
-            text + "\n[Trace truncated at " + maxBytes + " bytes.]"
-        } else {
-            text
-        }
+        return output.toByteArray()
     }
 }
