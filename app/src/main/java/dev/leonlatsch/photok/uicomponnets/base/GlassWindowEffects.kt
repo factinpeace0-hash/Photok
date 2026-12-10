@@ -32,33 +32,30 @@ internal fun Context.createGlassPopupBackground(
     val density = resources.displayMetrics.density
     val isDark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
-    val radius = 28f * density
+    val radius = 36f * density
     val radii = if (topCornersOnly) {
         floatArrayOf(radius, radius, radius, radius, 0f, 0f, 0f, 0f)
     } else {
         FloatArray(8) { radius }
     }
 
-    val blurAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-        runCatching {
-            (getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
-        }.getOrDefault(false)
+
 
     return GradientDrawable(
         GradientDrawable.Orientation.TL_BR,
-        if (blurAvailable) {
-            if (isDark) {
-                intArrayOf(Color.argb(36, 255, 255, 255), Color.argb(18, 255, 255, 255), Color.argb(28, 16, 20, 28))
-            } else {
-                intArrayOf(Color.argb(56, 255, 255, 255), Color.argb(28, 255, 255, 255), Color.argb(30, 220, 228, 240))
-            }
+        if (isDark) {
+            intArrayOf(
+                Color.argb(112, 255, 255, 255),
+                Color.argb(78, 255, 255, 255),
+                Color.argb(92, 22, 27, 36),
+            )
         } else {
-            if (isDark) {
-                intArrayOf(Color.rgb(28, 32, 40), Color.rgb(28, 32, 40))
-            } else {
-                intArrayOf(Color.rgb(246, 248, 252), Color.rgb(246, 248, 252))
-            }
-        },
+            intArrayOf(
+                Color.argb(118, 255, 255, 255),
+                Color.argb(82, 255, 255, 255),
+                Color.argb(92, 220, 228, 240),
+            )
+        }
     ).apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadii = radii

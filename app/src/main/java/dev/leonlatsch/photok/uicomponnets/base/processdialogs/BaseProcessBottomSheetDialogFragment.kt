@@ -16,6 +16,8 @@
 
 package dev.leonlatsch.photok.uicomponnets.base.processdialogs
 
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.View
 import android.view.WindowManager
@@ -61,6 +63,26 @@ abstract class BaseProcessBottomSheetDialogFragment<T> : BindableBottomSheetDial
         super.onViewCreated(view, savedInstanceState)
 
         viewModel.processState = ProcessState.INITIALIZE
+
+        fun styleGlassActionButton(button: android.widget.Button, emphasized: Boolean) {
+            val colors = if (emphasized) {
+                intArrayOf(Color.argb(104, 255, 255, 255), Color.argb(62, 255, 255, 255))
+            } else {
+                intArrayOf(Color.argb(58, 255, 255, 255), Color.argb(34, 255, 255, 255))
+            }
+            button.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, colors).apply {
+                cornerRadius = 22f * resources.displayMetrics.density
+                setStroke(
+                    resources.displayMetrics.density.toInt().coerceAtLeast(1),
+                    Color.argb(if (emphasized) 150 else 105, 255, 255, 255),
+                )
+            }
+            button.setTextColor(Color.WHITE)
+            button.isAllCaps = false
+            button.elevation = 0f
+        }
+        styleGlassActionButton(binding.processAbortButton, emphasized = false)
+        styleGlassActionButton(binding.processCloseButton, emphasized = true)
 
         activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 

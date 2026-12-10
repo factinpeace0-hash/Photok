@@ -882,7 +882,7 @@ fun ImageViewerScreen(
                             showControls = controlsVisible,
                             currentItem = currentItem,
                             items = uiState.items,
-                            currentPageIndex = settledPageIndex,
+                            currentPageIndex = pagerState.currentPage,
                             onSelectPage = { index ->
                                 viewerScope.launch {
                                     pagerState.animateScrollToPage(index)

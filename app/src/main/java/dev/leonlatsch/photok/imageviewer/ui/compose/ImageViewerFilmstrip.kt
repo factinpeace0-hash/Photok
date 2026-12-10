@@ -20,6 +20,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -39,6 +41,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
@@ -81,12 +84,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 32.dp
+private val FilmstripSlotWidth = 28.dp
 private val FilmstripSelectedSlotWidth = 42.dp
 private val FilmstripSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 38.dp
 private val FilmstripRestingHeight = 31.dp
 private val FilmstripSpacing = 2.dp
+private val FilmstripNeighborOverlap = 2.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -218,9 +222,18 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    val slotWidth = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
-                    val thumbnailWidth = if (selected) 32.dp else 25.dp
-                    val thumbnailHeight = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
+                    val slotWidthTarget = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
+                    val thumbnailWidthTarget = if (selected) 32.dp else 25.dp
+                    val thumbnailHeightTarget = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
+                    val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.78f, stiffness = 520f)
+                    val slotWidth by animateDpAsState(slotWidthTarget, sizeSpring, label = "filmstrip-slot-width")
+                    val thumbnailWidth by animateDpAsState(thumbnailWidthTarget, sizeSpring, label = "filmstrip-thumbnail-width")
+                    val thumbnailHeight by animateDpAsState(thumbnailHeightTarget, sizeSpring, label = "filmstrip-thumbnail-height")
+                    val neighborOffset = when (index) {
+                        currentPageIndex - 1 -> -FilmstripNeighborOverlap
+                        currentPageIndex + 1 -> FilmstripNeighborOverlap
+                        else -> 0.dp
+                    }
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
                         EncryptedImageRequestData.Thumbnail(
                             uuid = photo.uuid,
@@ -232,7 +245,8 @@ internal fun ImageViewerFilmstrip(
                     Box(
                         modifier = Modifier
                             .width(slotWidth)
-                            .height(stripHeight),
+                            .height(stripHeight)
+                            .offset(x = neighborOffset),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(

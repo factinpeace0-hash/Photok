@@ -16,7 +16,13 @@
 
 package dev.leonlatsch.photok.ui.components
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.os.Build
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -35,6 +41,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -73,12 +80,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -96,6 +106,8 @@ import androidx.compose.material3.MaterialTheme
 import io.github.itshedimisawi.vitro.glassEffect
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
 
 private const val DIALOG_EXIT_MS = 170L
@@ -104,7 +116,7 @@ val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
 val LocalGlassPopupNativeStyle = compositionLocalOf { false }
 
-val GlassPopupShape: CornerBasedShape = RoundedCornerShape(28.dp)
+val GlassPopupShape: CornerBasedShape = RoundedCornerShape(36.dp)
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
 @Composable
@@ -325,34 +337,109 @@ fun GlassPopupDialog(
     if (dialogMounted) {
         Dialog(
             onDismissRequest = onDismissRequest,
-            properties = glassDialogProperties(),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            if (!nativeStyle) GlassPopupWindowBlurEffect(28.dp)
-            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
-                AnimatedVisibility(
-                    visible = visible,
-                    enter = fadeIn(tween(170)) + scaleIn(
-                        initialScale = 0.90f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
-                    ),
-                    exit = fadeOut(tween(130)) + scaleOut(
-                        targetScale = 0.95f,
-                        animationSpec = tween(130),
-                    ),
-                ) {
-                    GlassPopupSurface(
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .widthIn(max = 400.dp)
-                            .wrapContentHeight(),
-                        nativeStyle = nativeStyle,
-                        content = content,
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (!nativeStyle) {
+                    StaticGlassSnapshotBackdrop()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onDismissRequest,
+                            ),
                     )
+                }
+                CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+                    AnimatedVisibility(
+                        visible = visible,
+                        enter = fadeIn(tween(170)) + scaleIn(
+                            initialScale = 0.90f,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+                        ),
+                        exit = fadeOut(tween(130)) + scaleOut(
+                            targetScale = 0.95f,
+                            animationSpec = tween(130),
+                        ),
+                    ) {
+                        GlassPopupSurface(
+                            modifier = modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp)
+                                .widthIn(max = 400.dp)
+                                .wrapContentHeight(),
+                            containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
+                            nativeStyle = nativeStyle,
+                            content = content,
+                        )
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun StaticGlassSnapshotBackdrop() {
+    val context = LocalContext.current
+    var snapshot by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+
+    LaunchedEffect(context) {
+        val activity = context.findActivityForGlassSnapshot() ?: return@LaunchedEffect
+        val decor = activity.window.decorView
+        val width = (decor.width / 3).coerceAtLeast(1)
+        val height = (decor.height / 3).coerceAtLeast(1)
+        if (decor.width <= 0 || decor.height <= 0) return@LaunchedEffect
+
+        val source = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        val result = suspendCancellableCoroutine<Int> { continuation ->
+            runCatching {
+                PixelCopy.request(
+                    activity.window,
+                    source,
+                    { copyResult ->
+                        if (continuation.isActive) continuation.resume(copyResult)
+                    },
+                    Handler(Looper.getMainLooper()),
+                )
+            }.onFailure {
+                if (continuation.isActive) continuation.resume(PixelCopy.ERROR_UNKNOWN)
+            }
+        }
+
+        if (result == PixelCopy.SUCCESS) {
+            snapshot = source.asImageBitmap()
+        } else {
+            source.recycle()
+        }
+    }
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        snapshot?.let {
+            Image(
+                bitmap = it,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize().blur(28.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.42f)),
+        )
+    }
+}
+
+private tailrec fun Context.findActivityForGlassSnapshot(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivityForGlassSnapshot()
+    else -> null
 }
 
 /**
@@ -408,12 +495,12 @@ fun GlassPopupSheet(
             onDismissRequest = { requestDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            if (!nativeStyle) GlassPopupWindowBlurEffect(32.dp)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    if (!nativeStyle) StaticGlassSnapshotBackdrop()
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -441,6 +528,7 @@ fun GlassPopupSheet(
                                 .heightIn(max = maxSheetHeight)
                                 .graphicsLayer { translationY = dragOffset.value },
                             shape = GlassSheetShape,
+                            containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
                             nativeStyle = nativeStyle,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
