@@ -669,6 +669,7 @@ private fun PreviewMediaContent(
     val videoDurationMs = player?.duration?.takeIf { it > 0L } ?: 0L
 
     LaunchedEffect(player, isCompact) {
+        if (isCompact) return@LaunchedEffect
         val activePlayer = player ?: return@LaunchedEffect
         while (true) {
             if (!isSeeking) currentPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
