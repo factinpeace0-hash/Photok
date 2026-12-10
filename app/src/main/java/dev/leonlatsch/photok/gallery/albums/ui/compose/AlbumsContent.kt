@@ -37,7 +37,7 @@ import dev.leonlatsch.photok.gallery.components.MultiSelectionState
 fun AlbumsContent(
     content: AlbumsUiState.Content,
     handleUiEvent: (AlbumsUiEvent) -> Unit,
-    multiSelectionState: MultiSelectionState,
+    multiSelectionState: MultiSelectionState? = null,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
@@ -67,7 +67,7 @@ fun AlbumsGridOrList(
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
     animateInitialItems: Boolean = false,
-    multiSelectionState: MultiSelectionState,
+    multiSelectionState: MultiSelectionState? = null,
 ) {
     Crossfade(displayMode) {
         when (it) {
