@@ -414,9 +414,9 @@ private fun StaticGlassSnapshotBackdrop() {
 
         if (result == PixelCopy.SUCCESS) {
             snapshot = source.asImageBitmap()
-
+        } else {
+            source.recycle()
         }
-        source.recycle()
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
