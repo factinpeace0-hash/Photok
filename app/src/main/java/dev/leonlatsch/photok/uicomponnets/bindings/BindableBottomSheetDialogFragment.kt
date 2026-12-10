@@ -20,12 +20,9 @@ import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.LayerDrawable
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -117,19 +114,76 @@ private fun captureStaticGlassBackdrop(activity: Activity, onReady: (Bitmap) -> 
                     source.recycle()
                     return@request
                 }
-                val blurred = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        setRenderEffect(RenderEffect.createBlurEffect(26f, 26f, Shader.TileMode.CLAMP))
-                    }
-                }
-                Canvas(blurred).drawBitmap(source, 0f, 0f, paint)
+                val scaled = Bitmap.createScaledBitmap(
+                    source,
+                    (width / 3).coerceAtLeast(1),
+                    (height / 3).coerceAtLeast(1),
+                    true,
+                )
                 source.recycle()
-                onReady(blurred)
+                onReady(boxBlur(scaled, radius = 10))
             },
             Handler(Looper.getMainLooper()),
         )
     }.onFailure {
         source.recycle()
     }
+}
+
+
+private fun boxBlur(bitmap: Bitmap, radius: Int): Bitmap {
+    val width = bitmap.width
+    val height = bitmap.height
+    val source = IntArray(width * height)
+    val horizontal = IntArray(width * height)
+    val output = IntArray(width * height)
+    bitmap.getPixels(source, 0, width, 0, 0, width, height)
+    val windowSize = radius * 2 + 1
+
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            var alpha = 0
+            var red = 0
+            var green = 0
+            var blue = 0
+            for (offset in -radius..radius) {
+                val color = source[y * width + (x + offset).coerceIn(0, width - 1)]
+                alpha += color ushr 24
+                red += (color shr 16) and 0xFF
+                green += (color shr 8) and 0xFF
+                blue += color and 0xFF
+            }
+            horizontal[y * width + x] =
+                ((alpha / windowSize) shl 24) or
+                ((red / windowSize) shl 16) or
+                ((green / windowSize) shl 8) or
+                (blue / windowSize)
+        }
+    }
+
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            var alpha = 0
+            var red = 0
+            var green = 0
+            var blue = 0
+            for (offset in -radius..radius) {
+                val color = horizontal[(y + offset).coerceIn(0, height - 1) * width + x]
+                alpha += color ushr 24
+                red += (color shr 16) and 0xFF
+                green += (color shr 8) and 0xFF
+                blue += color and 0xFF
+            }
+            output[y * width + x] =
+                ((alpha / windowSize) shl 24) or
+                ((red / windowSize) shl 16) or
+                ((green / windowSize) shl 8) or
+                (blue / windowSize)
+        }
+    }
+
+    val blurred = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    blurred.setPixels(output, 0, width, 0, 0, width, height)
+    bitmap.recycle()
+    return blurred
 }
