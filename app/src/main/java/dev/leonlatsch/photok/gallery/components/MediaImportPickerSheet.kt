@@ -1420,10 +1420,10 @@ private fun PickerAlbumHeader(
                         drawRect(
                             brush = Brush.horizontalGradient(
                                 colorStops = arrayOf(
-                                    0f to Color.White,
-                                    0.76f to Color.White,
-                                    0.88f to Color.Transparent,
-                                    1f to Color.Transparent,
+                                    0f to Color.Transparent,
+                                    0.025f to Color.Transparent,
+                                    0.06f to Color.White,
+                                    1f to Color.White,
                                 ),
                             ),
                             blendMode = BlendMode.DstIn,
