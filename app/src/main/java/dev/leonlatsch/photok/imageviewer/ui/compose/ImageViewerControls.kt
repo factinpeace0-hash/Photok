@@ -135,6 +135,7 @@ fun ImageViewerControls(
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     onBack: () -> Unit,
+    onDelete: (ImageViewerItem) -> Unit,
     modifier: Modifier = Modifier,
     onScrubPage: suspend (Int) -> Unit = { index -> onSelectPage(index) },
     videoPosition: () -> Long = { 0L },
@@ -530,13 +531,7 @@ fun ImageViewerControls(
             },
             text = stringResource(R.string.delete_are_you_sure_this),
             onConfirm = {
-                if (currentItem != null) {
-                    val itemCount = uiState.items.size
-                    handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item = currentItem))
-                    if (itemCount <= 1) {
-                        onBack()
-                    }
-                }
+                currentItem?.let(onDelete)
             },
         )
 
