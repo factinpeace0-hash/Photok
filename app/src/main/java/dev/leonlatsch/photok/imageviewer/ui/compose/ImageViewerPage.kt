@@ -1068,7 +1068,7 @@ internal fun VideoTransportVolumeButton(
             .semantics { contentDescription = description },
     ) {
         val unit = size.minDimension / 29f
-        translate(left = 2.5f * unit, top = 2.5f * unit) {
+        translate(left = 1.5f * unit, top = 2.5f * unit) {
         val speaker = Path().apply {
             moveTo(3f * unit, 9f * unit)
             lineTo(7f * unit, 9f * unit)
