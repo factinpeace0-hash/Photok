@@ -454,8 +454,6 @@ internal fun Modifier.videoTouchSpotlight(shape: Shape): Modifier {
         }
 }
 
-private enum class VideoAdjustment { Volume, Brightness }
-
 internal enum class VideoSeekDirection(val feedbackLabel: String) {
     Backward("5s"),
     Forward("10s"),
@@ -523,33 +521,19 @@ fun BoxScope.ImageViewerVideoPage(
     var maximumMusicVolume by remember(audioManager) {
         mutableIntStateOf(audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1))
     }
-    var videoBrightness by remember(photo.uuid) { mutableStateOf(1f) }
     var isLongPressFastForwarding by remember(photo.uuid) { mutableStateOf(false) }
     var seekFeedbackDirection by remember(photo.uuid) { mutableStateOf<VideoSeekDirection?>(null) }
     var seekFeedbackKey by remember(photo.uuid) { mutableIntStateOf(0) }
-    var activeAdjustment by remember(photo.uuid) { mutableStateOf<VideoAdjustment?>(null) }
-    var isAdjustmentInteractionActive by remember(photo.uuid) { mutableStateOf(false) }
-    var adjustmentHideKey by remember(photo.uuid) { mutableIntStateOf(0) }
     var hasMorphedFastForwardIcon by remember(photo.uuid) { mutableStateOf(false) }
 
-    LaunchedEffect(audioManager, isCurrentItem, uiState.inputs.showControls, activeAdjustment) {
-        if (!isCurrentItem || (!uiState.inputs.showControls && activeAdjustment == null)) {
+    LaunchedEffect(audioManager, isCurrentItem, uiState.inputs.showControls) {
+        if (!isCurrentItem || !uiState.inputs.showControls) {
             return@LaunchedEffect
         }
         while (true) {
             systemMusicVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
             maximumMusicVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
             delay(250L)
-        }
-    }
-
-    LaunchedEffect(adjustmentHideKey, activeAdjustment, isAdjustmentInteractionActive) {
-        val adjustment = activeAdjustment ?: return@LaunchedEffect
-        if (isAdjustmentInteractionActive) return@LaunchedEffect
-        val keyAtStart = adjustmentHideKey
-        delay(1_000L)
-        if (keyAtStart == adjustmentHideKey && activeAdjustment == adjustment && !isAdjustmentInteractionActive) {
-            activeAdjustment = null
         }
     }
 
@@ -573,8 +557,6 @@ fun BoxScope.ImageViewerVideoPage(
     }
 
     val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
-    val latestSystemMusicVolume = rememberUpdatedState(systemMusicVolume)
-    val latestVideoBrightness = rememberUpdatedState(videoBrightness)
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
@@ -623,7 +605,8 @@ fun BoxScope.ImageViewerVideoPage(
                         }
                     },
                     onTap = {
-                        handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                        // Explicit reveal avoids toggling against a screen-level hidden state.
+                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
                     },
                     onDoubleTap = { tapPosition ->
                         if (exoPlayerState.availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
@@ -658,94 +641,14 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                 )
             }
-            .pointerInput(isCurrentItem, audioManager, maximumMusicVolume) {
-                if (!isCurrentItem) return@pointerInput
-                awaitEachGesture {
-                    val down = awaitFirstDown(
-                        requireUnconsumed = false,
-                        pass = PointerEventPass.Initial,
-                    )
-                    var dragStarted = false
-                    var gestureIsVolume = false
-                    var initialValue = 1f
-                    try {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) break
-
-                            // Pinch belongs exclusively to Telephoto's zoom recognizer.
-                            // Never turn a two-finger gesture into a volume/brightness drag.
-                            if (event.changes.count { it.pressed } > 1) {
-                                if (dragStarted) {
-                                    dragStarted = false
-                                    activeAdjustment = null
-                                    isAdjustmentInteractionActive = false
-                                    adjustmentHideKey++
-                                }
-                                break
-                            }
-
-                            val deltaX = change.position.x - down.position.x
-                            val deltaY = change.position.y - down.position.y
-                            val horizontalDistance = kotlin.math.abs(deltaX)
-                            val verticalDistance = kotlin.math.abs(deltaY)
-
-                            if (!dragStarted) {
-                                // Require a clearly vertical, deliberate single-finger gesture.
-                                if (horizontalDistance > viewConfiguration.touchSlop * 1.5f &&
-                                    horizontalDistance > verticalDistance
-                                ) {
-                                    break
-                                }
-                                if (verticalDistance > viewConfiguration.touchSlop * 1.5f &&
-                                    verticalDistance > horizontalDistance * 1.35f
-                                ) {
-                                    dragStarted = true
-                                    // Right half controls volume; left half controls brightness.
-                                    gestureIsVolume = down.position.x >= size.width / 2f
-                                    initialValue = if (gestureIsVolume) {
-                                        val currentVolume = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                        systemMusicVolume = currentVolume
-                                        currentVolume.toFloat() / maximumMusicVolume.toFloat()
-                                    } else latestVideoBrightness.value
-                                    activeAdjustment = if (gestureIsVolume) VideoAdjustment.Volume else VideoAdjustment.Brightness
-                                    isAdjustmentInteractionActive = true
-                                    adjustmentHideKey++
-                                }
-                            }
-
-                            if (dragStarted) {
-                                val nextValue = (initialValue - deltaY / (size.height * 0.18f)).coerceIn(0f, 1f)
-                                if (gestureIsVolume) {
-                                    val nextVolume = (nextValue * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
-                                    if (nextVolume != systemMusicVolume) {
-                                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
-                                        systemMusicVolume = nextVolume
-                                    }
-                                } else videoBrightness = nextValue
-                                adjustmentHideKey++
-                                change.consume()
-                            }
-                        }
-                    } finally {
-                        if (dragStarted) {
-                            isAdjustmentInteractionActive = false
-                            adjustmentHideKey++
-                        }
-                    }
-                }
-            }
             .zoomable(
+                onClick = { handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true)) },
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
     )
 
     val controlsVisible = uiState.inputs.showControls && isCurrentItem && !isLongPressFastForwarding
-    if (videoBrightness < 0.999f) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = ((1f - videoBrightness) * 0.78f).coerceIn(0f, 0.78f))))
-    }
     TopGradient(visible = controlsVisible)
     BottomVideoGradient(visible = controlsVisible)
 
@@ -860,31 +763,6 @@ fun BoxScope.ImageViewerVideoPage(
         }
     }
 
-    AnimatedVisibility(
-        visible = activeAdjustment != null && !isLongPressFastForwarding,
-        enter = fadeIn(tween(150)) + slideInHorizontally(tween(220)) { if (activeAdjustment == VideoAdjustment.Volume) -it / 2 else it / 2 },
-        exit = fadeOut(tween(260)) + slideOutHorizontally(tween(260)) { if (activeAdjustment == VideoAdjustment.Volume) -it / 2 else it / 2 },
-        modifier = Modifier.align(if (activeAdjustment == VideoAdjustment.Volume) Alignment.CenterStart else Alignment.CenterEnd).padding(horizontal = 16.dp),
-    ) {
-        val adjustment = activeAdjustment ?: VideoAdjustment.Volume
-        VideoGestureSlider(
-            adjustment = adjustment,
-            value = if (adjustment == VideoAdjustment.Volume) volumeFraction else videoBrightness,
-            onValueChange = { value ->
-                if (adjustment == VideoAdjustment.Volume) {
-                    val nextVolume = (value * maximumMusicVolume).roundToInt().coerceIn(0, maximumMusicVolume)
-                    if (nextVolume != systemMusicVolume) {
-                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, nextVolume, 0)
-                        systemMusicVolume = nextVolume
-                    }
-                } else videoBrightness = value
-                adjustmentHideKey++
-            },
-            onInteractionStart = { isAdjustmentInteractionActive = true; adjustmentHideKey++ },
-            onInteractionEnd = { isAdjustmentInteractionActive = false; adjustmentHideKey++ },
-        )
-    }
-
     val sliderOffset = when {
         LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE -> 20.dp
         uiState.items.size > 1 -> 128.dp
@@ -940,6 +818,8 @@ fun BoxScope.ImageViewerVideoPage(
                 )
                 .fillMaxWidth()
                 .height(42.dp)
+                // Give the complete transport capsule the live video backdrop.
+                .then(videoGlassSource)
                 .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
                 .videoTouchSpotlight(shape = CircleShape),
         ) {
@@ -1012,110 +892,6 @@ fun BoxScope.ImageViewerVideoPage(
 
 }
 
-@Composable
-private fun VideoGestureSlider(
-    adjustment: VideoAdjustment,
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    onInteractionStart: () -> Unit,
-    onInteractionEnd: () -> Unit,
-) {
-    val latestOnValueChange = rememberUpdatedState(onValueChange)
-    val latestOnInteractionStart = rememberUpdatedState(onInteractionStart)
-    val latestOnInteractionEnd = rememberUpdatedState(onInteractionEnd)
-    val isVolume = adjustment == VideoAdjustment.Volume
-    val shape = androidx.compose.foundation.shape.RoundedCornerShape(27.dp)
-
-    GlassPopupSurface(
-        modifier = Modifier
-            .width(54.dp)
-            .height(166.dp)
-            .pointerInput(adjustment) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    latestOnInteractionStart.value()
-                    try {
-                        fun updateFromY(y: Float) {
-                            latestOnValueChange.value((1f - y / size.height.coerceAtLeast(1)).coerceIn(0f, 1f))
-                        }
-                        updateFromY(down.position.y)
-                        var pressed = true
-                        while (pressed) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change == null || !change.pressed) pressed = false
-                            else {
-                                updateFromY(change.position.y)
-                                change.consume()
-                            }
-                        }
-                    } finally {
-                        latestOnInteractionEnd.value()
-                    }
-                }
-            },
-        shape = shape,
-        blurRadius = 2.dp,
-        interactive = true,
-    ) {
-        Box(Modifier.fillMaxSize().clip(shape)) {
-            Canvas(Modifier.fillMaxSize()) {
-                val inset = 3.dp.toPx()
-                val trackWidth = size.width - inset * 2f
-                val trackHeight = size.height - inset * 2f
-                val fraction = value.coerceIn(0f, 1f)
-                val corner = CornerRadius(trackWidth / 2f)
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.22f),
-                    topLeft = Offset(inset, inset),
-                    size = Size(trackWidth, trackHeight),
-                    cornerRadius = corner,
-                )
-                val filledHeight = trackHeight * fraction
-                if (filledHeight > 0f) {
-                    drawRoundRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(Color.White.copy(alpha = 0.92f), Color.White.copy(alpha = 0.98f)),
-                            startY = size.height - inset,
-                            endY = inset,
-                        ),
-                        topLeft = Offset(inset, size.height - inset - filledHeight),
-                        size = Size(trackWidth, filledHeight),
-                        cornerRadius = corner,
-                    )
-                }
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.20f),
-                    topLeft = Offset(inset, inset),
-                    size = Size(trackWidth, trackHeight),
-                    cornerRadius = corner,
-                    style = Stroke(width = 1.dp.toPx()),
-                )
-            }
-            Box(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = 10.dp)
-                    .size(32.dp)
-                    .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.94f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    painter = painterResource(
-                        when {
-                            isVolume && value <= 0.001f -> R.drawable.ic_viewer_volume_off
-                            isVolume -> R.drawable.ic_viewer_volume
-                            else -> R.drawable.ic_viewer_brightness
-                        },
-                    ),
-                    contentDescription = if (isVolume) "Video volume" else "Video brightness",
-                    tint = Color(0xFF20242C),
-                    modifier = Modifier.size(17.dp),
-                )
-            }
-        }
-    }
-}
 @Composable
 private fun VideoTransportIconButton(
     icon: Int,

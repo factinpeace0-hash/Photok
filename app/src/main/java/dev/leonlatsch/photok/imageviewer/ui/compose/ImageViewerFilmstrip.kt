@@ -120,6 +120,9 @@ internal fun ImageViewerFilmstrip(
                     .collect { index ->
                         if (index != lastScrubbedIndex) {
                             lastScrubbedIndex = index
+                            // Switch the pager/player as each new thumbnail reaches center.
+                            // distinctUntilChanged keeps updates bounded to one per item.
+                            onScrubPage(index)
                             val effect = if (index == 0 || index == items.lastIndex) {
                                 PhotokHaptic.EDGE_REACHED
                             } else {
