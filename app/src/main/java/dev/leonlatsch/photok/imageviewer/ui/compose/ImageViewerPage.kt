@@ -647,7 +647,7 @@ fun BoxScope.ImageViewerVideoPage(
                 // Media3's TextureView can consume down events before detectTapGestures
                 // reaches its default Main-pass recognizer. Observe the Initial pass without
                 // consuming it, so a one-finger tap always restores hidden controls.
-                if (!isCurrentItem || uiState.inputs.showControls) return@pointerInput
+                if (!isCurrentItem) return@pointerInput
                 awaitEachGesture {
                     val down = awaitFirstDown(
                         requireUnconsumed = false,
@@ -671,21 +671,18 @@ fun BoxScope.ImageViewerVideoPage(
                         if (!change.pressed) break
                     }
                     if (!movedBeyondSlop && !heldBeyondTapTimeout && !sawMultiplePointers) {
-                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                        if (uiState.inputs.showControls) {
+                            handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                        } else {
+                            handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                        }
                     }
                 }
             }
             .zoomable(
-                onClick = {
-                    // When controls are visible, a tap toggles them off. When hidden, the
-                    // Initial-pass observer above restores them even if TextureView consumes
-                    // the Main-pass event.
-                    if (uiState.inputs.showControls) {
-                        handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
-                    } else {
-                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
-                    }
-                },
+                // The Initial-pass observer above owns single taps so TextureView
+                // consumption cannot block the control toggle or cause duplicate toggles.
+                onClick = {},
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
