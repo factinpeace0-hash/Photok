@@ -68,6 +68,7 @@ sealed interface ImageViewerUiEvent {
     data object ToggleShowControls : ImageViewerUiEvent
     data object ToggleMuteVideoPlayer : ImageViewerUiEvent
     data class UpdateCurrentDialog(val newValue: ImageViewerUiState.Dialog?) : ImageViewerUiEvent
+    data object ClearDeleteMessage : ImageViewerUiEvent
 }
 
 data class ImageViewerUiState(
@@ -79,6 +80,7 @@ data class ImageViewerUiState(
     val muteVideoPlayer: Boolean = false,
     val videoPlaybackSpeed: Float = 1f,
     val inputs: Inputs = Inputs(),
+    val deleteMessage: String? = null,
 ) {
     data class Inputs(
         val showControls: Boolean = true,
@@ -109,6 +111,7 @@ class ImageViewerViewModel @AssistedInject constructor(
 ) : ObservableViewModel(app) {
 
     private val inputs = MutableStateFlow(ImageViewerUiState.Inputs())
+    private val deleteMessage = MutableStateFlow<String?>(null)
     private val selectedPhotoFallback = MutableStateFlow<Photo?>(null)
 
     private val itemsFlow: Flow<List<ImageViewerItem>> = createPhotosFlow()
@@ -139,7 +142,8 @@ class ImageViewerViewModel @AssistedInject constructor(
         albumRepository.observeFavoritePhotoUUIDs().onStart { emit(emptySet()) },
         config.valuesFlow.onStart { emit(emptyMap<String, Any>()) },
         inputs,
-    ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs ->
+        deleteMessage,
+    ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs, deleteMessage ->
         ImageViewerUiState(
             items = items,
             albumUuid = albumUuid,
@@ -149,13 +153,21 @@ class ImageViewerViewModel @AssistedInject constructor(
             muteVideoPlayer = configValues.getOrDefault(Config.IMAGE_VIEWER_MUTE_VIDEO_PLAYER, false) as Boolean,
             videoPlaybackSpeed = configValues.getOrDefault(Config.IMAGE_VIEWER_PLAYBACK_SPEED, 1f) as Float,
             inputs = inputs,
+            deleteMessage = deleteMessage,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImageViewerUiState())
 
     fun handleUiEvent(event: ImageViewerUiEvent) {
         when (event) {
             is ImageViewerUiEvent.ConfirmDelete -> viewModelScope.launch {
-                photoRepository.safeDeletePhoto(event.item.photo)
+                deleteMessage.value = null
+                val deleted = runCatching {
+                    photoRepository.safeDeletePhoto(event.item.photo)
+                }.getOrElse { error ->
+                    timber.log.Timber.e(error, "Failed to delete media")
+                    false
+                }
+                deleteMessage.value = if (deleted) "deleted" else "failed to delete"
             }
 
             is ImageViewerUiEvent.ConfirmExport -> viewModelScope.launch {
@@ -194,6 +206,8 @@ class ImageViewerViewModel @AssistedInject constructor(
             is ImageViewerUiEvent.UpdateCurrentDialog -> inputs.update {
                 it.copy(currentDialog = event.newValue)
             }
+
+            ImageViewerUiEvent.ClearDeleteMessage -> deleteMessage.value = null
 
             is ImageViewerUiEvent.UpdateVideoPlaybackSpeed -> viewModelScope.launch {
                 config.imageViewerPlaybackSpeed = event.newValue
