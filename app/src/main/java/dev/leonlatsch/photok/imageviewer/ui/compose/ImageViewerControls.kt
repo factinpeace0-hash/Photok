@@ -558,6 +558,9 @@ fun ImageViewerControls(
             onConfirm = {
                 currentItem?.let(onDelete)
             },
+            title = stringResource(R.string.common_delete),
+            confirmLabel = stringResource(R.string.common_delete),
+            dismissLabel = stringResource(R.string.common_cancel),
         )
 
         AlbumPickerDialog(
