@@ -562,8 +562,9 @@ fun BoxScope.ImageViewerVideoPage(
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
-        // Keep the decoder surface independent of Compose overlay fade/recomposition.
-        surfaceType = androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW,
+        // TextureView participates in Compose composition, keeping video visible
+        // while glass overlays and controls animate independently.
+        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
         shutter = {
             Box(
                 modifier = Modifier
@@ -812,14 +813,9 @@ fun BoxScope.ImageViewerVideoPage(
 
     AnimatedVisibility(
         visible = controlsVisible,
-        enter = fadeIn(animationSpec = tween(140)) + scaleIn(
-            initialScale = 0.94f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMedium,
-            ),
-        ),
-        exit = fadeOut(animationSpec = tween(260)),
+        // Fade the transport overlay only; never transform its geometry or video surface.
+        enter = fadeIn(animationSpec = tween(140)),
+        exit = fadeOut(animationSpec = tween(220)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .padding(
