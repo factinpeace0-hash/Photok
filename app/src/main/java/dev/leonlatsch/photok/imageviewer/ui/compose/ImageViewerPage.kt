@@ -557,7 +557,6 @@ fun BoxScope.ImageViewerVideoPage(
     }
 
     val volumeFraction = (systemMusicVolume.toFloat() / maximumMusicVolume.toFloat()).coerceIn(0f, 1f)
-    val latestSystemMusicVolume = rememberUpdatedState(systemMusicVolume)
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
