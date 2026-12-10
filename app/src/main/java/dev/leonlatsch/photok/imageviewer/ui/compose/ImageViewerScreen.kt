@@ -19,6 +19,9 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -35,6 +38,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -64,6 +68,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
@@ -349,6 +354,16 @@ fun ImageViewerScreen(
                         navigator.goBack()
                     }
                 }
+            }
+        }
+
+        // Show the delete result briefly, then close the viewer if its last item was removed.
+        LaunchedEffect(uiState.deleteMessage) {
+            val message = uiState.deleteMessage ?: return@LaunchedEffect
+            delay(1_000L)
+            handleUiEvent(ImageViewerUiEvent.ClearDeleteMessage)
+            if (message == "deleted" && viewModel.uiState.value.items.isEmpty()) {
+                onBackFromViewer()
             }
         }
 
@@ -889,10 +904,40 @@ fun ImageViewerScreen(
                             handleUiEvent = handleUiEvent,
                             uiState = viewerUiState,
                             onBack = onBackFromViewer,
+                            onDelete = { item ->
+                                // Stop and detach the decoder before its encrypted source file is removed.
+                                if (item is ImageViewerItem.Video && player != null && !playerReleased.get()) {
+                                    runCatching {
+                                        player.pause()
+                                        player.stop()
+                                        player.clearMediaItems()
+                                    }
+                                }
+                                handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item))
+                            },
                         )
                     }
                 }
 
+                AnimatedVisibility(
+                    visible = uiState.deleteMessage != null,
+                    enter = fadeIn(tween(150)),
+                    exit = fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 38.dp),
+                ) {
+                    GlassPopupSurface(
+                        shape = RoundedCornerShape(50.dp),
+                        interactive = false,
+                    ) {
+                        Text(
+                            text = uiState.deleteMessage.orEmpty(),
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp),
+                        )
+                    }
+                }
             }
 
             currentItem?.let { item ->
