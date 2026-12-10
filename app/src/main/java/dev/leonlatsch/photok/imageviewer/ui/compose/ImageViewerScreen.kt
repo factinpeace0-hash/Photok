@@ -46,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,7 +101,6 @@ import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.launch
@@ -390,16 +388,13 @@ fun ImageViewerScreen(
                 !entryTransitionCompleted &&
                 transitionProgress.value < 1f
             ) {
-                kotlinx.coroutines.coroutineScope {
-                    launch {
-                        snapshotFlow { transitionProgress.value }.first { it >= 0.8f }
-                        controlsReady = true
-                    }
-                    transitionProgress.animateTo(
-                        targetValue = 1f,
-                        animationSpec = spring(dampingRatio = 1f, stiffness = 620f),
-                    )
-                }
+                // Keep controls out of composition until the hero morph has fully
+                // settled. The photo glass backdrop is attached only after this point;
+                // rendering controls at 80% lets Vitro initialize them without a source.
+                transitionProgress.animateTo(
+                    targetValue = 1f,
+                    animationSpec = spring(dampingRatio = 1f, stiffness = 620f),
+                )
                 entryTransitionCompleted = true
             }
         }
