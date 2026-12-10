@@ -35,6 +35,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,18 +56,32 @@ import dev.leonlatsch.photok.gallery.albums.ui.AlbumsViewModel
 import dev.leonlatsch.photok.gallery.albums.ui.navigation.AlbumsNavigator
 import dev.leonlatsch.photok.main.ui.StartupSheets
 import dev.leonlatsch.photok.main.ui.navigation.LocalMainMenuPadding
+import dev.leonlatsch.photok.main.ui.navigation.LocalSelectionModeChanged
 import dev.leonlatsch.photok.main.ui.navigation.FirstLaunchStaggeredItem
 import dev.leonlatsch.photok.main.ui.navigation.ScrollToTopEffect
 import dev.leonlatsch.photok.main.ui.navigation.photokTopBarGlass
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.ui.ObserveAsEvents
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.SelectionModePill
+import dev.leonlatsch.photok.gallery.components.MultiSelectionBackHandler
+import dev.leonlatsch.photok.gallery.components.rememberMultiSelectionState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navigator = LocalNavigator.current
+    val contentUiState = uiState as? AlbumsUiState.Content
+    val albumIds = remember(contentUiState?.albums) {
+        contentUiState?.albums?.map { it.id } ?: emptyList()
+    }
+    val multiSelectionState = rememberMultiSelectionState(items = albumIds)
+    val onSelectionModeChanged = LocalSelectionModeChanged.current
+
+    LaunchedEffect(multiSelectionState.isActive.value) {
+        onSelectionModeChanged(multiSelectionState.isActive.value)
+    }
 
     ObserveAsEvents(viewModel.navEvent) { event ->
         AlbumsNavigator.navigate(event, navigator)
@@ -97,6 +113,9 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                     actions = {
                         val content = uiState as? AlbumsUiState.Content
 
+                        if (content?.albums?.isNotEmpty() == true) {
+                            SelectionModePill(multiSelectionState)
+                        }
                         CreateAlbumPill(
                             onClick = { viewModel.handleUiEvent(AlbumsUiEvent.ShowCreateDialog) },
                         )
@@ -129,15 +148,19 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
                 )
             }
 
-            is AlbumsUiState.Content -> AlbumsContent(
+            is AlbumsUiState.Content -> {
+                MultiSelectionBackHandler(multiSelectionState)
+                AlbumsContent(
                 content = uiState as AlbumsUiState.Content,
+                multiSelectionState = multiSelectionState,
                 handleUiEvent = { viewModel.handleUiEvent(it) },
                 modifier = modifier,
                 contentPadding = mainMenuPadding,
                 gridState = gridState,
                 listState = listState,
                 animateInitialItems = true,
-            )
+                )
+            }
         }
 
         CreateAlbumDialog(
