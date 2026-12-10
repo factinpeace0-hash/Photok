@@ -277,9 +277,10 @@ internal fun ImageViewerFilmstrip(
                                     .then(sizeResolver),
                             )
 
-                            if (selected) {
-                                LiquidDropSelectionBorder(Modifier.fillMaxSize())
-                            }
+                            LiquidDropSelectionBorder(
+                                selected = selected,
+                                modifier = Modifier.fillMaxSize(),
+                            )
 
                             if (item is ImageViewerItem.Video) {
                                 if (selected) {
@@ -338,7 +339,10 @@ internal fun ImageViewerFilmstrip(
 
 
 @Composable
-private fun LiquidDropSelectionBorder(modifier: Modifier = Modifier) {
+private fun LiquidDropSelectionBorder(
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+) {
     val transition = rememberInfiniteTransition(label = "filmstrip-liquid-drop")
     val phase by transition.animateFloat(
         initialValue = 0f,
@@ -349,12 +353,13 @@ private fun LiquidDropSelectionBorder(modifier: Modifier = Modifier) {
         label = "filmstrip-liquid-phase",
     )
     val springProgress by animateFloatAsState(
-        targetValue = 1f,
+        targetValue = if (selected) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
         label = "filmstrip-liquid-entry",
     )
 
     Canvas(modifier = modifier.padding(0.5.dp)) {
+        if (springProgress <= 0.001f) return@Canvas
         val inset = 0.8.dp.toPx()
         val left = inset
         val top = inset
