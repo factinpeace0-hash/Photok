@@ -173,10 +173,11 @@
                 <Button
                     android:id="@+id/processCloseButton"
                     style="@style/buttonStyle"
-                    android:layout_width="@dimen/wide_button_width"
-                    android:layout_height="@dimen/button_height"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
                     android:layout_gravity="center_horizontal"
                     android:layout_marginTop="5dp"
+                    android:layout_marginBottom="4dp"
                     android:onClick="@{() -> context.dismiss()}"
                     android:text="@string/process_close"
                     android:visibility="gone" />
