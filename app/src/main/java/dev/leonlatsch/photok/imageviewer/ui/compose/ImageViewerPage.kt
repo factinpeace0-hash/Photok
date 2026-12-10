@@ -654,6 +654,7 @@ fun BoxScope.ImageViewerVideoPage(
                         pass = PointerEventPass.Initial,
                     )
                     var movedBeyondSlop = false
+                    var heldBeyondTapTimeout = false
                     var sawMultiplePointers = false
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -664,9 +665,12 @@ fun BoxScope.ImageViewerVideoPage(
                         if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                             movedBeyondSlop = true
                         }
+                        if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+                            heldBeyondTapTimeout = true
+                        }
                         if (!change.pressed) break
                     }
-                    if (!movedBeyondSlop && !sawMultiplePointers) {
+                    if (!movedBeyondSlop && !heldBeyondTapTimeout && !sawMultiplePointers) {
                         handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
                     }
                 }
