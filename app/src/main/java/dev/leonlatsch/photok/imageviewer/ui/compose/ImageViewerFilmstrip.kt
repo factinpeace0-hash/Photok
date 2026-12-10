@@ -102,6 +102,7 @@ internal fun ImageViewerFilmstrip(
     val hapticView = LocalView.current
     val latestInteractionCallback by rememberUpdatedState(onInteractionChange)
     val latestCurrentPageIndex by rememberUpdatedState(currentPageIndex)
+    var isPagerSyncActive by remember { mutableStateOf(false) }
 
     // Observe the list's actual scroll/layout state, not only DragInteraction.Start.
     // This includes direct touch drags and the fling/snap that follows them.
@@ -120,30 +121,47 @@ internal fun ImageViewerFilmstrip(
         }
             .distinctUntilChanged()
             .collectLatest { (scrolling, centeredIndex) ->
-                latestInteractionCallback(scrolling)
-
-                if (scrolling && !wasScrolling) {
-                    wasScrolling = true
-                    hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
-                }
-
-                if (scrolling && centeredIndex != null && centeredIndex != lastDispatchedIndex) {
-                    lastDispatchedIndex = centeredIndex
-                    val effect = if (centeredIndex == 0 || centeredIndex == items.lastIndex) {
-                        PhotokHaptic.EDGE_REACHED
-                    } else {
-                        PhotokHaptic.SEGMENT_TICK
+                if (scrolling) {
+                    latestInteractionCallback(true)
+                    if (!wasScrolling) {
+                        wasScrolling = true
+                        hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
                     }
-                    hapticView.performPhotokHaptic(effect)
-                    // Retarget the pager animation as each new thumbnail reaches center.
-                    onScrubPage(centeredIndex)
-                } else if (!scrolling) {
+
+                    if (centeredIndex != null && centeredIndex != lastDispatchedIndex) {
+                        lastDispatchedIndex = centeredIndex
+                        val effect = if (centeredIndex == 0 || centeredIndex == items.lastIndex) {
+                            PhotokHaptic.EDGE_REACHED
+                        } else {
+                            PhotokHaptic.SEGMENT_TICK
+                        }
+                        hapticView.performPhotokHaptic(effect)
+                        isPagerSyncActive = true
+                        try {
+                            // Retarget the pager animation as each new thumbnail reaches center.
+                            onScrubPage(centeredIndex)
+                        } finally {
+                            isPagerSyncActive = false
+                        }
+                    }
+                } else if (wasScrolling) {
                     wasScrolling = false
-                    // The final snapped thumbnail is authoritative after the fling settles.
-                    centeredIndex?.let { finalIndex ->
-                        lastDispatchedIndex = finalIndex
-                        onScrubPage(finalIndex)
+                    val finalIndex = centeredIndex
+                    if (finalIndex != null) {
+                        // Keep the filmstrip mounted and centered until the final media slide settles.
+                        latestInteractionCallback(true)
+                        isPagerSyncActive = true
+                        try {
+                            onScrubPage(finalIndex)
+                        } finally {
+                            isPagerSyncActive = false
+                            latestInteractionCallback(false)
+                        }
+                    } else {
+                        latestInteractionCallback(false)
                     }
+                } else {
+                    latestInteractionCallback(false)
                 }
             }
     }
@@ -152,8 +170,8 @@ internal fun ImageViewerFilmstrip(
         val stripHeight = FilmstripSlotHeight
         val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
 
-        LaunchedEffect(currentPageIndex, filmstripState.isScrollInProgress, visible, items.size, maxWidth) {
-            if (!visible || filmstripState.isScrollInProgress || currentPageIndex !in items.indices) {
+        LaunchedEffect(currentPageIndex, filmstripState.isScrollInProgress, isPagerSyncActive, visible, items.size, maxWidth) {
+            if (!visible || filmstripState.isScrollInProgress || isPagerSyncActive || currentPageIndex !in items.indices) {
                 return@LaunchedEffect
             }
 
