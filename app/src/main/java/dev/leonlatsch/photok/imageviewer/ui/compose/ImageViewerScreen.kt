@@ -367,7 +367,7 @@ fun ImageViewerScreen(
         }
 
         // Entry morph: tile -> full screen with a critically damped spring (no overshoot).
-        // Controls start fading in while the image is still settling (at 80% progress).
+        // Controls become ready only after the morph and photo glass backdrop are settled.
         LaunchedEffect(
             viewerBounds,
             currentItem?.photo?.uuid,
