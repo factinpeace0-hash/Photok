@@ -211,10 +211,14 @@ fun SelectionModePill(
     GlassPopupSurface(
         modifier = modifier
             .padding(end = 8.dp)
+            // Reserve a small outer safety inset so the pressed glass capsule is not
+            // clipped by the top-app-bar action slot. The spring scales stay unchanged.
+            .padding(vertical = 4.dp)
             .animateContentSize(
                 animationSpec = spring(dampingRatio = 0.55f, stiffness = 430f),
             )
             .graphicsLayer {
+                clip = false
                 scaleX = pressScaleX
                 scaleY = pressScaleY
             }
