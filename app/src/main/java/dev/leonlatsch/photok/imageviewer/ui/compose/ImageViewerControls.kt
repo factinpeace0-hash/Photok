@@ -136,7 +136,7 @@ fun ImageViewerControls(
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
-    onScrubPage: (Int) -> Unit = onSelectPage,
+    onScrubPage: suspend (Int) -> Unit = { index -> onSelectPage(index) },
     videoPosition: () -> Long = { 0L },
     videoDuration: Long = 0L,
     isVideoScrubberExpanded: Boolean = false,
