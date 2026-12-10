@@ -21,6 +21,7 @@ import android.content.Intent
 import android.content.res.Configuration.UI_MODE_NIGHT_YES
 import android.os.Build
 import android.provider.Settings
+import android.provider.MediaStore
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.appcompat.app.AppCompatActivity
@@ -152,6 +153,14 @@ fun SettingsCallbacks(
     val activity = LocalActivity.current as? AppCompatActivity
     val navigator = LocalNavigator.current
 
+    val deleteMediaPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && MediaStore.canManageMedia(context)) {
+            viewModel.setDeleteImportedFilesEnabled(true)
+        }
+    }
+
     var showSecretLaunchCodeDialog by remember { mutableStateOf(false) }
     var showUsageDataSheet by rememberSaveable { mutableStateOf(false) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
@@ -182,6 +191,24 @@ fun SettingsCallbacks(
 
     LaunchedEffect(Unit) {
         activity ?: return@LaunchedEffect
+
+        viewModel.registerPreferenceCallback(Config.ADVANCED_DELETE_IMPORTED_FILES) { value ->
+            if (
+                value == true &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !MediaStore.canManageMedia(context)
+            ) {
+                deleteMediaPermissionLauncher.launch(
+                    Intent(
+                        Settings.ACTION_REQUEST_MANAGE_MEDIA,
+                        "package:${context.packageName}".toUri(),
+                    )
+                )
+                false
+            } else {
+                true
+            }
+        }
 
         viewModel.registerPreferenceCallback(Config.SYSTEM_DESIGN) {
             it as SystemDesignEnum
