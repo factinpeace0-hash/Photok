@@ -691,8 +691,8 @@ fun BoxScope.ImageViewerVideoPage(
     )
 
     val controlsVisible = uiState.inputs.showControls && isCurrentItem && !isLongPressFastForwarding
-    TopGradient(visible = controlsVisible)
-    BottomVideoGradient(visible = controlsVisible)
+    TopGradient(visible = controlsVisible && !isScrubberExpanded)
+    BottomVideoGradient(visible = controlsVisible && !isScrubberExpanded)
 
     AnimatedVisibility(
         visible = isLongPressFastForwarding,
@@ -825,6 +825,9 @@ fun BoxScope.ImageViewerVideoPage(
             )
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
+            // Keep the seekbar composed and hit-testable while scrubbing; only its
+            // visual layer is hidden so the pointer gesture is never cancelled.
+            .graphicsLayer { alpha = if (isScrubberExpanded) 0f else 1f }
     ) {
         val safeDuration by remember(isCurrentItem) {
             derivedStateOf {
