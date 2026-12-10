@@ -92,7 +92,7 @@ internal fun ImageViewerFilmstrip(
     items: List<ImageViewerItem>,
     currentPageIndex: Int,
     onSelectPage: (Int) -> Unit,
-    onScrubPage: (Int) -> Unit,
+    onScrubPage: suspend (Int) -> Unit,
     videoPosition: () -> Long,
     videoDuration: Long,
     modifier: Modifier = Modifier,
