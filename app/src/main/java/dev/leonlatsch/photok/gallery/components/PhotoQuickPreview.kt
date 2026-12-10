@@ -708,7 +708,7 @@ private fun PreviewMediaContent(
                         .width(mediaWidth)
                         .height(mediaHeight),
                 )
-                if (!isCompact && allowFullResolution && videoDurationMs > 0L) {
+                if (!isCompact && allowFullResolution && videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
                     val displayedPosition = if (isSeeking) seekPositionMs else currentPositionMs
                     GlassPopupSurface(
                         modifier = Modifier
@@ -750,9 +750,7 @@ private fun PreviewMediaContent(
                                     currentPositionMs = seekPositionMs
                                     isSeeking = false
                                 },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(26.dp),
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
                     }
