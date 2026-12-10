@@ -135,7 +135,9 @@ fun ImageViewerControls(
     uiState: ImageViewerUiState,
     handleUiEvent: (ImageViewerUiEvent) -> Unit,
     onBack: () -> Unit,
-    onDelete: (ImageViewerItem) -> Unit,
+    onDelete: (ImageViewerItem) -> Unit = { item ->
+        handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item))
+    },
     modifier: Modifier = Modifier,
     onScrubPage: suspend (Int) -> Unit = { index -> onSelectPage(index) },
     videoPosition: () -> Long = { 0L },
