@@ -562,7 +562,8 @@ fun BoxScope.ImageViewerVideoPage(
 
     ContentFrame(
         player = if (isCurrentItem) player else null,
-        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+        // Keep the decoder surface independent of Compose overlay fade/recomposition.
+        surfaceType = androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW,
         shutter = {
             Box(
                 modifier = Modifier

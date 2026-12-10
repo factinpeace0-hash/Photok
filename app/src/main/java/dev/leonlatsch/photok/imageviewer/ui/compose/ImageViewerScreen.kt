@@ -784,7 +784,8 @@ fun ImageViewerScreen(
                             )
                             .then(detailsScaleModifier),
                         key = { pageIndex -> uiState.items.getOrNull(pageIndex)?.photo?.uuid ?: pageIndex },
-                        beyondViewportPageCount = 1,
+                        // Video decoders are single-owner resources. Do not compose neighbouring video pages.
+                        beyondViewportPageCount = if (isCurrentVideo) 0 else 1,
                     ) { pageIndex ->
                         val item = uiState.items.getOrNull(pageIndex) ?: return@HorizontalPager
 

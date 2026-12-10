@@ -199,18 +199,9 @@ fun ImageViewerControls(
         ) {
             AnimatedVisibility(
                 visible = showControls,
-                enter = if (isVideo) {
-                    fadeIn(animationSpec = tween(140)) + scaleIn(
-                        initialScale = 0.94f,
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioNoBouncy,
-                            stiffness = Spring.StiffnessMedium,
-                        ),
-                    )
-                } else {
-                    fadeIn(animationSpec = tween(140))
-                },
-                exit = fadeOut(animationSpec = tween(260)),
+                // Visibility must not alter layout or scale: fade at the exact same position.
+                enter = fadeIn(animationSpec = tween(140)),
+                exit = fadeOut(animationSpec = tween(220)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
                     .fillMaxWidth()

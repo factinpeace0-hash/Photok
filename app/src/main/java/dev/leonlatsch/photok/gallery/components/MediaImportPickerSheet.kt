@@ -1988,7 +1988,8 @@ private fun MediaPreviewOverlay(
         val leftPx = startLeft * (1f - p)
         val topPx = startTop * (1f - p)
         val corner = (10f * (1f - p)).dp
-        val scrimAlpha = p * 0.96f
+        // Keep the media picker fully opaque after its opening morph.
+        val scrimAlpha = p
 
         Box(
             modifier = Modifier
