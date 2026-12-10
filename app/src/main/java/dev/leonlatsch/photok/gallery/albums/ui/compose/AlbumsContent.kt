@@ -91,6 +91,7 @@ fun AlbumsGridOrList(
                     listState = listState,
                     modifier = Modifier.fillMaxWidth(),
                     animateInitialItems = animateInitialItems,
+                    multiSelectionState = multiSelectionState,
                 )
             }
         }
