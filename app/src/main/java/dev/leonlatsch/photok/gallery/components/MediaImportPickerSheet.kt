@@ -976,11 +976,9 @@ fun MediaImportPickerSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black)
-                    .graphicsLayer {
-                        alpha = (0.22f * (1f - liveOffset.floatValue / containerHeightPx.coerceAtLeast(1f)))
-                            .coerceIn(0f, 0.30f)
-                    }
+                    // Keep the gallery visible at its original brightness behind the picker.
+                    // This layer remains as a touch barrier, but no longer paints a black scrim.
+                    .background(Color.Transparent)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -995,7 +993,7 @@ fun MediaImportPickerSheet(
                     .fillMaxHeight()
                     .graphicsLayer { translationY = liveOffset.floatValue }
                     .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                    .background(Color(0xFF101116))
+                    .background(Color(0xD9101116))
                     .border(
                         1.dp,
                         Color.White.copy(alpha = 0.075f),
