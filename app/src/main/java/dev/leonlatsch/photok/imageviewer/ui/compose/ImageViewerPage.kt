@@ -607,8 +607,8 @@ fun BoxScope.ImageViewerVideoPage(
                         }
                     },
                     onTap = {
-                        // Explicit reveal avoids toggling against a screen-level hidden state.
-                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                        // The zoomable modifier owns the single-tap visibility toggle.
+                        // Keep this recognizer focused on double-tap seek and long-press speed.
                     },
                     onDoubleTap = { tapPosition ->
                         if (exoPlayerState.availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
@@ -672,7 +672,16 @@ fun BoxScope.ImageViewerVideoPage(
                 }
             }
             .zoomable(
-                onClick = { handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true)) },
+                onClick = {
+                    // When controls are visible, a tap toggles them off. When hidden, the
+                    // Initial-pass observer above restores them even if TextureView consumes
+                    // the Main-pass event.
+                    if (uiState.inputs.showControls) {
+                        handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                    } else {
+                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                    }
+                },
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
