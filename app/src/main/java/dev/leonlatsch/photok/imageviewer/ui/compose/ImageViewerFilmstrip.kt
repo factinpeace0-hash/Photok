@@ -20,6 +20,11 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
@@ -63,6 +68,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -222,6 +229,11 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
+                    val selectionProgress by animateFloatAsState(
+                        targetValue = if (selected) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
+                        label = "filmstrip-liquid-selection",
+                    )
                     val slotWidthTarget = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
                     val thumbnailWidthTarget = if (selected) 32.dp else 25.dp
                     val thumbnailHeightTarget = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
@@ -317,6 +329,13 @@ internal fun ImageViewerFilmstrip(
                                     )
                                 }
                             }
+
+                            if (selectionProgress > 0.001f) {
+                                LiquidDropSelectionBorder(
+                                    progress = selectionProgress,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
@@ -324,6 +343,80 @@ internal fun ImageViewerFilmstrip(
         }
     }
 }
+
+
+@Composable
+private fun LiquidDropSelectionBorder(
+    progress: Float,
+    modifier: Modifier = Modifier,
+) {
+    val transition = rememberInfiniteTransition(label = "filmstrip-liquid-drop")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_650, easing = LinearEasing),
+        ),
+        label = "filmstrip-liquid-phase",
+    )
+    Canvas(modifier = modifier.padding(0.5.dp)) {
+        if (progress <= 0.001f) return@Canvas
+        val inset = 0.8.dp.toPx()
+        val left = inset
+        val top = inset
+        val right = size.width - inset
+        val bottom = size.height - inset
+        val radius = 5.dp.toPx().coerceAtMost(size.minDimension / 2f)
+        val wobble = 1.05.dp.toPx() * kotlin.math.sin(phase) * progress
+        val path = Path().apply {
+            moveTo(left + radius, top)
+            lineTo(right - radius, top)
+            cubicTo(
+                right - radius * 0.28f, top + wobble,
+                right, top + radius * 0.28f,
+                right, top + radius,
+            )
+            lineTo(right, bottom - radius)
+            cubicTo(
+                right, bottom - radius * 0.28f,
+                right - radius * 0.28f, bottom - wobble,
+                right - radius, bottom,
+            )
+            lineTo(left + radius, bottom)
+            cubicTo(
+                left + radius * 0.28f, bottom,
+                left, bottom - radius * 0.28f,
+                left, bottom - radius,
+            )
+            lineTo(left, top + radius)
+            cubicTo(
+                left, top + radius * 0.28f,
+                left + radius * 0.28f, top - wobble,
+                left + radius, top,
+            )
+            close()
+        }
+        drawPath(
+            path = path,
+            color = Color.White.copy(alpha = 0.20f * progress),
+            style = Stroke(width = 3.2.dp.toPx()),
+        )
+        drawPath(
+            path = path,
+            brush = Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = 0.96f * progress),
+                    Color(0xFFBDEBFF).copy(alpha = 0.72f * progress),
+                    Color.White.copy(alpha = 0.88f * progress),
+                ),
+                start = Offset(left, top),
+                end = Offset(right, bottom),
+            ),
+            style = Stroke(width = 1.25.dp.toPx()),
+        )
+    }
+}
+
 
 private fun nearestCenteredItemIndex(state: LazyListState): Int? {
     val layoutInfo = state.layoutInfo

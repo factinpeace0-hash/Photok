@@ -852,91 +852,130 @@ fun BoxScope.ImageViewerVideoPage(
         val hapticView = LocalView.current
         val isMuted = uiState.muteVideoPlayer || systemMusicVolume == 0
 
-        Box(
-            modifier = Modifier
-                .widthIn(
-                    max = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 420.dp else 296.dp,
-                )
-                .fillMaxWidth()
-                .height(42.dp)
-                // glassBackdrop marks the video as a source; glassEffect actually renders
-                // the refractive surface. Apply the material to the complete transport capsule.
-                .then(
-                    if (GLASS_ENABLED && viewerBackdrop != null) {
-                        Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
-                    } else {
-                        Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
-                    },
-                )
-                .videoTouchSpotlight(shape = CircleShape),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val isPlaying = exoPlayerState.isPlaying
-                VideoTransportIconButton(
-                    icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
-                    contentDescription = stringResource(
-                        if (isPlaying) R.string.video_player_pause else R.string.video_player_play
-                    ),
-                    enabled = player != null &&
-                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
-                    onClick = {
-                        if (isPlaying) {
-                            player?.pause()
-                        } else {
-                            if (exoPlayerState.playbackState == Player.STATE_ENDED) {
-                                player?.seekTo(0L)
-                            }
-                            player?.play()
-                        }
-                    },
-                )
-
-                IosVideoScrubber(
-                    position = {
-                        if (isCurrentItem) exoPlayerState.position.coerceIn(0L, exoPlayerState.duration.coerceAtLeast(0L)) else 0L
-                    },
-                    duration = safeDuration,
-                    enabled = player != null &&
-                        exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
-                    isScrubbing = exoPlayerState.isScrubbing,
-                    onScrubStart = {
-                        hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                        wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
-                        player?.pause()
-                        exoPlayerState.isScrubbing = true
-                    },
-                    onScrub = { exoPlayerState.position = it },
-                    onScrubFinished = {
-                        player?.seekTo(exoPlayerState.position)
-                        if (wasPlayingWhenStartedScrubbing) player?.play()
-                        wasPlayingWhenStartedScrubbing = false
-                        exoPlayerState.isScrubbing = false
-                    },
-                    isExpanded = isScrubberExpanded,
-                    onExpansionStart = onScrubberInteractionStart,
-                    onExpansionEnd = onScrubberInteractionEnd,
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                )
-                VideoTransportSpeedButton(
-                    label = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
-                    onClick = {
-                        handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(nextPlaybackSpeed))
-                    },
-                )
-                VideoTransportVolumeButton(
-                    isMuted = isMuted,
-                    volumeFraction = volumeFraction,
-                    enabled = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
-                    onClick = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
-                )
-            }
-        }
-
+        VideoTransportBar(
+            modifier = Modifier.widthIn(
+                max = if (LocalConfiguration.current.orientation == ORIENTATION_LANDSCAPE) 420.dp else 296.dp,
+            ).fillMaxWidth(),
+            position = {
+                if (isCurrentItem) exoPlayerState.position.coerceIn(0L, exoPlayerState.duration.coerceAtLeast(0L)) else 0L
+            },
+            duration = safeDuration,
+            isPlaying = exoPlayerState.isPlaying,
+            isScrubbing = exoPlayerState.isScrubbing,
+            isExpanded = isScrubberExpanded,
+            isMuted = isMuted,
+            volumeFraction = volumeFraction,
+            playbackSpeedLabel = currentPlaybackSpeed.toViewerPlaybackSpeedLabel(),
+            canPlayPause = player != null &&
+                exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_PLAY_PAUSE),
+            canSeek = player != null &&
+                exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM),
+            canSetVolume = exoPlayerState.availableCommands.contains(ExoPlayer.COMMAND_SET_VOLUME),
+            onPlayPause = {
+                if (exoPlayerState.isPlaying) {
+                    player?.pause()
+                } else {
+                    if (exoPlayerState.playbackState == Player.STATE_ENDED) player?.seekTo(0L)
+                    player?.play()
+                }
+            },
+            onScrubStart = {
+                hapticView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                wasPlayingWhenStartedScrubbing = exoPlayerState.isPlaying
+                player?.pause()
+                exoPlayerState.isScrubbing = true
+            },
+            onScrub = { exoPlayerState.position = it },
+            onScrubFinished = {
+                player?.seekTo(exoPlayerState.position)
+                if (wasPlayingWhenStartedScrubbing) player?.play()
+                wasPlayingWhenStartedScrubbing = false
+                exoPlayerState.isScrubbing = false
+            },
+            onExpansionStart = onScrubberInteractionStart,
+            onExpansionEnd = onScrubberInteractionEnd,
+            onMuteToggle = { handleUiEvent(ImageViewerUiEvent.ToggleMuteVideoPlayer) },
+            onSpeedClick = {
+                handleUiEvent(ImageViewerUiEvent.UpdateVideoPlaybackSpeed(nextPlaybackSpeed))
+            },
+        )
     }
 
+}
+
+@Composable
+internal fun VideoTransportBar(
+    position: () -> Long,
+    duration: Long,
+    isPlaying: Boolean,
+    isScrubbing: Boolean,
+    isExpanded: Boolean,
+    isMuted: Boolean,
+    volumeFraction: Float,
+    playbackSpeedLabel: String,
+    canPlayPause: Boolean,
+    canSeek: Boolean,
+    canSetVolume: Boolean,
+    onPlayPause: () -> Unit,
+    onScrubStart: () -> Unit,
+    onScrub: (Long) -> Unit,
+    onScrubFinished: () -> Unit,
+    onExpansionStart: () -> Unit = {},
+    onExpansionEnd: () -> Unit = {},
+    onMuteToggle: () -> Unit,
+    onSpeedClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val viewerBackdrop = LocalPhotokGlassBackdrop.current
+    Box(
+        modifier = modifier
+            .height(42.dp)
+            .then(
+                if (GLASS_ENABLED && viewerBackdrop != null) {
+                    Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
+                } else {
+                    Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                },
+            )
+            .videoTouchSpotlight(shape = CircleShape),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            VideoTransportIconButton(
+                icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
+                contentDescription = stringResource(
+                    if (isPlaying) R.string.video_player_pause else R.string.video_player_play,
+                ),
+                enabled = canPlayPause,
+                onClick = onPlayPause,
+            )
+            IosVideoScrubber(
+                position = position,
+                duration = duration.coerceAtLeast(0L),
+                enabled = canSeek && duration > 0L,
+                isScrubbing = isScrubbing,
+                onScrubStart = onScrubStart,
+                onScrub = onScrub,
+                onScrubFinished = onScrubFinished,
+                isExpanded = isExpanded,
+                onExpansionStart = onExpansionStart,
+                onExpansionEnd = onExpansionEnd,
+                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+            )
+            VideoTransportSpeedButton(
+                label = playbackSpeedLabel,
+                onClick = onSpeedClick,
+            )
+            VideoTransportVolumeButton(
+                isMuted = isMuted,
+                volumeFraction = volumeFraction,
+                enabled = canSetVolume,
+                onClick = onMuteToggle,
+            )
+        }
+    }
 }
 
 @Composable
@@ -986,7 +1025,7 @@ private fun VideoTransportIconButton(
     }
 }
 @Composable
-private fun VideoTransportVolumeButton(
+internal fun VideoTransportVolumeButton(
     isMuted: Boolean,
     volumeFraction: Float,
     enabled: Boolean,
@@ -1029,6 +1068,7 @@ private fun VideoTransportVolumeButton(
             .semantics { contentDescription = description },
     ) {
         val unit = size.minDimension / 29f
+        translate(left = 1.5f * unit, top = 2.5f * unit) {
         val speaker = Path().apply {
             moveTo(3f * unit, 9f * unit)
             lineTo(7f * unit, 9f * unit)
@@ -1080,11 +1120,12 @@ private fun VideoTransportVolumeButton(
                     style = Stroke(width = 1.65f * unit, cap = StrokeCap.Round),
                 )
             }
+            }
         }
     }
 }
 @Composable
-private fun VideoTransportSpeedButton(
+internal fun VideoTransportSpeedButton(
     label: String,
     onClick: () -> Unit,
 ) {
@@ -1127,7 +1168,7 @@ private fun VideoTransportSpeedButton(
     }
 }
 @Composable
-private fun IosVideoScrubber(
+internal fun IosVideoScrubber(
     position: () -> Long,
     duration: Long,
     enabled: Boolean,

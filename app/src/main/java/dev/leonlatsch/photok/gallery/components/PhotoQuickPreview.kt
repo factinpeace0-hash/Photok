@@ -49,7 +49,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -101,13 +100,13 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
+import dev.leonlatsch.photok.imageviewer.ui.compose.VideoTransportBar
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import kotlinx.coroutines.delay
-import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -666,6 +665,10 @@ private fun PreviewMediaContent(
     var currentPositionMs by remember(player) { mutableStateOf(0L) }
     var seekPositionMs by remember(player) { mutableStateOf(0L) }
     var isSeeking by remember(player) { mutableStateOf(false) }
+    var wasPlayingBeforeScrub by remember(player) { mutableStateOf(false) }
+    var isPreviewPlaying by remember(player) { mutableStateOf(false) }
+    var isPreviewMuted by remember(player) { mutableStateOf(true) }
+    var previewPlaybackSpeed by remember(player) { mutableFloatStateOf(1f) }
     val videoDurationMs = player?.duration?.takeIf { it > 0L } ?: 0L
 
     LaunchedEffect(player, isCompact) {
@@ -673,6 +676,7 @@ private fun PreviewMediaContent(
         val activePlayer = player ?: return@LaunchedEffect
         while (true) {
             if (!isSeeking) currentPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            isPreviewPlaying = activePlayer.isPlaying
             delay(100L)
         }
     }
@@ -712,52 +716,56 @@ private fun PreviewMediaContent(
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (!isCompact && allowFullResolution && videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
-                        val displayedPosition = if (isSeeking) seekPositionMs else currentPositionMs
-                        GlassPopupSurface(
+                    if (!isCompact && allowFullResolution && videoDurationMs > 0L) {
+                        val nextPreviewSpeed = when (previewPlaybackSpeed) {
+                            1f -> 1.25f
+                            1.25f -> 1.5f
+                            1.5f -> 2f
+                            else -> 1f
+                        }
+                        VideoTransportBar(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
                                 .padding(horizontal = 9.dp, vertical = 10.dp)
                                 .fillMaxWidth(0.94f),
-                            shape = RoundedCornerShape(16.dp),
-                            blurRadius = 18.dp,
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                verticalArrangement = Arrangement.spacedBy(0.dp),
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = formatPreviewDuration(displayedPosition),
-                                        color = Color.White,
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                    Text(
-                                        text = formatPreviewDuration(videoDurationMs),
-                                        color = Color.White.copy(alpha = 0.72f),
-                                        fontSize = 10.sp,
-                                    )
-                                }
-                                Slider(
-                                    value = (displayedPosition.toFloat() / videoDurationMs.toFloat()).coerceIn(0f, 1f),
-                                    onValueChange = { fraction ->
-                                        isSeeking = true
-                                        seekPositionMs = (fraction * videoDurationMs).roundToLong()
-                                    },
-                                    onValueChangeFinished = {
-                                        player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
-                                        currentPositionMs = seekPositionMs
-                                        isSeeking = false
-                                    },
-                                    modifier = Modifier.fillMaxWidth(),
-                                )
-                            }
-                        }
+                            position = { if (isSeeking) seekPositionMs else currentPositionMs },
+                            duration = videoDurationMs,
+                            isPlaying = isPreviewPlaying,
+                            isScrubbing = isSeeking,
+                            isExpanded = isSeeking,
+                            isMuted = isPreviewMuted,
+                            volumeFraction = if (isPreviewMuted) 0f else 1f,
+                            playbackSpeedLabel = previewPlaybackSpeed.toString().removeSuffix(".0") + "x",
+                            canPlayPause = true,
+                            canSeek = player.isCurrentMediaItemSeekable,
+                            canSetVolume = true,
+                            onPlayPause = {
+                                if (player.isPlaying) player.pause() else player.play()
+                            },
+                            onScrubStart = {
+                                wasPlayingBeforeScrub = player.isPlaying
+                                player.pause()
+                                isSeeking = true
+                            },
+                            onScrub = { position ->
+                                seekPositionMs = position
+                            },
+                            onScrubFinished = {
+                                player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
+                                currentPositionMs = seekPositionMs
+                                isSeeking = false
+                                if (wasPlayingBeforeScrub) player.play()
+                                wasPlayingBeforeScrub = false
+                            },
+                            onMuteToggle = {
+                                isPreviewMuted = !isPreviewMuted
+                                player.volume = if (isPreviewMuted) 0f else 1f
+                            },
+                            onSpeedClick = {
+                                previewPlaybackSpeed = nextPreviewSpeed
+                                player.setPlaybackSpeed(nextPreviewSpeed)
+                            },
+                        )
                     }
                 }
             }
@@ -799,11 +807,6 @@ private fun PreviewMediaContent(
             )
         }
     }
-}
-
-private fun formatPreviewDuration(positionMs: Long): String {
-    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
-    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
 
 @Composable
