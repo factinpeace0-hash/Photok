@@ -852,7 +852,7 @@ fun BoxScope.ImageViewerVideoPage(
                 // the refractive surface. Apply the material to the complete transport capsule.
                 .then(
                     if (GLASS_ENABLED && viewerBackdrop != null) {
-                        Modifier.glassEffect(viewerBackdrop, Glass.Clear, CircleShape)
+                        Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
                     } else {
                         Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
                     },
