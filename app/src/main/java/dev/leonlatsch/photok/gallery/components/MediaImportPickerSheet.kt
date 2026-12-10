@@ -1251,6 +1251,10 @@ fun MediaImportPickerSheet(
                         modifier = Modifier
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
+                            // The sheet is translated down while partially expanded. Counter that
+                            // translation for the fixed footer so filter tabs and the import action
+                            // remain attached to the visible bottom edge at the 65% detent.
+                            .offset { IntOffset(x = 0, y = -liveOffset.floatValue.roundToInt()) }
                             .navigationBarsPadding()
                             .padding(horizontal = 16.dp)
                             .padding(bottom = 12.dp),
