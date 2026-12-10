@@ -579,6 +579,11 @@ private fun VideoTimePill(
     val currentPosition = position().coerceIn(0L, duration.coerceAtLeast(0L))
     val elapsedSecond = currentPosition / 1_000L
     val safeDuration = duration.coerceAtLeast(0L)
+    var previousElapsedSecond by remember { mutableStateOf(elapsedSecond) }
+    val isMovingForward = elapsedSecond >= previousElapsedSecond
+    LaunchedEffect(elapsedSecond) {
+        previousElapsedSecond = elapsedSecond
+    }
     val scale = remember { Animatable(1f) }
 
     LaunchedEffect(isExpanded) {
@@ -626,7 +631,7 @@ private fun VideoTimePill(
                     AnimatedContent(
                         targetState = digit,
                         transitionSpec = {
-                            val movingForward = targetState >= initialState
+                            val movingForward = isMovingForward
                             val enterOffset: (Int) -> Int = { height -> if (movingForward) height else -height }
                             val exitOffset: (Int) -> Int = { height -> if (movingForward) -height else height }
                             (slideInVertically(
