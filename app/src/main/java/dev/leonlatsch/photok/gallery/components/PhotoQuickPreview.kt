@@ -692,66 +692,70 @@ private fun PreviewMediaContent(
                     maxHeight * videoAspectRatio
                 }
                 val mediaHeight = mediaWidth / videoAspectRatio.coerceAtLeast(0.1f)
-                ContentFrame(
-                    player = player,
-                    surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                    shutter = {
-                        Image(
-                            painter = thumbnailPainter,
-                            contentDescription = photoTile.fileName,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    },
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .width(mediaWidth)
                         .height(mediaHeight),
-                )
-                if (!isCompact && allowFullResolution && videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
-                    val displayedPosition = if (isSeeking) seekPositionMs else currentPositionMs
-                    GlassPopupSurface(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(horizontal = 9.dp, vertical = 10.dp)
-                            .fillMaxWidth(0.94f),
-                        shape = RoundedCornerShape(16.dp),
-                        blurRadius = 18.dp,
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp),
+                ) {
+                    ContentFrame(
+                        player = player,
+                        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                        shutter = {
+                            Image(
+                                painter = thumbnailPainter,
+                                contentDescription = photoTile.fileName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (!isCompact && allowFullResolution && videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
+                        val displayedPosition = if (isSeeking) seekPositionMs else currentPositionMs
+                        GlassPopupSurface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 9.dp, vertical = 10.dp)
+                                .fillMaxWidth(0.94f),
+                            shape = RoundedCornerShape(16.dp),
+                            blurRadius = 18.dp,
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
                             ) {
-                                Text(
-                                    text = formatPreviewDuration(displayedPosition),
-                                    color = Color.White,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    text = formatPreviewDuration(videoDurationMs),
-                                    color = Color.White.copy(alpha = 0.72f),
-                                    fontSize = 10.sp,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = formatPreviewDuration(displayedPosition),
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        text = formatPreviewDuration(videoDurationMs),
+                                        color = Color.White.copy(alpha = 0.72f),
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                                Slider(
+                                    value = (displayedPosition.toFloat() / videoDurationMs.toFloat()).coerceIn(0f, 1f),
+                                    onValueChange = { fraction ->
+                                        isSeeking = true
+                                        seekPositionMs = (fraction * videoDurationMs).roundToLong()
+                                    },
+                                    onValueChangeFinished = {
+                                        player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
+                                        currentPositionMs = seekPositionMs
+                                        isSeeking = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
                                 )
                             }
-                            Slider(
-                                value = (displayedPosition.toFloat() / videoDurationMs.toFloat()).coerceIn(0f, 1f),
-                                onValueChange = { fraction ->
-                                    isSeeking = true
-                                    seekPositionMs = (fraction * videoDurationMs).roundToLong()
-                                },
-                                onValueChangeFinished = {
-                                    player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
-                                    currentPositionMs = seekPositionMs
-                                    isSeeking = false
-                                },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
