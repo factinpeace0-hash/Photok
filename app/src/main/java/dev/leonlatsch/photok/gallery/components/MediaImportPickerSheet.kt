@@ -1423,9 +1423,7 @@ private fun PickerAlbumHeader(
                                     0f to Color.Transparent,
                                     0.025f to Color.Transparent,
                                     0.06f to Color.White,
-                                    0.94f to Color.White,
-                                    0.975f to Color.Transparent,
-                                    1f to Color.Transparent,
+                                    1f to Color.White,
                                 ),
                             ),
                             blendMode = BlendMode.DstIn,
@@ -1488,7 +1486,7 @@ private fun PickerAlbumPill(
     Row(
         modifier = Modifier
             .height(36.dp)
-            .widthIn(min = 88.dp, max = 154.dp)
+            .widthIn(min = 72.dp, max = 120.dp)
             .clip(CircleShape)
             .background(
                 if (selected) Color(0xFF287BE8) else Color(0xFF252831),
@@ -1532,7 +1530,7 @@ private fun PickerAlbumPill(
                         brush = Brush.horizontalGradient(
                             colorStops = arrayOf(
                                 0f to Color.White,
-                                0.70f to Color.White,
+                                0.90f to Color.White,
                                 1f to Color.Transparent,
                             ),
                         ),

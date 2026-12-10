@@ -290,10 +290,7 @@ fun ImageViewerScreen(
 
         LaunchedEffect(isVideoScrubberInteractionActive, isVideoScrubberExpanded) {
             if (!isVideoScrubberInteractionActive && isVideoScrubberExpanded) {
-                delay(850L)
-                if (!isVideoScrubberInteractionActive) {
-                    isVideoScrubberExpanded = false
-                }
+                isVideoScrubberExpanded = false
             }
         }
 

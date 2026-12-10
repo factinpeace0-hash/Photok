@@ -591,7 +591,7 @@ fun BoxScope.ImageViewerVideoPage(
         modifier = modifier
             .fillMaxSize()
             .then(videoGlassSource)
-            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
+            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands, isScrubberExpanded) {
                 if (!isCurrentItem || player == null) return@pointerInput
 
                 var changedPlaybackSpeedForLongPress = false
@@ -635,6 +635,7 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                     onLongPress = {
                         if (
+                            !isScrubberExpanded &&
                             exoPlayerState.availableCommands.contains(Player.COMMAND_SET_SPEED_AND_PITCH) &&
                             runCatching { player.setPlaybackSpeed(2f) }.isSuccess
                         ) {
@@ -691,8 +692,8 @@ fun BoxScope.ImageViewerVideoPage(
     )
 
     val controlsVisible = uiState.inputs.showControls && isCurrentItem && !isLongPressFastForwarding
-    TopGradient(visible = controlsVisible)
-    BottomVideoGradient(visible = controlsVisible)
+    TopGradient(visible = controlsVisible && !isScrubberExpanded)
+    BottomVideoGradient(visible = controlsVisible && !isScrubberExpanded)
 
     AnimatedVisibility(
         visible = isLongPressFastForwarding,
@@ -825,6 +826,9 @@ fun BoxScope.ImageViewerVideoPage(
             )
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
+            // Keep the seekbar composed and hit-testable while scrubbing; only its
+            // visual layer is hidden so the pointer gesture is never cancelled.
+            .graphicsLayer { alpha = if (isScrubberExpanded) 0f else 1f }
     ) {
         val safeDuration by remember(isCurrentItem) {
             derivedStateOf {
