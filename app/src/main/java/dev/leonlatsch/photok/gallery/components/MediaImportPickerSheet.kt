@@ -993,7 +993,7 @@ fun MediaImportPickerSheet(
                     .fillMaxHeight()
                     .graphicsLayer { translationY = liveOffset.floatValue }
                     .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp))
-                    .background(Color(0xD9101116))
+                    .background(Color(0xFF101116))
                     .border(
                         1.dp,
                         Color.White.copy(alpha = 0.075f),

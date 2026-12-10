@@ -876,9 +876,7 @@ fun ImageViewerScreen(
                                 }
                             },
                             onScrubPage = { index ->
-                                viewerScope.launch {
-                                    pagerState.scrollToPage(index)
-                                }
+                                pagerState.animateScrollToPage(index)
                             },
                             videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,

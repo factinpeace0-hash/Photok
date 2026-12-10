@@ -142,7 +142,9 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.glassEffect
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -605,8 +607,8 @@ fun BoxScope.ImageViewerVideoPage(
                         }
                     },
                     onTap = {
-                        // Explicit reveal avoids toggling against a screen-level hidden state.
-                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                        // The zoomable modifier owns the single-tap visibility toggle.
+                        // Keep this recognizer focused on double-tap seek and long-press speed.
                     },
                     onDoubleTap = { tapPosition ->
                         if (exoPlayerState.availableCommands.contains(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)) {
@@ -641,8 +643,46 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                 )
             }
+            .pointerInput(isCurrentItem, uiState.inputs.showControls) {
+                // Media3's TextureView can consume down events before detectTapGestures
+                // reaches its default Main-pass recognizer. Observe the Initial pass without
+                // consuming it, so a one-finger tap always restores hidden controls.
+                if (!isCurrentItem) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    var movedBeyondSlop = false
+                    var heldBeyondTapTimeout = false
+                    var sawMultiplePointers = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } > 1) {
+                            sawMultiplePointers = true
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            movedBeyondSlop = true
+                        }
+                        if (change.uptimeMillis - down.uptimeMillis >= viewConfiguration.longPressTimeoutMillis) {
+                            heldBeyondTapTimeout = true
+                        }
+                        if (!change.pressed) break
+                    }
+                    if (!movedBeyondSlop && !heldBeyondTapTimeout && !sawMultiplePointers) {
+                        if (uiState.inputs.showControls) {
+                            handleUiEvent(ImageViewerUiEvent.ToggleShowControls)
+                        } else {
+                            handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                        }
+                    }
+                }
+            }
             .zoomable(
-                onClick = { handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true)) },
+                // The Initial-pass observer above owns single taps so TextureView
+                // consumption cannot block the control toggle or cause duplicate toggles.
+                onClick = {},
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
                 gestures = EnabledZoomGestures.ZoomAndPan,
             ),
@@ -818,9 +858,15 @@ fun BoxScope.ImageViewerVideoPage(
                 )
                 .fillMaxWidth()
                 .height(42.dp)
-                // Give the complete transport capsule the live video backdrop.
-                .then(videoGlassSource)
-                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                // glassBackdrop marks the video as a source; glassEffect actually renders
+                // the refractive surface. Apply the material to the complete transport capsule.
+                .then(
+                    if (GLASS_ENABLED && viewerBackdrop != null) {
+                        Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
+                    } else {
+                        Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                    },
+                )
                 .videoTouchSpotlight(shape = CircleShape),
         ) {
             Row(

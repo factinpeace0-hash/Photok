@@ -75,6 +75,7 @@ import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.PhotokHaptic
 import dev.leonlatsch.photok.ui.performPhotokHaptic
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
@@ -94,7 +95,7 @@ internal fun ImageViewerFilmstrip(
     items: List<ImageViewerItem>,
     currentPageIndex: Int,
     onSelectPage: (Int) -> Unit,
-    onScrubPage: (Int) -> Unit,
+    onScrubPage: suspend (Int) -> Unit,
     videoPosition: () -> Long,
     videoDuration: Long,
     modifier: Modifier = Modifier,
@@ -103,43 +104,66 @@ internal fun ImageViewerFilmstrip(
     val filmstripState = rememberLazyListState()
     val isDragged by filmstripState.interactionSource.collectIsDraggedAsState()
     val hapticView = LocalView.current
-    var isUserScrubbing by remember { mutableStateOf(false) }
     val latestInteractionCallback by rememberUpdatedState(onInteractionChange)
+    val latestCurrentPageIndex by rememberUpdatedState(currentPageIndex)
+    var isPagerSyncActive by remember { mutableStateOf(false) }
+    var wasUserDragging by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isDragged) {
+    // Only direct user drags may drive the pager. Programmatic centering after a tap,
+    // pager updates, and layout corrections must never be interpreted as a new selection.
+    LaunchedEffect(isDragged, visible, items.size) {
+        if (!visible || items.isEmpty()) {
+            wasUserDragging = false
+            latestInteractionCallback(false)
+            return@LaunchedEffect
+        }
+
         if (isDragged) {
-            isUserScrubbing = true
-            hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
+            wasUserDragging = true
             latestInteractionCallback(true)
-            var lastScrubbedIndex = currentPageIndex
+            hapticView.performPhotokHaptic(PhotokHaptic.DRAG_START)
+            var lastDispatchedIndex = latestCurrentPageIndex
 
-            try {
-                snapshotFlow { nearestCenteredItemIndex(filmstripState) }
-                    .filterNotNull()
-                    .distinctUntilChanged()
-                    .collect { index ->
-                        if (index != lastScrubbedIndex) {
-                            lastScrubbedIndex = index
-                            // Switch the pager/player as each new thumbnail reaches center.
-                            // distinctUntilChanged keeps updates bounded to one per item.
-                            onScrubPage(index)
-                            val effect = if (index == 0 || index == items.lastIndex) {
-                                PhotokHaptic.EDGE_REACHED
-                            } else {
-                                PhotokHaptic.SEGMENT_TICK
-                            }
-                            hapticView.performPhotokHaptic(effect)
+            snapshotFlow { nearestCenteredItemIndex(filmstripState) }
+                .filterNotNull()
+                .distinctUntilChanged()
+                .collectLatest { centeredIndex ->
+                    if (centeredIndex != lastDispatchedIndex) {
+                        lastDispatchedIndex = centeredIndex
+                        val effect = if (centeredIndex == 0 || centeredIndex == items.lastIndex) {
+                            PhotokHaptic.EDGE_REACHED
+                        } else {
+                            PhotokHaptic.SEGMENT_TICK
+                        }
+                        hapticView.performPhotokHaptic(effect)
+                        isPagerSyncActive = true
+                        try {
+                            // Animate the viewer to the same centered item while the user drags.
+                            onScrubPage(centeredIndex)
+                        } finally {
+                            isPagerSyncActive = false
                         }
                     }
-            } finally {
-                latestInteractionCallback(false)
-            }
-        } else if (isUserScrubbing) {
+                }
+        } else if (wasUserDragging) {
+            // A fling may continue after DragInteraction.Stop. Wait for the actual snap
+            // to finish, then reconcile once; do not feed our own centering animation back.
             snapshotFlow { filmstripState.isScrollInProgress }
                 .first { scrolling -> !scrolling }
 
-            nearestCenteredItemIndex(filmstripState)?.let(onScrubPage)
-            isUserScrubbing = false
+            val finalIndex = nearestCenteredItemIndex(filmstripState)
+            if (finalIndex != null && finalIndex != latestCurrentPageIndex) {
+                isPagerSyncActive = true
+                try {
+                    onScrubPage(finalIndex)
+                } finally {
+                    isPagerSyncActive = false
+                }
+            }
+            wasUserDragging = false
+            latestInteractionCallback(false)
+        } else {
+            latestInteractionCallback(false)
         }
     }
 
@@ -147,8 +171,8 @@ internal fun ImageViewerFilmstrip(
         val stripHeight = FilmstripSlotHeight
         val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
 
-        LaunchedEffect(currentPageIndex, isUserScrubbing, visible, items.size, maxWidth) {
-            if (!visible || isUserScrubbing || currentPageIndex !in items.indices) {
+        LaunchedEffect(currentPageIndex, filmstripState.isScrollInProgress, isPagerSyncActive, visible, items.size, maxWidth) {
+            if (!visible || filmstripState.isScrollInProgress || isPagerSyncActive || currentPageIndex !in items.indices) {
                 return@LaunchedEffect
             }
 
