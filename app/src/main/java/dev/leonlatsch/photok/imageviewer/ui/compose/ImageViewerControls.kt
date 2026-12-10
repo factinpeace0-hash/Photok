@@ -173,19 +173,20 @@ fun ImageViewerControls(
             handleUiEvent(ImageViewerUiEvent.UpdateCurrentDialog(ImageViewerUiState.Dialog.ConfirmExport))
         }
 
-    val showFilmstrip by remember(configuration.orientation, showControls, keepFilmstripVisible, currentItem, items.size) {
+    val showFilmstrip by remember(configuration.orientation, showControls, keepFilmstripVisible, currentItem, items.size, isVideoScrubberExpanded) {
         derivedStateOf {
             (showControls || keepFilmstripVisible) &&
+                !isVideoScrubberExpanded &&
                 items.size > 1 &&
                 !(currentItem is ImageViewerItem.Video && configuration.orientation == ORIENTATION_LANDSCAPE)
         }
     }
 
-    val showButtons by remember(configuration.orientation, showControls, currentItem) {
+    val showButtons by remember(configuration.orientation, showControls, currentItem, isVideoScrubberExpanded) {
         derivedStateOf {
             when (currentItem) {
                 is ImageViewerItem.Image -> showControls
-                is ImageViewerItem.Video -> showControls && configuration.orientation != ORIENTATION_LANDSCAPE
+                is ImageViewerItem.Video -> showControls && !isVideoScrubberExpanded && configuration.orientation != ORIENTATION_LANDSCAPE
                 null -> showControls
             }
         }
@@ -201,7 +202,7 @@ fun ImageViewerControls(
                 ),
         ) {
             AnimatedVisibility(
-                visible = showControls,
+                visible = showControls && !isVideoScrubberExpanded,
                 // Visibility must not alter layout or scale: fade at the exact same position.
                 enter = fadeIn(animationSpec = tween(140)),
                 exit = fadeOut(animationSpec = tween(220)),
@@ -390,6 +391,28 @@ fun ImageViewerControls(
                             )
                         }
                     }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = isVideo && isVideoScrubberExpanded,
+                enter = fadeIn(animationSpec = tween(100)),
+                exit = fadeOut(animationSpec = tween(120)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
+                    .padding(top = 102.dp, end = 24.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    VideoTimePill(
+                        position = videoPosition,
+                        duration = videoDuration,
+                        isExpanded = true,
+                    )
                 }
             }
 
@@ -597,30 +620,35 @@ private fun VideoTimePill(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
-            AnimatedContent(
-                targetState = elapsedSecond,
-                transitionSpec = {
-                    val movingForward = targetState >= initialState
-                    val enterOffset: (Int) -> Int = { height -> if (movingForward) height else -height }
-                    val exitOffset: (Int) -> Int = { height -> if (movingForward) -height else height }
-                    (slideInVertically(
-                        animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
-                        initialOffsetY = enterOffset,
-                    ) + fadeIn(animationSpec = tween(durationMillis = 170))) togetherWith
-                        (slideOutVertically(
-                            animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
-                            targetOffsetY = exitOffset,
-                        ) + fadeOut(animationSpec = tween(durationMillis = 170)))
-                },
-                label = "video-time-roll",
-            ) { second ->
-                Text(
-                    text = (second.coerceAtLeast(0L) * 1_000L).toVideoTime(),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                    maxLines = 1,
-                )
+            val elapsedText = (elapsedSecond.coerceAtLeast(0L) * 1_000L).toVideoTime()
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                elapsedText.forEachIndexed { index, digit ->
+                    AnimatedContent(
+                        targetState = digit,
+                        transitionSpec = {
+                            val movingForward = targetState >= initialState
+                            val enterOffset: (Int) -> Int = { height -> if (movingForward) height else -height }
+                            val exitOffset: (Int) -> Int = { height -> if (movingForward) -height else height }
+                            (slideInVertically(
+                                animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                                initialOffsetY = enterOffset,
+                            ) + fadeIn(animationSpec = tween(durationMillis = 170))) togetherWith
+                                (slideOutVertically(
+                                    animationSpec = tween(durationMillis = 170, easing = FastOutSlowInEasing),
+                                    targetOffsetY = exitOffset,
+                                ) + fadeOut(animationSpec = tween(durationMillis = 170)))
+                        },
+                        label = "video-time-digit-$index",
+                    ) { character ->
+                        Text(
+                            text = character.toString(),
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
             Text(
                 text = "/${safeDuration.toVideoTime()}",
