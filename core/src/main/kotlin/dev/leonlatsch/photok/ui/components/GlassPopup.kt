@@ -119,7 +119,7 @@ val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
 val LocalGlassPopupNativeStyle = compositionLocalOf { false }
 
-val GlassPopupShape: CornerBasedShape = RoundedCornerShape(28.dp)
+val GlassPopupShape: CornerBasedShape = RoundedCornerShape(36.dp)
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
 
 @Composable
@@ -539,6 +539,7 @@ fun GlassPopupSheet(
                                 .heightIn(max = maxSheetHeight)
                                 .graphicsLayer { translationY = dragOffset.value },
                             shape = GlassSheetShape,
+                            containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
                             nativeStyle = nativeStyle,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
