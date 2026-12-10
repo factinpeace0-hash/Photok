@@ -31,11 +31,13 @@ import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsUiEvent
 import dev.leonlatsch.photok.gallery.components.AlbumsGrid
 import dev.leonlatsch.photok.gallery.components.AlbumsList
+import dev.leonlatsch.photok.gallery.components.MultiSelectionState
 
 @Composable
 fun AlbumsContent(
     content: AlbumsUiState.Content,
     handleUiEvent: (AlbumsUiEvent) -> Unit,
+    multiSelectionState: MultiSelectionState,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
@@ -51,6 +53,7 @@ fun AlbumsContent(
         gridState = gridState,
         listState = listState,
         animateInitialItems = animateInitialItems,
+        multiSelectionState = multiSelectionState,
         )
     }
 }
@@ -64,6 +67,7 @@ fun AlbumsGridOrList(
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
     animateInitialItems: Boolean = false,
+    multiSelectionState: MultiSelectionState,
 ) {
     Crossfade(displayMode) {
         when (it) {
@@ -75,6 +79,7 @@ fun AlbumsGridOrList(
                     gridState = gridState,
                     modifier = Modifier.fillMaxWidth(),
                     animateInitialItems = animateInitialItems,
+                    multiSelectionState = multiSelectionState,
                 )
             }
 
