@@ -307,11 +307,19 @@ class IO @Inject constructor(
 
     fun deleteFile(fileUri: Uri): Boolean? =
         try {
-            val srcDoc = DocumentFile.fromSingleUri(context, fileUri)
-            srcDoc?.delete()
-        } catch (e: IOException) {
-            Timber.e("Error deleting external file at $fileUri: $e")
-            null
+            // MediaStore is the supported path for shared gallery media. MANAGE_MEDIA
+            // (Android 12+) allows deletion after the user grants system-level access.
+            if (fileUri.scheme == "content" && fileUri.authority == MediaStore.AUTHORITY) {
+                context.contentResolver.delete(fileUri, null, null) > 0
+            } else {
+                DocumentFile.fromSingleUri(context, fileUri)?.delete()
+            }
+        } catch (e: SecurityException) {
+            Timber.w(e, "Permission denied while deleting imported source: $fileUri")
+            false
+        } catch (e: Exception) {
+            Timber.e(e, "Error deleting external file at $fileUri")
+            false
         }
 }
 

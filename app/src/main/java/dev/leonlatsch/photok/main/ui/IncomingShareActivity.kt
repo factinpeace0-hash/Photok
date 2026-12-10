@@ -163,7 +163,7 @@ class IncomingShareActivity : FragmentActivity() {
     private fun showImportSummary(importedCount: Int, failedCount: Int) {
         showShareMessage("$importedCount completed - $failedCount failed")
         resetTemporaryShareSession()
-        finish()
+        finishAndRemoveTask()
     }
 
     private fun showShareMessage(message: String) {
@@ -182,7 +182,7 @@ class IncomingShareActivity : FragmentActivity() {
     private fun finishShareActivity() {
         resetTemporaryShareSession()
         unlockViewModel.cancelIncomingShareUnlock()
-        finish()
+        finishAndRemoveTask()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

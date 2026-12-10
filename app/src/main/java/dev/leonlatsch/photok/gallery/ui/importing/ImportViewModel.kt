@@ -122,10 +122,13 @@ class ImportViewModel @Inject constructor(
         var imported = false
         var failed = false
         try {
-            // Resolve the source folder before safeImportPhoto can delete the original URI.
-            val sourceAlbumName = photoRepository.getImportSourceAlbumName(item)
-                ?.trim()
-                ?.takeIf(String::isNotBlank)
+            // Source metadata is optional. A provider that refuses folder metadata must
+            // not prevent the actual media stream from being imported.
+            val sourceAlbumName = runCatching {
+                photoRepository.getImportSourceAlbumName(item)
+                    ?.trim()
+                    ?.takeIf(String::isNotBlank)
+            }.onFailure { Timber.w(it, "Could not resolve source album for $item") }.getOrNull()
 
             val photoUUID = photoRepository.safeImportPhoto(
                 sourceUri = item,
@@ -137,15 +140,19 @@ class ImportViewModel @Inject constructor(
                 return
             }
 
-            albumUUID
-                ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
-                ?.let { albumRepository.link(listOf(photoUUID), it) }
-
-            sourceAlbumName?.let { sourceName ->
-                val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
-                albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
-            }
+            // The encrypted media and database row are committed at this point.
+            // Album organization is best-effort and must not report import failure.
             imported = true
+            runCatching {
+                albumUUID
+                    ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
+                    ?.let { albumRepository.link(listOf(photoUUID), it) }
+
+                sourceAlbumName?.let { sourceName ->
+                    val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
+                    albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
+                }
+            }.onFailure { Timber.e(it, "Media imported but album organization failed for $item") }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {

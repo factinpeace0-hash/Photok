@@ -164,8 +164,13 @@ class PhotoRepository @Inject constructor(
             return photo.uuid
         }
 
+        // The encrypted vault copy is already committed. Failure to remove the source
+        // must never turn a successful import into a reported import failure.
         val deleted = io.deleteFile(sourceUri)
-        return if (deleted == true) photo.uuid else String.empty
+        if (deleted != true) {
+            Timber.w("Imported ${photo.fileName}, but the original source could not be deleted: $sourceUri")
+        }
+        return photo.uuid
     }
 
     /**

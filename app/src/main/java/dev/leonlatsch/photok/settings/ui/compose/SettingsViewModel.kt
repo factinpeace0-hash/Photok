@@ -104,6 +104,10 @@ class SettingsViewModel @Inject constructor(
 
     private val callbacks: MutableMap<String, (value: Any?) -> Boolean> = mutableMapOf()
 
+    fun setDeleteImportedFilesEnabled(enabled: Boolean) {
+        config.deleteImportedFiles = enabled
+    }
+
     fun resetApp() = viewModelScope.launch {
         resetVaultUseCase()
     }
