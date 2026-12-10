@@ -119,7 +119,13 @@ private fun captureStaticGlassBackdrop(activity: Activity, onReady: (Bitmap) -> 
                     true,
                 )
                 source.recycle()
-                onReady(boxBlur(scaled, radius = 10))
+                Thread(
+                    {
+                        val blurred = boxBlur(scaled, radius = 10)
+                        Handler(Looper.getMainLooper()).post { onReady(blurred) }
+                    },
+                    "moment-static-glass-blur",
+                ).start()
             },
             Handler(Looper.getMainLooper()),
         )
