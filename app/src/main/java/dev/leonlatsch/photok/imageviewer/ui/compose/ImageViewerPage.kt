@@ -142,7 +142,9 @@ import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
 import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
+import io.github.itshedimisawi.vitro.Glass
 import io.github.itshedimisawi.vitro.glassBackdrop
+import io.github.itshedimisawi.vitro.glassEffect
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -846,9 +848,15 @@ fun BoxScope.ImageViewerVideoPage(
                 )
                 .fillMaxWidth()
                 .height(42.dp)
-                .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
-                // Apply the live backdrop outside the optical capsule, across the whole bar.
-                .then(videoGlassSource)
+                // glassBackdrop marks the video as a source; glassEffect actually renders
+                // the refractive surface. Apply the material to the complete transport capsule.
+                .then(
+                    if (GLASS_ENABLED && viewerBackdrop != null) {
+                        Modifier.glassEffect(viewerBackdrop, Glass.Clear, CircleShape)
+                    } else {
+                        Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                    },
+                )
                 .videoTouchSpotlight(shape = CircleShape),
         ) {
             Row(
