@@ -20,10 +20,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Bitmap
-import android.graphics.Canvas as AndroidCanvas
-import android.graphics.Paint as AndroidPaint
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -84,6 +80,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -416,16 +413,8 @@ private fun StaticGlassSnapshotBackdrop() {
         }
 
         if (result == PixelCopy.SUCCESS) {
-            val blurred = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val paint = AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    setRenderEffect(
-                        RenderEffect.createBlurEffect(11f, 11f, Shader.TileMode.CLAMP),
-                    )
-                }
-            }
-            AndroidCanvas(blurred).drawBitmap(source, 0f, 0f, paint)
-            snapshot = blurred.asImageBitmap()
+            snapshot = source.asImageBitmap()
+
         }
         source.recycle()
     }
@@ -436,7 +425,7 @@ private fun StaticGlassSnapshotBackdrop() {
                 bitmap = it,
                 contentDescription = null,
                 contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().blur(28.dp),
             )
         }
         Box(
