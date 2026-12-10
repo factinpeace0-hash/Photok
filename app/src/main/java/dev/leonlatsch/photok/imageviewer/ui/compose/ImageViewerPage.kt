@@ -641,6 +641,34 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                 )
             }
+            .pointerInput(isCurrentItem, uiState.inputs.showControls) {
+                // Media3's TextureView can consume down events before detectTapGestures
+                // reaches its default Main-pass recognizer. Observe the Initial pass without
+                // consuming it, so a one-finger tap always restores hidden controls.
+                if (!isCurrentItem || uiState.inputs.showControls) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
+                    var movedBeyondSlop = false
+                    var sawMultiplePointers = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } > 1) {
+                            sawMultiplePointers = true
+                        }
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                            movedBeyondSlop = true
+                        }
+                        if (!change.pressed) break
+                    }
+                    if (!movedBeyondSlop && !sawMultiplePointers) {
+                        handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true))
+                    }
+                }
+            }
             .zoomable(
                 onClick = { handleUiEvent(ImageViewerUiEvent.UpdateShowControls(true)) },
                 state = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f)),
@@ -818,9 +846,9 @@ fun BoxScope.ImageViewerVideoPage(
                 )
                 .fillMaxWidth()
                 .height(42.dp)
-                // Give the complete transport capsule the live video backdrop.
-                .then(videoGlassSource)
                 .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
+                // Apply the live backdrop outside the optical capsule, across the whole bar.
+                .then(videoGlassSource)
                 .videoTouchSpotlight(shape = CircleShape),
         ) {
             Row(
