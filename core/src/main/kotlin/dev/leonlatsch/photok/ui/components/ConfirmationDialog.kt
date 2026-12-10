@@ -16,6 +16,8 @@
 
 package dev.leonlatsch.photok.ui.components
 
+import android.text.Html
+
 import android.view.HapticFeedbackConstants
 
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +52,7 @@ fun ConfirmationDialog(
     dismissLabel: String? = null,
 ) {
     val hapticView = LocalView.current
+    val readableText = remember(text) { Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString() }
     GlassPopupDialog(
         visible = show,
         onDismissRequest = onDismissRequest,
@@ -70,7 +73,7 @@ fun ConfirmationDialog(
                 )
             }
 
-            Text(text = text)
+            Text(text = readableText)
 
             Column(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
