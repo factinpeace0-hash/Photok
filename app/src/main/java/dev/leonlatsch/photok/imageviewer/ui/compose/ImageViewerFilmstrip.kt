@@ -229,6 +229,11 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
+                    val selectionProgress by animateFloatAsState(
+                        targetValue = if (selected) 1f else 0f,
+                        animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
+                        label = "filmstrip-liquid-selection",
+                    )
                     val slotWidthTarget = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
                     val thumbnailWidthTarget = if (selected) 32.dp else 25.dp
                     val thumbnailHeightTarget = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
@@ -325,10 +330,12 @@ internal fun ImageViewerFilmstrip(
                                 }
                             }
 
-                            LiquidDropSelectionBorder(
-                                selected = selected,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (selectionProgress > 0.001f) {
+                                LiquidDropSelectionBorder(
+                                    progress = selectionProgress,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
@@ -340,7 +347,7 @@ internal fun ImageViewerFilmstrip(
 
 @Composable
 private fun LiquidDropSelectionBorder(
-    selected: Boolean,
+    progress: Float,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "filmstrip-liquid-drop")
@@ -352,21 +359,15 @@ private fun LiquidDropSelectionBorder(
         ),
         label = "filmstrip-liquid-phase",
     )
-    val springProgress by animateFloatAsState(
-        targetValue = if (selected) 1f else 0f,
-        animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
-        label = "filmstrip-liquid-entry",
-    )
-
     Canvas(modifier = modifier.padding(0.5.dp)) {
-        if (springProgress <= 0.001f) return@Canvas
+        if (progress <= 0.001f) return@Canvas
         val inset = 0.8.dp.toPx()
         val left = inset
         val top = inset
         val right = size.width - inset
         val bottom = size.height - inset
         val radius = 5.dp.toPx().coerceAtMost(size.minDimension / 2f)
-        val wobble = 1.05.dp.toPx() * kotlin.math.sin(phase) * springProgress
+        val wobble = 1.05.dp.toPx() * kotlin.math.sin(phase) * progress
         val path = Path().apply {
             moveTo(left + radius, top)
             lineTo(right - radius, top)
@@ -397,16 +398,16 @@ private fun LiquidDropSelectionBorder(
         }
         drawPath(
             path = path,
-            color = Color.White.copy(alpha = 0.20f * springProgress),
+            color = Color.White.copy(alpha = 0.20f * progress),
             style = Stroke(width = 3.2.dp.toPx()),
         )
         drawPath(
             path = path,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.96f * springProgress),
-                    Color(0xFFBDEBFF).copy(alpha = 0.72f * springProgress),
-                    Color.White.copy(alpha = 0.88f * springProgress),
+                    Color.White.copy(alpha = 0.96f * progress),
+                    Color(0xFFBDEBFF).copy(alpha = 0.72f * progress),
+                    Color.White.copy(alpha = 0.88f * progress),
                 ),
                 start = Offset(left, top),
                 end = Offset(right, bottom),
