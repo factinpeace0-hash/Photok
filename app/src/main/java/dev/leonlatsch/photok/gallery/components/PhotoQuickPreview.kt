@@ -769,7 +769,6 @@ private fun PreviewMediaContent(
                             },
                         )
                     }
-                    }
                 }
             }
         } else if (!photoTile.type.isVideo && photo != null && !isCompact && allowFullResolution) {
