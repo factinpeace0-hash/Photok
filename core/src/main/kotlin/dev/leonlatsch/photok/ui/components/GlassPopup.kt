@@ -506,12 +506,12 @@ fun GlassPopupSheet(
             onDismissRequest = { requestDismiss() },
             properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            if (!nativeStyle) GlassPopupWindowBlurEffect(32.dp)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    if (!nativeStyle) StaticGlassSnapshotBackdrop()
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
