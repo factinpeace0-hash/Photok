@@ -591,7 +591,7 @@ fun BoxScope.ImageViewerVideoPage(
         modifier = modifier
             .fillMaxSize()
             .then(videoGlassSource)
-            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands) {
+            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands, isScrubberExpanded) {
                 if (!isCurrentItem || player == null) return@pointerInput
 
                 var changedPlaybackSpeedForLongPress = false
@@ -635,6 +635,7 @@ fun BoxScope.ImageViewerVideoPage(
                     },
                     onLongPress = {
                         if (
+                            !isScrubberExpanded &&
                             exoPlayerState.availableCommands.contains(Player.COMMAND_SET_SPEED_AND_PITCH) &&
                             runCatching { player.setPlaybackSpeed(2f) }.isSuccess
                         ) {
