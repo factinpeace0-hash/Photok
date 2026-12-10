@@ -17,9 +17,11 @@
 package dev.leonlatsch.photok.gallery.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -58,6 +60,7 @@ import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.AppTheme
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumsGrid(
     albums: List<AlbumItem>,
@@ -66,9 +69,10 @@ fun AlbumsGrid(
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
     animateInitialItems: Boolean = false,
+    multiSelectionState: MultiSelectionState? = null,
 ) {
     LazyVerticalGrid(
-        columns = GridCells.Fixed(2),
+        columns = GridCells.Fixed(3),
         modifier = modifier.fillMaxWidth(),
         state = gridState,
         contentPadding = contentPadding,
@@ -83,22 +87,40 @@ fun AlbumsGrid(
                     album = album,
                     onAlbumClicked = onAlbumClicked,
                     modifier = Modifier.animateItem(),
+                    multiSelectionState = multiSelectionState,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumTile(
     album: AlbumItem,
     onAlbumClicked: (String) -> Unit,
     modifier: Modifier = Modifier,
+    multiSelectionState: MultiSelectionState? = null,
 ) {
+    val isSelected = multiSelectionState?.selectedItems?.contains(album.id) == true
     Card(
         modifier = modifier
             .padding(12.dp)
-            .clickable { onAlbumClicked(album.id) }
+            .combinedClickable(
+                onClick = {
+                    if (multiSelectionState?.isActive?.value == true) {
+                        if (isSelected) multiSelectionState.deselectItem(album.id)
+                        else multiSelectionState.selectItem(album.id)
+                    } else onAlbumClicked(album.id)
+                },
+                onLongClick = {
+                    multiSelectionState?.let { state ->
+                        if (!state.isActive.value) state.startSelection()
+                        if (album.id in state.selectedItems) state.deselectItem(album.id)
+                        else state.selectItem(album.id)
+                    }
+                },
+            )
     ) {
         Box {
             val contentModifier = Modifier
@@ -149,6 +171,19 @@ fun AlbumTile(
                         )
                     )
             )
+
+            if (isSelected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(9.dp)
+                        .size(25.dp)
+                        .background(MaterialTheme.colorScheme.primary, CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("✓", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            }
 
             Text(
                 text = album.name,

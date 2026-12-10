@@ -49,6 +49,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -106,6 +107,7 @@ import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import dev.leonlatsch.photok.ui.systembars.NavigationBarBackground
 import dev.leonlatsch.photok.ui.systembars.StatusBarBackground
 import kotlinx.coroutines.delay
+import kotlin.math.roundToLong
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
@@ -661,6 +663,19 @@ private fun PreviewMediaContent(
         placeholderMemoryCacheKey = thumbnailRequest.memoryCacheKey,
         priority = EncryptedImageLoadPriority.IMMEDIATE,
     )
+    var currentPositionMs by remember(player) { mutableStateOf(0L) }
+    var seekPositionMs by remember(player) { mutableStateOf(0L) }
+    var isSeeking by remember(player) { mutableStateOf(false) }
+    val videoDurationMs = player?.duration?.takeIf { it > 0L } ?: 0L
+
+    LaunchedEffect(player, isCompact) {
+        if (isCompact) return@LaunchedEffect
+        val activePlayer = player ?: return@LaunchedEffect
+        while (true) {
+            if (!isSeeking) currentPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            delay(100L)
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -678,22 +693,73 @@ private fun PreviewMediaContent(
                     maxHeight * videoAspectRatio
                 }
                 val mediaHeight = mediaWidth / videoAspectRatio.coerceAtLeast(0.1f)
-                ContentFrame(
-                    player = player,
-                    surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
-                    shutter = {
-                        Image(
-                            painter = thumbnailPainter,
-                            contentDescription = photoTile.fileName,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    },
+                Box(
                     modifier = Modifier
                         .align(Alignment.Center)
                         .width(mediaWidth)
                         .height(mediaHeight),
-                )
+                ) {
+                    ContentFrame(
+                        player = player,
+                        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+                        shutter = {
+                            Image(
+                                painter = thumbnailPainter,
+                                contentDescription = photoTile.fileName,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Fit,
+                            )
+                        },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    if (!isCompact && allowFullResolution && videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
+                        val displayedPosition = if (isSeeking) seekPositionMs else currentPositionMs
+                        GlassPopupSurface(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(horizontal = 9.dp, vertical = 10.dp)
+                                .fillMaxWidth(0.94f),
+                            shape = RoundedCornerShape(16.dp),
+                            blurRadius = 18.dp,
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalArrangement = Arrangement.spacedBy(0.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        text = formatPreviewDuration(displayedPosition),
+                                        color = Color.White,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Spacer(Modifier.weight(1f))
+                                    Text(
+                                        text = formatPreviewDuration(videoDurationMs),
+                                        color = Color.White.copy(alpha = 0.72f),
+                                        fontSize = 10.sp,
+                                    )
+                                }
+                                Slider(
+                                    value = (displayedPosition.toFloat() / videoDurationMs.toFloat()).coerceIn(0f, 1f),
+                                    onValueChange = { fraction ->
+                                        isSeeking = true
+                                        seekPositionMs = (fraction * videoDurationMs).roundToLong()
+                                    },
+                                    onValueChangeFinished = {
+                                        player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
+                                        currentPositionMs = seekPositionMs
+                                        isSeeking = false
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         } else if (!photoTile.type.isVideo && photo != null && !isCompact && allowFullResolution) {
             val fullResolutionPainter = rememberEncryptedImagePainter(
@@ -733,6 +799,11 @@ private fun PreviewMediaContent(
             )
         }
     }
+}
+
+private fun formatPreviewDuration(positionMs: Long): String {
+    val totalSeconds = (positionMs.coerceAtLeast(0L) / 1_000L).toInt()
+    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }
 
 @Composable

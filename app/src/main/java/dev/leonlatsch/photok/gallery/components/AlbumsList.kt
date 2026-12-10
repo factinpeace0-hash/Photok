@@ -1,8 +1,9 @@
 package dev.leonlatsch.photok.gallery.components
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResol
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import dev.leonlatsch.photok.ui.theme.Dimens
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AlbumsList(
     albums: List<AlbumItem>,
@@ -50,6 +52,7 @@ fun AlbumsList(
     contentPadding: PaddingValues = PaddingValues(),
     listState: LazyListState = rememberLazyListState(),
     animateInitialItems: Boolean = false,
+    multiSelectionState: MultiSelectionState? = null,
 ) {
     LazyColumn(
         state = listState,
@@ -70,18 +73,22 @@ fun AlbumsList(
                     album = album,
                     onAlbumClicked = onAlbumClicked,
                     modifier = Modifier.animateItem(),
+                    multiSelectionState = multiSelectionState,
                 )
             }
         }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AlbumListItem(
     album: AlbumItem,
     onAlbumClicked: (String) -> Unit,
     modifier: Modifier = Modifier,
+    multiSelectionState: MultiSelectionState? = null,
 ) {
+    val isSelected = multiSelectionState?.selectedItems?.contains(album.id) == true
     val cornerRadius = 18.dp
     val contentPadding = Dimens.spacingSmall
     val imageCornerRadius = cornerRadius - contentPadding // Keep image concentric to the surface
@@ -93,7 +100,21 @@ private fun AlbumListItem(
         shape = shape,
         modifier = modifier
             .clip(shape)
-            .clickable { onAlbumClicked(album.id) }
+            .combinedClickable(
+                onClick = {
+                    if (multiSelectionState?.isActive?.value == true) {
+                        if (isSelected) multiSelectionState.deselectItem(album.id)
+                        else multiSelectionState.selectItem(album.id)
+                    } else onAlbumClicked(album.id)
+                },
+                onLongClick = {
+                    multiSelectionState?.let { state ->
+                        if (!state.isActive.value) state.startSelection()
+                        if (album.id in state.selectedItems) state.deselectItem(album.id)
+                        else state.selectItem(album.id)
+                    }
+                },
+            )
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -155,6 +176,13 @@ private fun AlbumListItem(
                     text = subtitle,
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.outline,
+                )
+            }
+            if (isSelected) {
+                Text(
+                    text = "✓",
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
         }
