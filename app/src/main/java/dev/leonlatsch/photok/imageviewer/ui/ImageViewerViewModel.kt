@@ -141,9 +141,8 @@ class ImageViewerViewModel @AssistedInject constructor(
         createPinnedPhotoIdsFlow().onStart { emit(emptySet()) },
         albumRepository.observeFavoritePhotoUUIDs().onStart { emit(emptySet()) },
         config.valuesFlow.onStart { emit(emptyMap<String, Any>()) },
-        inputs,
-        deleteMessage,
-    ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputs, deleteMessage ->
+        inputs.combine(deleteMessage) { currentInputs, message -> currentInputs to message },
+    ) { items, pinnedPhotoIds, favoritePhotoIds, configValues, inputsAndMessage ->
         ImageViewerUiState(
             items = items,
             albumUuid = albumUuid,
@@ -152,8 +151,8 @@ class ImageViewerViewModel @AssistedInject constructor(
             loopVideos = configValues.getOrDefault(Config.IMAGE_VIEWER_LOOP_VIDEO, false) as Boolean,
             muteVideoPlayer = configValues.getOrDefault(Config.IMAGE_VIEWER_MUTE_VIDEO_PLAYER, false) as Boolean,
             videoPlaybackSpeed = configValues.getOrDefault(Config.IMAGE_VIEWER_PLAYBACK_SPEED, 1f) as Float,
-            inputs = inputs,
-            deleteMessage = deleteMessage,
+            inputs = inputsAndMessage.first,
+            deleteMessage = inputsAndMessage.second,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ImageViewerUiState())
 
