@@ -20,12 +20,15 @@ import android.view.HapticFeedbackConstants
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalView
@@ -42,6 +45,9 @@ fun ConfirmationDialog(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
     nativeStyle: Boolean = false,
+    title: String? = null,
+    confirmLabel: String? = null,
+    dismissLabel: String? = null,
 ) {
     val hapticView = LocalView.current
     GlassPopupDialog(
@@ -51,33 +57,48 @@ fun ConfirmationDialog(
         nativeStyle = nativeStyle,
     ) {
         Column(
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(22.dp),
+                .padding(horizontal = 24.dp, vertical = 25.dp),
         ) {
+            if (title != null) {
+                Text(
+                    text = title,
+                    fontSize = 23.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+
             Text(text = text)
 
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
-                verticalAlignment = Alignment.CenterVertically,
+            Column(
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                GlassPopupActionButton(onClick = {
-                    hapticView.performHapticFeedback(HapticFeedbackConstants.REJECT)
-                    onDismissRequest()
-                }) {
-                    Text(text = stringResource(R.string.common_no))
-                }
                 GlassPopupActionButton(
                     onClick = {
                         hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                         onConfirm()
                         onDismissRequest()
                     },
+                    modifier = Modifier.fillMaxWidth(),
                     primary = true,
                 ) {
-                    Text(text = stringResource(R.string.common_yes))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(text = confirmLabel ?: stringResource(R.string.common_yes))
+                    }
+                }
+                GlassPopupActionButton(
+                    onClick = {
+                        hapticView.performHapticFeedback(HapticFeedbackConstants.REJECT)
+                        onDismissRequest()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(text = dismissLabel ?: stringResource(R.string.common_no))
+                    }
                 }
             }
         }
