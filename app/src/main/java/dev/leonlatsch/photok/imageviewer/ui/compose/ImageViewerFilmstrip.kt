@@ -277,11 +277,6 @@ internal fun ImageViewerFilmstrip(
                                     .then(sizeResolver),
                             )
 
-                            LiquidDropSelectionBorder(
-                                selected = selected,
-                                modifier = Modifier.fillMaxSize(),
-                            )
-
                             if (item is ImageViewerItem.Video) {
                                 if (selected) {
                                     Canvas(
@@ -329,6 +324,11 @@ internal fun ImageViewerFilmstrip(
                                     )
                                 }
                             }
+
+                            LiquidDropSelectionBorder(
+                                selected = selected,
+                                modifier = Modifier.fillMaxSize(),
+                            )
                         }
                     }
                 }
