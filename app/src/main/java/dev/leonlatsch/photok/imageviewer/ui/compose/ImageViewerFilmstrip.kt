@@ -84,7 +84,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 32.dp
+private val FilmstripSlotWidth = 28.dp
 private val FilmstripSelectedSlotWidth = 42.dp
 private val FilmstripSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 38.dp
@@ -230,8 +230,8 @@ internal fun ImageViewerFilmstrip(
                     val thumbnailWidth by animateDpAsState(thumbnailWidthTarget, sizeSpring, label = "filmstrip-thumbnail-width")
                     val thumbnailHeight by animateDpAsState(thumbnailHeightTarget, sizeSpring, label = "filmstrip-thumbnail-height")
                     val neighborOffset = when (index) {
-                        currentPageIndex - 1 -> FilmstripNeighborOverlap
-                        currentPageIndex + 1 -> -FilmstripNeighborOverlap
+                        currentPageIndex - 1 -> -FilmstripNeighborOverlap
+                        currentPageIndex + 1 -> FilmstripNeighborOverlap
                         else -> 0.dp
                     }
                     val thumbnailRequest = remember(photo.uuid, photo.type) {
