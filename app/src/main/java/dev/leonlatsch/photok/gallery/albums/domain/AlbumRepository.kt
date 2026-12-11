@@ -37,6 +37,7 @@ interface AlbumRepository {
     suspend fun deleteAll()
 
     suspend fun link(photoUUIDs: List<String>, albumUUID: String)
+    suspend fun linkAsSource(photoUUIDs: List<String>, albumUUID: String)
     suspend fun link(ref: AlbumPhotoRef)
     suspend fun unlink(photoUUIDs: List<String>, uuid: String)
     suspend fun unlinkAll()
