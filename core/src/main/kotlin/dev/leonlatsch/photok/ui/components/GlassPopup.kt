@@ -220,6 +220,19 @@ fun GlassPopupSurface(
     val glassMaterial = remember(blurRadius, interactive) {
         photokGlassMaterial(blurRadius = blurRadius, interactive = interactive)
     }
+    val surfacePressed by surfaceInteractionSource.collectIsPressedAsState()
+    // A small spring-driven squash/stretch gives the surface a physical response while
+    // leaving its content and popup layout bounds unchanged.
+    val surfaceScaleX by animateFloatAsState(
+        targetValue = if (surfacePressed && interactive) 0.988f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 560f),
+        label = "glass-popup-fluid-scale-x",
+    )
+    val surfaceScaleY by animateFloatAsState(
+        targetValue = if (surfacePressed && interactive) 1.012f else 1f,
+        animationSpec = spring(dampingRatio = 0.58f, stiffness = 560f),
+        label = "glass-popup-fluid-scale-y",
+    )
 
     val materialModifier = if (!GLASS_ENABLED) {
         Modifier
@@ -286,6 +299,10 @@ fun GlassPopupSurface(
 
     Box(
         modifier = modifier
+            .graphicsLayer {
+                scaleX = surfaceScaleX
+                scaleY = surfaceScaleY
+            }
             .then(materialModifier)
             .clip(shape)
             .then(touchInteractionModifier)
