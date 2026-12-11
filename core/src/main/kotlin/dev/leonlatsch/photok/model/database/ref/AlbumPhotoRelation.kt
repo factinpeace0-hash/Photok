@@ -40,11 +40,15 @@ data class AlbumPhotoCrossRefTable(
 
     @ColumnInfo(name = COL_PINNED, defaultValue = "0")
     val pinned: Boolean = false,
+
+    @ColumnInfo(name = COL_IS_SOURCE_ALBUM, defaultValue = "0")
+    val isSourceAlbum: Boolean = false,
 ) {
     companion object {
         const val TABLE_NAME = "album_photos_cross_ref"
         const val COL_LINKED_AT = "linked_at"
         const val COL_PINNED = "pinned"
+        const val COL_IS_SOURCE_ALBUM = "is_source_album"
     }
 }
 
