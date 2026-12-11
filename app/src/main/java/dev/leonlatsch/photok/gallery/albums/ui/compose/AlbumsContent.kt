@@ -43,17 +43,38 @@ fun AlbumsContent(
     gridState: LazyGridState = rememberLazyGridState(),
     listState: LazyListState = rememberLazyListState(),
     animateInitialItems: Boolean = false,
+    showingOthers: Boolean = false,
+    onOpenOthers: () -> Unit = {},
 ) {
+    val displayedAlbums = if (showingOthers) content.othersAlbums else content.featuredAlbums
+
+    val onAlbumMove: (String, String) -> Unit = { sourceId, targetId ->
+        val orderedIds = content.allRegularAlbums.map { it.id }.toMutableList()
+        val sourceIndex = orderedIds.indexOf(sourceId)
+        val targetIndex = orderedIds.indexOf(targetId)
+        if (sourceIndex >= 0 && targetIndex >= 0 && sourceIndex != targetIndex) {
+            val movedId = orderedIds.removeAt(sourceIndex)
+            orderedIds.add(targetIndex, movedId)
+            handleUiEvent(AlbumsUiEvent.ReorderAlbums(orderedIds))
+        }
+    }
+
     Box(modifier = modifier.fillMaxSize()) {
         AlbumsGridOrList(
-        albums = content.albums,
-        onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
-        displayMode = content.displayMode,
-        contentPadding = contentPadding,
-        gridState = gridState,
-        listState = listState,
-        animateInitialItems = animateInitialItems,
-        multiSelectionState = multiSelectionState,
+            albums = displayedAlbums,
+            moreAlbums = if (showingOthers) emptyList() else content.moreAlbums,
+            othersAlbums = content.othersAlbums,
+            othersPreviewCovers = content.othersPreviewCovers,
+            showOthersCollection = !showingOthers,
+            onOpenOthers = onOpenOthers,
+            onAlbumMove = onAlbumMove,
+            onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
+            displayMode = content.displayMode,
+            contentPadding = contentPadding,
+            gridState = gridState,
+            listState = listState,
+            animateInitialItems = animateInitialItems,
+            multiSelectionState = multiSelectionState,
         )
     }
 }
@@ -68,12 +89,24 @@ fun AlbumsGridOrList(
     listState: LazyListState = rememberLazyListState(),
     animateInitialItems: Boolean = false,
     multiSelectionState: MultiSelectionState? = null,
+    moreAlbums: List<AlbumItem> = emptyList(),
+    othersAlbums: List<AlbumItem> = emptyList(),
+    othersPreviewCovers: List<AlbumCover> = emptyList(),
+    showOthersCollection: Boolean = true,
+    onOpenOthers: () -> Unit = {},
+    onAlbumMove: ((String, String) -> Unit)? = null,
 ) {
-    Crossfade(displayMode) {
-        when (it) {
+    Crossfade(displayMode) { mode ->
+        when (mode) {
             DisplayMode.Grid -> {
                 AlbumsGrid(
                     albums = albums,
+                    moreAlbums = moreAlbums,
+                    othersAlbums = othersAlbums,
+                    othersPreviewCovers = othersPreviewCovers,
+                    showOthersCollection = showOthersCollection,
+                    onOpenOthers = onOpenOthers,
+                    onAlbumMove = onAlbumMove,
                     onAlbumClicked = onAlbumClicked,
                     contentPadding = contentPadding,
                     gridState = gridState,
@@ -86,6 +119,12 @@ fun AlbumsGridOrList(
             DisplayMode.List -> {
                 AlbumsList(
                     albums = albums,
+                    moreAlbums = moreAlbums,
+                    othersAlbums = othersAlbums,
+                    othersPreviewCovers = othersPreviewCovers,
+                    showOthersCollection = showOthersCollection,
+                    onOpenOthers = onOpenOthers,
+                    onAlbumMove = onAlbumMove,
                     onAlbumClicked = onAlbumClicked,
                     contentPadding = contentPadding,
                     listState = listState,
