@@ -37,6 +37,32 @@ fun photokGlassMaterial(
 
 
 /**
+ * Popup glass is intentionally calmer than the navigation lens: deeper backdrop blur,
+ * restrained refraction and almost no chromatic dispersion prevent bright edge streaks
+ * while keeping the surface visibly liquid.
+ */
+fun photokPopupGlassMaterial(
+    blurRadius: Dp = 14.dp,
+    interactive: Boolean = true,
+    tint: Color = Color.Unspecified,
+): Glass = Glass.Regular.copy(
+    blurRadius = blurRadius,
+    refractionHeight = 10.dp,
+    refractionAmount = 11.dp,
+    dispersion = 0.004f,
+    magnification = 1.008f,
+    saturation = 1.10f,
+    brightness = 0.22f,
+    highlightIntensity = 0.94f,
+    lightAngle = -45f,
+    shadowRadius = 16.dp,
+    shadowOffset = 4.dp,
+    shadowOpacity = 0.18f,
+    tint = tint,
+    isInteractive = interactive,
+)
+
+/**
  * The deeper active navigation lens profile. Keep shared with the minimized import control so
  * both surfaces use the same optical response without changing the navigation glass tuning.
  */
