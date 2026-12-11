@@ -21,7 +21,7 @@ import android.content.DialogInterface
 import android.graphics.drawable.ColorDrawable
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupWindowBlur
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 import kotlin.math.roundToInt
 import androidx.core.text.HtmlCompat
@@ -69,8 +69,8 @@ object Dialogs {
                         )
                     } else {
                         setBackgroundDrawable(context.createGlassPopupBackground())
-                        applyGlassBlurBehind(
-                            blurRadiusPx = (24f * context.resources.displayMetrics.density).roundToInt(),
+                        applyGlassPopupWindowBlur(
+                            blurRadiusPx = (32f * context.resources.displayMetrics.density).roundToInt(),
                             dimAmount = 0.24f,
                         )
                     }
