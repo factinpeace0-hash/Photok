@@ -20,9 +20,8 @@ import android.content.Context
 import android.content.DialogInterface
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupBackdrop
-import dev.leonlatsch.photok.uicomponnets.base.findActivityOrNull
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupWindowBlur
 import androidx.core.text.HtmlCompat
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.other.onMain
@@ -68,14 +67,11 @@ object Dialogs {
                             },
                         )
                     } else {
-                        val glassOverlay = context.createGlassPopupBackground()
-                        setBackgroundDrawable(glassOverlay)
-                        context.findActivityOrNull()?.let { activity ->
-                            decorView.applyGlassPopupBackdrop(
-                                activity = activity,
-                                overlay = glassOverlay,
-                            )
-                        }
+                        setBackgroundDrawable(context.createGlassPopupBackground())
+                        applyGlassPopupWindowBlur(
+                            blurRadiusPx = (32f * context.resources.displayMetrics.density).roundToInt(),
+                            dimAmount = 0.24f,
+                        )
                     }
                 }
             }
