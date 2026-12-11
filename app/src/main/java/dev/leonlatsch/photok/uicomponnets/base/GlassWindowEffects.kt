@@ -27,6 +27,7 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.LayerDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.PixelCopy
@@ -291,21 +292,39 @@ private fun fastBoxBlur(bitmap: Bitmap, radius: Int): Bitmap {
 }
 
 /**
- * Compatibility shim for remaining legacy callers: retain only the dialog scrim.
- * Window-wide blur is intentionally disabled; popup surfaces own their backdrop blur.
+ * Blur only the floating popup window's own translucent background. Unlike BLUR_BEHIND,
+ * this never blurs the full display outside the popup's rounded bounds.
+ *
+ * Cross-window blur is optional and may be disabled by the OS/OEM. Keep the glass drawable
+ * and a readable dim as a fallback when the platform cannot render background blur.
  */
-@Deprecated("Use View.applyGlassPopupBackdrop for popup-local blur.")
-internal fun Window.applyGlassBlurBehind(
+internal fun Window.applyGlassPopupWindowBlur(
     blurRadiusPx: Int,
     dimAmount: Float,
 ) {
-    if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.S) return
+    val blurEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+                ?.isCrossWindowBlurEnabled == true
+        }.getOrDefault(false)
+    } else {
+        false
+    }
 
     val attributes = attributes
     attributes.flags =
         (attributes.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND) and
             WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-    attributes.setBlurBehindRadius(0)
-    attributes.dimAmount = dimAmount.coerceIn(0f, 1f)
+    attributes.dimAmount = if (blurEnabled) {
+        dimAmount.coerceIn(0f, 1f)
+    } else {
+        max(dimAmount, 0.38f).coerceIn(0f, 1f)
+    }
     this.attributes = attributes
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            setBackgroundBlurRadius(if (blurEnabled) blurRadiusPx.coerceAtLeast(0) else 0)
+        }
+    }
 }

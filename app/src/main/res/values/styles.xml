@@ -45,6 +45,13 @@
         <item name="alertDialogTheme">@style/AlertDialogStyle</item>
     </style>
 
+    <!-- Floating translucent window required for Android's popup-bounded background blur. -->
+    <style name="MomentPopupDialogTheme" parent="Theme.AppCompat.Dialog">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
+
     <!-- A translucent share target: keeps the sending app visible underneath Moment. -->
     <style name="IncomingShareTheme" parent="AppTheme">
         <item name="android:windowIsTranslucent">true</item>
@@ -162,6 +169,8 @@
 
     <!-- ALERT DIALOG -->
     <style name="AlertDialogStyle" parent="ThemeOverlay.AppCompat.Dialog.Alert">
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:background">@drawable/bg_dialog_round</item>
         <item name="buttonBarPositiveButtonStyle">@style/AlertDialogButtonBarPositiveStyle</item>
