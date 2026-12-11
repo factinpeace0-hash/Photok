@@ -66,6 +66,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -78,6 +79,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
@@ -92,7 +94,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
 private val FilmstripSlotWidth = 27.dp
-private val FilmstripSelectedSlotWidth = 44.dp
+private val FilmstripSelectedSlotWidth = 54.dp
 private val FilmstripSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 38.dp
 private val FilmstripRestingHeight = 31.dp
@@ -119,6 +121,7 @@ internal fun ImageViewerFilmstrip(
     val latestCurrentPageIndex by rememberUpdatedState(currentPageIndex)
     var isPagerSyncActive by remember { mutableStateOf(false) }
     var wasUserDragging by remember { mutableStateOf(false) }
+    var scrollDirection by remember { mutableStateOf(1f) }
 
     // Only direct user drags may drive the pager. Programmatic centering after a tap,
     // pager updates, and layout corrections must never be interpreted as a new selection.
@@ -140,6 +143,7 @@ internal fun ImageViewerFilmstrip(
                 .distinctUntilChanged()
                 .collectLatest { centeredIndex ->
                     if (centeredIndex != lastDispatchedIndex) {
+                        scrollDirection = if (centeredIndex > lastDispatchedIndex) 1f else -1f
                         lastDispatchedIndex = centeredIndex
                         val effect = if (centeredIndex == 0 || centeredIndex == items.lastIndex) {
                             PhotokHaptic.EDGE_REACHED
@@ -229,19 +233,21 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    val selectionProgress by animateFloatAsState(
+                    // Keep the selection animation attached to the active item, but read
+                    // its value in the draw phase so the organic contour does not recompose
+                    // the encrypted thumbnail on every animation frame.
+                    val selectionProgress = animateFloatAsState(
                         targetValue = if (selected) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.48f, stiffness = 360f),
+                        animationSpec = spring(dampingRatio = 0.42f, stiffness = 620f),
                         label = "filmstrip-liquid-selection",
                     )
                     val slotWidthTarget = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
-                    // Keep the existing liquid border/selection progress untouched. Only the
-                    // thumbnail width gets a quicker, slightly underdamped spring so the item
-                    // visibly stretches as soon as it becomes the centered selection.
-                    val thumbnailWidthTarget = if (selected) 36.dp else 25.dp
+                    // The image nearly fills the expanded slot. A quick, underdamped spring
+                    // makes it stretch like a fluid lens as soon as it reaches the center.
+                    val thumbnailWidthTarget = if (selected) 48.dp else 24.dp
                     val thumbnailHeightTarget = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
-                    val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.78f, stiffness = 520f)
-                    val thumbnailWidthSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.62f, stiffness = 900f)
+                    val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.76f, stiffness = 560f)
+                    val thumbnailWidthSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.44f, stiffness = 1_050f)
                     val slotWidth by animateDpAsState(slotWidthTarget, sizeSpring, label = "filmstrip-slot-width")
                     val thumbnailWidth by animateDpAsState(thumbnailWidthTarget, thumbnailWidthSpring, label = "filmstrip-thumbnail-width")
                     val thumbnailHeight by animateDpAsState(thumbnailHeightTarget, sizeSpring, label = "filmstrip-thumbnail-height")
@@ -262,14 +268,15 @@ internal fun ImageViewerFilmstrip(
                         modifier = Modifier
                             .width(slotWidth)
                             .height(stripHeight)
-                            .offset(x = neighborOffset),
+                            .offset(x = neighborOffset)
+                            .zIndex(if (selected) 1f else 0f),
                         contentAlignment = Alignment.Center,
                     ) {
                         Box(
                             modifier = Modifier
                                 .width(thumbnailWidth)
                                 .height(thumbnailHeight)
-                                .clip(RoundedCornerShape(5.dp))
+                                .clip(RoundedCornerShape(7.dp))
                                 .clickable(role = Role.Button) { onSelectPage(index) },
                         ) {
                             Image(
@@ -334,9 +341,11 @@ internal fun ImageViewerFilmstrip(
                                 }
                             }
 
-                            if (selectionProgress > 0.001f) {
+                            if (selected || index == currentPageIndex - 1 || index == currentPageIndex + 1) {
                                 LiquidDropSelectionBorder(
                                     progress = selectionProgress,
+                                    isScrolling = filmstripState.isScrollInProgress,
+                                    direction = scrollDirection,
                                     modifier = Modifier.fillMaxSize(),
                                 )
                             }
@@ -351,74 +360,123 @@ internal fun ImageViewerFilmstrip(
 
 @Composable
 private fun LiquidDropSelectionBorder(
-    progress: Float,
+    progress: androidx.compose.runtime.State<Float>,
+    isScrolling: Boolean,
+    direction: Float,
     modifier: Modifier = Modifier,
 ) {
     val transition = rememberInfiniteTransition(label = "filmstrip-liquid-drop")
-    val phase by transition.animateFloat(
+    // A low-amplitude travelling wave keeps the drop alive at rest. During scroll, a
+    // spring adds a directional tail and fuller side lobes, then elastically settles.
+    val phase = transition.animateFloat(
         initialValue = 0f,
         targetValue = (Math.PI * 2.0).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1_650, easing = LinearEasing),
+            animation = tween(durationMillis = 1_900, easing = LinearEasing),
         ),
         label = "filmstrip-liquid-phase",
     )
-    Canvas(modifier = modifier.padding(0.5.dp)) {
-        if (progress <= 0.001f) return@Canvas
-        val inset = 0.8.dp.toPx()
-        val left = inset
-        val top = inset
-        val right = size.width - inset
-        val bottom = size.height - inset
-        val radius = 5.dp.toPx().coerceAtMost(size.minDimension / 2f)
-        val wobble = 1.05.dp.toPx() * kotlin.math.sin(phase) * progress
-        val path = Path().apply {
-            moveTo(left + radius, top)
-            lineTo(right - radius, top)
-            cubicTo(
-                right - radius * 0.28f, top + wobble,
-                right, top + radius * 0.28f,
-                right, top + radius,
-            )
-            lineTo(right, bottom - radius)
-            cubicTo(
-                right, bottom - radius * 0.28f,
-                right - radius * 0.28f, bottom - wobble,
-                right - radius, bottom,
-            )
-            lineTo(left + radius, bottom)
-            cubicTo(
-                left + radius * 0.28f, bottom,
-                left, bottom - radius * 0.28f,
-                left, bottom - radius,
-            )
-            lineTo(left, top + radius)
-            cubicTo(
-                left, top + radius * 0.28f,
-                left + radius * 0.28f, top - wobble,
-                left + radius, top,
-            )
-            close()
-        }
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = 0.20f * progress),
-            style = Stroke(width = 3.2.dp.toPx()),
-        )
-        drawPath(
-            path = path,
-            brush = Brush.linearGradient(
-                colors = listOf(
-                    Color.White.copy(alpha = 0.96f * progress),
-                    Color(0xFFBDEBFF).copy(alpha = 0.72f * progress),
-                    Color.White.copy(alpha = 0.88f * progress),
-                ),
-                start = Offset(left, top),
-                end = Offset(right, bottom),
-            ),
-            style = Stroke(width = 1.25.dp.toPx()),
-        )
-    }
+    val motion = animateFloatAsState(
+        targetValue = if (isScrolling) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.46f, stiffness = 520f),
+        label = "filmstrip-liquid-motion",
+    )
+
+    Box(
+        modifier = modifier
+            .padding(0.5.dp)
+            .drawWithCache {
+                val path = Path()
+                val highlightBrush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.White.copy(alpha = 0.98f),
+                        Color(0xFFBDEBFF).copy(alpha = 0.78f),
+                        Color.White.copy(alpha = 0.92f),
+                    ),
+                    start = Offset.Zero,
+                    end = Offset(size.width, size.height),
+                )
+                onDrawBehind {
+                    val selectedProgress = progress.value.coerceIn(0f, 1f)
+                    if (selectedProgress <= 0.001f) return@onDrawBehind
+
+                    val phaseValue = phase.value
+                    val motionValue = motion.value * selectedProgress
+                    val inset = 0.9.dp.toPx()
+                    val left = inset
+                    val top = inset
+                    val right = size.width - inset
+                    val bottom = size.height - inset
+                    val centerX = size.width / 2f
+                    val centerY = size.height / 2f
+                    val width = (right - left).coerceAtLeast(1f)
+                    val height = (bottom - top).coerceAtLeast(1f)
+                    val wave = kotlin.math.sin(phaseValue)
+                    val sideBulge = (1.2.dp.toPx() + 3.8.dp.toPx() * motionValue) * selectedProgress
+                    val verticalBulge = (0.5.dp.toPx() + 1.8.dp.toPx() * wave) * selectedProgress
+                    val tail = direction * 5.5.dp.toPx() * motionValue
+                    val radius = minOf(7.dp.toPx(), height * 0.27f)
+
+                    path.reset()
+                    // Organic closed contour: the leading side rounds out while the trailing
+                    // side pulls into a soft tail. It remains bounded by the thumbnail surface.
+                    path.moveTo(centerX, top - verticalBulge * 0.18f)
+                    path.cubicTo(
+                        centerX + width * 0.28f,
+                        top - verticalBulge,
+                        right + sideBulge,
+                        top + height * 0.10f,
+                        right,
+                        centerY + tail * 0.18f,
+                    )
+                    path.cubicTo(
+                        right + sideBulge * 0.42f,
+                        bottom - height * 0.10f,
+                        centerX + width * 0.28f,
+                        bottom + verticalBulge * 0.42f,
+                        centerX,
+                        bottom + verticalBulge * 0.18f,
+                    )
+                    path.cubicTo(
+                        centerX - width * 0.28f,
+                        bottom + verticalBulge * 0.62f,
+                        left - sideBulge * 0.48f,
+                        bottom - height * 0.08f,
+                        left,
+                        centerY - tail * 0.18f,
+                    )
+                    path.cubicTo(
+                        left - sideBulge,
+                        top + height * 0.12f,
+                        centerX - width * 0.28f,
+                        top - verticalBulge * 0.72f,
+                        centerX,
+                        top - verticalBulge * 0.18f,
+                    )
+                    path.close()
+
+                    drawPath(
+                        path = path,
+                        color = Color.White.copy(alpha = 0.18f * selectedProgress),
+                        style = Stroke(width = 3.6.dp.toPx()),
+                    )
+                    drawPath(
+                        path = path,
+                        brush = highlightBrush,
+                        alpha = selectedProgress,
+                        style = Stroke(width = (1.35.dp.toPx() + motionValue * 0.35.dp.toPx())),
+                    )
+
+                    // A compact inner lens glow makes the contour read as a liquid drop,
+                    // without painting over the thumbnail or adding another blur pass.
+                    drawPath(
+                        path = path,
+                        color = Color.White.copy(alpha = 0.10f * selectedProgress),
+                        style = Stroke(width = 0.65.dp.toPx()),
+                    )
+                }
+            },
+    )
 }
 
 
