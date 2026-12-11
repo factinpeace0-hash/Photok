@@ -72,6 +72,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -411,6 +412,9 @@ fun GlassPopupSheet(
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.90f
     val dragOffset = remember { Animatable(0f) }
+    // Track pointer movement directly in Compose state. Do not launch one coroutine per
+    // pointer event; only the final spring settle needs a coroutine.
+    var dragGestureOffset by remember { mutableFloatStateOf(0f) }
     var sheetMounted by remember { mutableStateOf(visible) }
     var sheetVisible by remember { mutableStateOf(visible) }
 
@@ -431,6 +435,7 @@ fun GlassPopupSheet(
         if (visible) {
             sheetMounted = true
             sheetVisible = true
+            dragGestureOffset = 0f
             dragOffset.snapTo(0f)
             view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
         } else if (sheetMounted) {
@@ -464,14 +469,14 @@ fun GlassPopupSheet(
                         ),
                         exit = fadeOut(tween(150)) + slideOutVertically(
                             targetOffsetY = { it },
-                            animationSpec = tween(180),
+                            animationSpec = spring(dampingRatio = 0.88f, stiffness = 520f),
                         ),
                     ) {
                         GlassPopupSurface(
                             modifier = modifier
                                 .fillMaxWidth()
                                 .heightIn(max = maxSheetHeight)
-                                .graphicsLayer { translationY = dragOffset.value },
+                                .graphicsLayer { translationY = dragOffset.value + dragGestureOffset },
                             shape = GlassSheetShape,
                             containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
                             nativeStyle = nativeStyle,
@@ -484,6 +489,7 @@ fun GlassPopupSheet(
                                         .pointerInput(visible) {
                                             detectVerticalDragGestures(
                                                 onDragStart = {
+                                                    dragGestureOffset = 0f
                                                     val dragHaptic = if (Build.VERSION.SDK_INT >= 34) {
                                                         HapticFeedbackConstants.DRAG_START
                                                     } else {
@@ -493,17 +499,18 @@ fun GlassPopupSheet(
                                                 },
                                                 onVerticalDrag = { change, dragAmount ->
                                                     change.consume()
-                                                    scope.launch {
-                                                        dragOffset.snapTo(
-                                                            (dragOffset.value + dragAmount).coerceAtLeast(0f)
-                                                        )
-                                                    }
+                                                    dragGestureOffset =
+                                                        (dragGestureOffset + dragAmount).coerceAtLeast(0f)
                                                 },
                                                 onDragEnd = {
-                                                    if (dragOffset.value >= dismissThresholdPx) {
+                                                    val releaseOffset = dragOffset.value + dragGestureOffset
+                                                    if (releaseOffset >= dismissThresholdPx) {
+                                                        dragGestureOffset = 0f
                                                         requestDismiss()
                                                     } else {
                                                         scope.launch {
+                                                            dragOffset.snapTo(releaseOffset)
+                                                            dragGestureOffset = 0f
                                                             dragOffset.animateTo(
                                                                 targetValue = 0f,
                                                                 animationSpec = spring(
@@ -515,7 +522,10 @@ fun GlassPopupSheet(
                                                     }
                                                 },
                                                 onDragCancel = {
+                                                    val releaseOffset = dragOffset.value + dragGestureOffset
                                                     scope.launch {
+                                                        dragOffset.snapTo(releaseOffset)
+                                                        dragGestureOffset = 0f
                                                         dragOffset.animateTo(
                                                             targetValue = 0f,
                                                             animationSpec = spring(
