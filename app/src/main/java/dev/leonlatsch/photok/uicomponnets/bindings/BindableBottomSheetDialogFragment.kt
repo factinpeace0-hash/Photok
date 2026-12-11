@@ -27,6 +27,7 @@ import androidx.annotation.LayoutRes
 import androidx.databinding.DataBindingUtil
 import androidx.databinding.ViewDataBinding
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupBackdrop
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 
 /**
@@ -54,13 +55,13 @@ abstract class BindableBottomSheetDialogFragment<BindingType : ViewDataBinding>(
         }
 
         dialog?.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)?.let { sheet ->
-            // Do not place a PixelCopy screenshot over the live sheet. That one-shot bitmap
-            // became stale as the sheet moved and introduced visible seams along its edges.
-            // Keep a translucent, rounded glass base here; Compose popup windows use native
-            // window-background blur where their window can be sized to the popup bounds.
             sheet.background = requireContext().createGlassPopupBackground(topCornersOnly = true)
             sheet.clipToOutline = true
             sheet.outlineProvider = ViewOutlineProvider.BACKGROUND
+            sheet.applyGlassPopupBackdrop(
+                activity = requireActivity(),
+                overlay = requireContext().createGlassPopupBackground(topCornersOnly = true),
+            )
         }
     }
 

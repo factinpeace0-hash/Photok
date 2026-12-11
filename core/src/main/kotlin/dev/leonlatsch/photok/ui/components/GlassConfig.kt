@@ -35,7 +35,6 @@ fun photokGlassMaterial(
     isInteractive = interactive,
 )
 
-
 /**
  * Popup glass is intentionally calmer than the navigation lens: deeper backdrop blur,
  * restrained refraction and almost no chromatic dispersion prevent bright edge streaks
@@ -61,6 +60,8 @@ fun photokPopupGlassMaterial(
     tint = tint,
     isInteractive = interactive,
 )
+
+
 
 /**
  * The deeper active navigation lens profile. Keep shared with the minimized import control so

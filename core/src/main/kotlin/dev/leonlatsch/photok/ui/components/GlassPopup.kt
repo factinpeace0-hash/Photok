@@ -16,11 +16,14 @@
 
 package dev.leonlatsch.photok.ui.components
 
+import android.app.Activity
 import android.content.Context
-import android.graphics.Color as AndroidColor
-import android.graphics.drawable.GradientDrawable
+import android.content.ContextWrapper
+import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.view.PixelCopy
 import android.os.Build
-import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
@@ -75,6 +78,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -83,6 +87,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
@@ -97,22 +102,27 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import io.github.itshedimisawi.vitro.Glass
+import io.github.itshedimisawi.vitro.GlassBackdrop
+import io.github.itshedimisawi.vitro.glassBackdrop
 import io.github.itshedimisawi.vitro.glassEffect
+import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassEffectState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.isActive
 
 private const val DIALOG_EXIT_MS = 170L
 
 val LocalGlassPopupDismissRequest = compositionLocalOf<(() -> Unit)?> { null }
 
 val LocalGlassPopupNativeStyle = compositionLocalOf { false }
+val LocalGlassPopupBackdropFallbackColor = compositionLocalOf<Color?> { null }
 
 val GlassPopupShape: CornerBasedShape = RoundedCornerShape(36.dp)
 val GlassSheetShape: CornerBasedShape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp)
@@ -203,7 +213,8 @@ fun GlassPopupSurface(
     shape: Shape = GlassPopupShape,
     containerColor: Color? = null,
     nativeStyle: Boolean = false,
-    blurRadius: Dp = 14.dp,
+    blurRadius: Dp = 10.dp,
+    materialOverride: Glass? = null,
     interactive: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     preventParentGesturesOnDrag: Boolean = false,
@@ -217,25 +228,10 @@ fun GlassPopupSurface(
         null
     }
     val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
-    val fallbackColor = containerColor ?: glassPopupContainerColor()
-    val glassMaterial = remember(blurRadius, interactive) {
-        // Popup glass deliberately uses reduced refraction and dispersion: bright edges
-        // stay clean while the stronger backdrop blur remains visible within the surface.
-        photokPopupGlassMaterial(blurRadius = blurRadius, interactive = interactive)
+    val fallbackColor = containerColor ?: LocalGlassPopupBackdropFallbackColor.current ?: glassPopupContainerColor()
+    val glassMaterial = remember(blurRadius, interactive, materialOverride) {
+        materialOverride ?: photokPopupGlassMaterial(blurRadius = blurRadius, interactive = interactive)
     }
-    val surfacePressed by surfaceInteractionSource.collectIsPressedAsState()
-    // A small spring-driven squash/stretch gives the surface a physical response while
-    // leaving its content and popup layout bounds unchanged.
-    val surfaceScaleX by animateFloatAsState(
-        targetValue = if (surfacePressed && interactive) 0.988f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 560f),
-        label = "glass-popup-fluid-scale-x",
-    )
-    val surfaceScaleY by animateFloatAsState(
-        targetValue = if (surfacePressed && interactive) 1.012f else 1f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = 560f),
-        label = "glass-popup-fluid-scale-y",
-    )
 
     val materialModifier = if (!GLASS_ENABLED) {
         Modifier
@@ -302,10 +298,6 @@ fun GlassPopupSurface(
 
     Box(
         modifier = modifier
-            .graphicsLayer {
-                scaleX = surfaceScaleX
-                scaleY = surfaceScaleY
-            }
             .then(materialModifier)
             .clip(shape)
             .then(touchInteractionModifier)
@@ -332,6 +324,142 @@ fun GlassPopupSurface(
     }
 }
 
+private data class PopupBackdropState(
+    val image: ImageBitmap?,
+    val backdrop: GlassBackdrop,
+)
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * A Dialog owns a separate window, so it cannot sample the activity's live Compose backdrop.
+ * Capture the underlying activity once when the popup appears, then let Vitro sample that
+ * snapshot inside the popup's own shape. The snapshot is released with this composition.
+ */
+@Composable
+private fun secureGlassFallbackColor(): Color {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) Color(0xE91C2028) else Color(0xEDF6F8FC)
+}
+
+@Composable
+private fun rememberPopupBackdrop(visible: Boolean): PopupBackdropState {
+    val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    var snapshotBitmap by remember(activity) { mutableStateOf<Bitmap?>(null) }
+
+    LaunchedEffect(visible, activity) {
+        snapshotBitmap = null
+        if (!visible || activity == null) return@LaunchedEffect
+
+        // Never capture a window while the user's screenshot-protection setting is active.
+        if (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+            return@LaunchedEffect
+        }
+
+        // Wait until the activity has submitted a frame before copying its surface.
+        withFrameNanos { }
+        val decorView = activity.window.decorView
+        val width = decorView.width
+        val height = decorView.height
+        if (width <= 0 || height <= 0) return@LaunchedEffect
+
+        val target = runCatching {
+            Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        }.getOrNull() ?: return@LaunchedEffect
+
+        val result = suspendCancellableCoroutine<Int> { continuation ->
+            try {
+                PixelCopy.request(
+                    activity.window,
+                    target,
+                    { copyResult ->
+                        if (continuation.isActive) {
+                            continuation.resume(copyResult)
+                        } else if (!target.isRecycled) {
+                            target.recycle()
+                        }
+                    },
+                    Handler(Looper.getMainLooper()),
+                )
+            } catch (_: RuntimeException) {
+                if (continuation.isActive) {
+                    continuation.resume(PixelCopy.ERROR_UNKNOWN)
+                } else if (!target.isRecycled) {
+                    target.recycle()
+                }
+            }
+        }
+
+        if (result == PixelCopy.SUCCESS && visible) {
+            snapshotBitmap = target
+        } else if (!target.isRecycled) {
+            target.recycle()
+        }
+    }
+
+    DisposableEffect(snapshotBitmap) {
+        val ownedBitmap = snapshotBitmap
+        onDispose {
+            if (ownedBitmap != null && !ownedBitmap.isRecycled) {
+                ownedBitmap.recycle()
+            }
+        }
+    }
+
+    val image = remember(snapshotBitmap) { snapshotBitmap?.asImageBitmap() }
+    return PopupBackdropState(
+        image = image,
+        backdrop = rememberGlassBackdrop(),
+    )
+}
+
+/**
+ * Supplies a dialog window with a captured activity backdrop without using BLUR_BEHIND.
+ * Vitro samples this image only from surfaces that call glassEffect, so blur stays inside
+ * the popup surface instead of blurring the whole activity window.
+ */
+@Composable
+fun GlassPopupBackdropHost(
+    visible: Boolean,
+    content: @Composable BoxScope.() -> Unit,
+) {
+    val popupBackdrop = rememberPopupBackdrop(visible)
+    CompositionLocalProvider(
+        LocalPhotokGlassBackdrop provides popupBackdrop.backdrop.takeIf {
+            popupBackdrop.image != null
+        },
+        LocalGlassPopupBackdropFallbackColor provides if (popupBackdrop.image == null) {
+            secureGlassFallbackColor()
+        } else {
+            null
+        },
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            popupBackdrop.image?.let { backdropImage ->
+                Image(
+                    bitmap = backdropImage,
+                    contentDescription = null,
+                    contentScale = ContentScale.FillBounds,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .glassBackdrop(popupBackdrop.backdrop),
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.20f)),
+                )
+            }
+            content()
+        }
+    }
+}
+
 @Composable
 fun GlassPopupDialog(
     visible: Boolean,
@@ -341,6 +469,7 @@ fun GlassPopupDialog(
     content: @Composable BoxScope.() -> Unit,
 ) {
     var dialogMounted by remember { mutableStateOf(visible) }
+    val popupBackdrop = rememberPopupBackdrop(dialogMounted && !nativeStyle)
 
     LaunchedEffect(visible) {
         if (visible) {
@@ -354,39 +483,73 @@ fun GlassPopupDialog(
     if (dialogMounted) {
         Dialog(
             onDismissRequest = onDismissRequest,
-            // Let the dialog window wrap the popup itself. Background blur is then clipped
-            // by the rounded window background instead of blurring the whole display.
-            properties = DialogProperties(
-                usePlatformDefaultWidth = true,
-                dismissOnClickOutside = true,
-                dismissOnBackPress = true,
-            ),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            if (!nativeStyle) {
-                GlassPopupWindowBlurEffect(blurRadius = 32.dp)
-            }
-            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
-                AnimatedVisibility(
-                    visible = visible,
-                    enter = fadeIn(tween(170)) + scaleIn(
-                        initialScale = 0.90f,
-                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
-                    ),
-                    exit = fadeOut(tween(130)) + scaleOut(
-                        targetScale = 0.95f,
-                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 520f),
-                    ),
+            CompositionLocalProvider(
+                LocalPhotokGlassBackdrop provides popupBackdrop.backdrop.takeIf {
+                    !nativeStyle && popupBackdrop.image != null
+                },
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    GlassPopupSurface(
-                        modifier = modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 24.dp)
-                            .widthIn(max = 400.dp)
-                            .wrapContentHeight(),
-                        containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
-                        nativeStyle = nativeStyle,
-                        content = content,
-                    )
+                    if (!nativeStyle) {
+                        popupBackdrop.image?.let { backdropImage ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Image(
+                                    bitmap = backdropImage,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.FillBounds,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .glassBackdrop(popupBackdrop.backdrop),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.20f)),
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable(
+                                    interactionSource = remember { MutableInteractionSource() },
+                                    indication = null,
+                                    onClick = onDismissRequest,
+                                ),
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = visible,
+                        enter = fadeIn(tween(170)) + scaleIn(
+                            initialScale = 0.90f,
+                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+                        ),
+                        exit = fadeOut(tween(130)) + scaleOut(
+                            targetScale = 0.95f,
+                            animationSpec = spring(dampingRatio = 0.86f, stiffness = 520f),
+                        ),
+                    ) {
+                        GlassPopupSurface(
+                            modifier = modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 24.dp)
+                                .widthIn(max = 400.dp)
+                                .wrapContentHeight(),
+                            containerColor = if (!nativeStyle && popupBackdrop.image == null) {
+                                secureGlassFallbackColor()
+                            } else {
+                                null
+                            },
+                            blurRadius = 16.dp,
+                            materialOverride = photokPopupGlassMaterial(blurRadius = 16.dp),
+                            nativeStyle = nativeStyle,
+                            content = content,
+                        )
+                    }
                 }
             }
         }
@@ -412,11 +575,10 @@ fun GlassPopupSheet(
     val dismissThresholdPx = with(density) { 96.dp.toPx() }
     val maxSheetHeight = LocalConfiguration.current.screenHeightDp.dp * 0.90f
     val dragOffset = remember { Animatable(0f) }
-    // Track pointer movement directly in Compose state. Do not launch one coroutine per
-    // pointer event; only the final spring settle needs a coroutine.
     var dragGestureOffset by remember { mutableFloatStateOf(0f) }
     var sheetMounted by remember { mutableStateOf(visible) }
     var sheetVisible by remember { mutableStateOf(visible) }
+    val popupBackdrop = rememberPopupBackdrop(sheetMounted && !nativeStyle)
 
     fun requestDismiss() {
         if (!canDismiss()) {
@@ -448,18 +610,40 @@ fun GlassPopupSheet(
     if (sheetMounted) {
         Dialog(
             onDismissRequest = { requestDismiss() },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                dismissOnClickOutside = true,
-                dismissOnBackPress = true,
-            ),
+            properties = DialogProperties(usePlatformDefaultWidth = false),
         ) {
-            if (!nativeStyle) GlassPopupWindowBlurEffect(blurRadius = 32.dp, topCornersOnly = true)
-            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+            CompositionLocalProvider(
+                LocalPhotokGlassBackdrop provides popupBackdrop.backdrop.takeIf {
+                    !nativeStyle && popupBackdrop.image != null
+                },
+            ) {
                 Box(
-                    modifier = Modifier.fillMaxWidth().wrapContentHeight(),
+                    modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
+                    if (!nativeStyle) {
+                        popupBackdrop.image?.let { backdropImage ->
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Image(
+                                    bitmap = backdropImage,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.FillBounds,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .glassBackdrop(popupBackdrop.backdrop),
+                                )
+                            }
+                        }
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = { requestDismiss() },
+                            ),
+                    )
                     AnimatedVisibility(
                         visible = sheetVisible,
                         modifier = Modifier.fillMaxWidth(),
@@ -478,7 +662,13 @@ fun GlassPopupSheet(
                                 .heightIn(max = maxSheetHeight)
                                 .graphicsLayer { translationY = dragOffset.value + dragGestureOffset },
                             shape = GlassSheetShape,
-                            containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
+                            containerColor = if (!nativeStyle && popupBackdrop.image == null) {
+                                secureGlassFallbackColor()
+                            } else {
+                                null
+                            },
+                            blurRadius = 16.dp,
+                            materialOverride = photokPopupGlassMaterial(blurRadius = 16.dp),
                             nativeStyle = nativeStyle,
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
@@ -626,64 +816,8 @@ fun GlassPopupActionButton(
     )
 }
 
+@Deprecated("Use GlassPopupBackdropHost to blur only the popup surface.")
 @Composable
-fun GlassPopupWindowBlurEffect(
-    blurRadius: Dp = 32.dp,
-    topCornersOnly: Boolean = false,
-) {
-    val view = LocalView.current
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val blurRadiusPx = with(density) { blurRadius.roundToPx() }
-    val cornerRadiusPx = with(density) { (if (topCornersOnly) 30.dp else 36.dp).toPx() }
-    val dialogWindow = remember(view) {
-        (view.parent as? DialogWindowProvider)?.window
-    }
-
-    DisposableEffect(dialogWindow, blurRadiusPx, cornerRadiusPx, topCornersOnly) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || dialogWindow == null) {
-            onDispose { }
-        } else {
-            val oldBackground = dialogWindow.decorView.background
-            val oldGravity = dialogWindow.attributes.gravity
-            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            val blurEnabled = runCatching {
-                windowManager?.isCrossWindowBlurEnabled == true
-            }.getOrDefault(false)
-
-            runCatching {
-                val radii = if (topCornersOnly) {
-                    floatArrayOf(
-                        cornerRadiusPx, cornerRadiusPx,
-                        cornerRadiusPx, cornerRadiusPx,
-                        0f, 0f, 0f, 0f,
-                    )
-                } else {
-                    FloatArray(8) { cornerRadiusPx }
-                }
-                // The window drawable defines the exact blur mask, including its rounded edge.
-                dialogWindow.setBackgroundDrawable(
-                    GradientDrawable().apply {
-                        setColor(AndroidColor.argb(34, 255, 255, 255))
-                        cornerRadii = radii
-                    },
-                )
-                val attributes = dialogWindow.attributes
-                attributes.flags = attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-                if (topCornersOnly) attributes.gravity = Gravity.BOTTOM
-                dialogWindow.attributes = attributes
-                dialogWindow.setBackgroundBlurRadius(if (blurEnabled) blurRadiusPx else 0)
-            }
-
-            onDispose {
-                runCatching {
-                    dialogWindow.setBackgroundBlurRadius(0)
-                    dialogWindow.setBackgroundDrawable(oldBackground)
-                    val attributes = dialogWindow.attributes
-                    attributes.gravity = oldGravity
-                    dialogWindow.attributes = attributes
-                }
-            }
-        }
-    }
+fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
+    // Kept as a source-compatible no-op. Window-wide blur is intentionally disabled.
 }
