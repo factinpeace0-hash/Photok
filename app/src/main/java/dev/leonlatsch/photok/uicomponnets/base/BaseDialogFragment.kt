@@ -24,7 +24,6 @@ import android.os.Bundle
 import kotlin.math.roundToInt
 import android.view.View
 import androidx.fragment.app.DialogFragment
-import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 
 /**
@@ -41,12 +40,15 @@ abstract class BaseDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Set necessary drawables for rounded corners
+        // The floating window's translucent rounded background is also the native blur mask.
+        // Keep the content root transparent so the glass tint is drawn only once.
         dialog?.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            if (!nativeStyle) {
-                applyGlassBlurBehind(
-                    blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
+            if (nativeStyle) {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            } else {
+                setBackgroundDrawable(requireContext().createGlassPopupBackground())
+                applyGlassPopupWindowBlur(
+                    blurRadiusPx = (32f * resources.displayMetrics.density).roundToInt(),
                     dimAmount = 0.24f,
                 )
             }
@@ -66,7 +68,7 @@ abstract class BaseDialogFragment : DialogFragment() {
                 )
             }
         } else {
-            requireContext().createGlassPopupBackground()
+            ColorDrawable(Color.TRANSPARENT)
         }
     }
 
