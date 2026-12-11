@@ -78,6 +78,8 @@ class ImportViewModel @Inject constructor(
 
         this.albumUUID = albumUUID
         this.importSource = importSource
+        pendingSourceDeletes.clear()
+        sourceDeleteCompletion = null
         items = uris.reversed()
         current = 0
         elementsToProcess = items.size
