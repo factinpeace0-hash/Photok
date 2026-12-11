@@ -133,8 +133,11 @@ internal fun captureGlassBackdrop(
                     val cropped = runCatching {
                         Bitmap.createBitmap(source, left, top, cropWidth, cropHeight)
                     }.getOrNull()
-                    source.recycle()
-                    if (cropped == null) return@request
+                    if (cropped == null) {
+                        source.recycle()
+                        return@request
+                    }
+                    if (cropped !== source) source.recycle()
 
                     val reducedWidth = (cropWidth / 2).coerceAtLeast(1)
                     val reducedHeight = (cropHeight / 2).coerceAtLeast(1)
