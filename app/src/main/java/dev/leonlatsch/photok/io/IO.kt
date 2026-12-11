@@ -254,15 +254,32 @@ class IO @Inject constructor(
         contentResolver: ContentResolver,
         filename: String,
         mimeType: String,
-        destinationUri: Uri
+        destinationUri: Uri,
+        subdirectoryName: String? = null,
     ): OutputStream? {
         return try {
-            DocumentFile.fromTreeUri(context, destinationUri)?.let { dir ->
-                val newFile = dir.createFile(mimeType, filename)
+            DocumentFile.fromTreeUri(context, destinationUri)?.let { root ->
+                val safeSubdirectory = subdirectoryName
+                    ?.trim()
+                    ?.replace('/', '_')
+                    ?.replace('\\', '_')
+                    ?.filterNot(Char::isISOControl)
+                    ?.take(120)
+                    ?.takeIf(String::isNotBlank)
+
+                val destinationDirectory = if (safeSubdirectory == null) {
+                    root
+                } else {
+                    val existingDirectory = root.findFile(safeSubdirectory)
+                        ?.takeIf(DocumentFile::isDirectory)
+                    existingDirectory ?: root.createDirectory(safeSubdirectory)
+                } ?: return@let null
+
+                val newFile = destinationDirectory.createFile(mimeType, filename)
                 newFile?.uri?.let { contentResolver.openOutputStream(it) }
             }
-        } catch (e: IOException) {
-            Timber.e("Error opening external file at $destinationUri: $e")
+        } catch (e: Exception) {
+            Timber.e(e, "Error opening external file at $destinationUri")
             null
         }
     }
