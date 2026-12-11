@@ -202,7 +202,7 @@ fun GlassPopupSurface(
     shape: Shape = GlassPopupShape,
     containerColor: Color? = null,
     nativeStyle: Boolean = false,
-    blurRadius: Dp = 3.dp,
+    blurRadius: Dp = 14.dp,
     interactive: Boolean = true,
     interactionSource: MutableInteractionSource? = null,
     preventParentGesturesOnDrag: Boolean = false,
@@ -218,7 +218,9 @@ fun GlassPopupSurface(
     val glassShape = shape as? CornerBasedShape ?: RoundedCornerShape(28.dp)
     val fallbackColor = containerColor ?: glassPopupContainerColor()
     val glassMaterial = remember(blurRadius, interactive) {
-        photokGlassMaterial(blurRadius = blurRadius, interactive = interactive)
+        // Popup glass deliberately uses reduced refraction and dispersion: bright edges
+        // stay clean while the stronger backdrop blur remains visible within the surface.
+        photokPopupGlassMaterial(blurRadius = blurRadius, interactive = interactive)
     }
     val surfacePressed by surfaceInteractionSource.collectIsPressedAsState()
     // A small spring-driven squash/stretch gives the surface a physical response while
