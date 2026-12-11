@@ -24,7 +24,7 @@ import android.os.Bundle
 import kotlin.math.roundToInt
 import android.view.View
 import androidx.fragment.app.DialogFragment
-import dev.leonlatsch.photok.uicomponnets.base.applyGlassBlurBehind
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupBackdrop
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 
 /**
@@ -44,12 +44,6 @@ abstract class BaseDialogFragment : DialogFragment() {
         // Set necessary drawables for rounded corners
         dialog?.window?.apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            if (!nativeStyle) {
-                applyGlassBlurBehind(
-                    blurRadiusPx = (24f * resources.displayMetrics.density).roundToInt(),
-                    dimAmount = 0.24f,
-                )
-            }
         }
         view.background = if (nativeStyle) {
             val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -67,6 +61,13 @@ abstract class BaseDialogFragment : DialogFragment() {
             }
         } else {
             requireContext().createGlassPopupBackground()
+        }
+
+        if (!nativeStyle) {
+            view.applyGlassPopupBackdrop(
+                activity = requireActivity(),
+                overlay = requireContext().createGlassPopupBackground(),
+            )
         }
     }
 
