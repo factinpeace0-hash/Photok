@@ -24,6 +24,7 @@ import android.os.Bundle
 import kotlin.math.roundToInt
 import android.view.View
 import androidx.fragment.app.DialogFragment
+import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupWindowBlur
 
@@ -35,6 +36,8 @@ import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupWindowBlur
  * @author Leon Latsch
  */
 abstract class BaseDialogFragment : DialogFragment() {
+
+    override fun getTheme(): Int = R.style.MomentPopupDialogTheme
 
     protected open val nativeStyle: Boolean = false
 
