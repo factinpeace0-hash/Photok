@@ -826,9 +826,8 @@ fun BoxScope.ImageViewerVideoPage(
             )
             .padding(bottom = sliderOffset)
             .navigationBarsPadding()
-            // Keep the seekbar composed and hit-testable while scrubbing; only its
-            // visual layer is hidden so the pointer gesture is never cancelled.
-            .graphicsLayer { alpha = if (isScrubberExpanded) 0f else 1f }
+            // Keep the scrubber visible during expanded seeking. The transport actions
+            // are hidden independently inside VideoTransportBar.
     ) {
         val safeDuration by remember(isCurrentItem) {
             derivedStateOf {
@@ -943,14 +942,16 @@ internal fun VideoTransportBar(
             modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            VideoTransportIconButton(
-                icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
-                contentDescription = stringResource(
-                    if (isPlaying) R.string.video_player_pause else R.string.video_player_play,
-                ),
-                enabled = canPlayPause,
-                onClick = onPlayPause,
-            )
+            if (!isExpanded) {
+                VideoTransportIconButton(
+                    icon = if (isPlaying) R.drawable.ic_viewer_pause else R.drawable.ic_viewer_play,
+                    contentDescription = stringResource(
+                        if (isPlaying) R.string.video_player_pause else R.string.video_player_play,
+                    ),
+                    enabled = canPlayPause,
+                    onClick = onPlayPause,
+                )
+            }
             IosVideoScrubber(
                 position = position,
                 duration = duration.coerceAtLeast(0L),
@@ -964,16 +965,18 @@ internal fun VideoTransportBar(
                 onExpansionEnd = onExpansionEnd,
                 modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
             )
-            VideoTransportSpeedButton(
-                label = playbackSpeedLabel,
-                onClick = onSpeedClick,
-            )
-            VideoTransportVolumeButton(
-                isMuted = isMuted,
-                volumeFraction = volumeFraction,
-                enabled = canSetVolume,
-                onClick = onMuteToggle,
-            )
+            if (!isExpanded) {
+                VideoTransportSpeedButton(
+                    label = playbackSpeedLabel,
+                    onClick = onSpeedClick,
+                )
+                VideoTransportVolumeButton(
+                    isMuted = isMuted,
+                    volumeFraction = volumeFraction,
+                    enabled = canSetVolume,
+                    onClick = onMuteToggle,
+                )
+            }
         }
     }
 }
