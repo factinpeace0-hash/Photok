@@ -68,12 +68,32 @@ class AlbumsViewModel @Inject constructor(
         albumsRepositoryImpl.observeAllAlbumsWithPhotos(),
         config.valuesFlow,
     ) { albums, configValues ->
-        albums to DisplayMode.fromConfigValue(
-            configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
+        Triple(
+            albums,
+            DisplayMode.fromConfigValue(
+                configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
+            ),
+            configValues,
         )
-    }.map { (albums, displayMode) ->
+    }.map { (albums, displayMode, configValues) ->
+        val albumOrder = (configValues[Config.GALLERY_ALBUM_ORDER] as? String)
+            .orEmpty()
+            .split('|')
+            .filter(String::isNotBlank)
+        val otherAlbumIds = (configValues[Config.GALLERY_OTHER_ALBUM_IDS] as? String)
+            .orEmpty()
+            .split('|')
+            .filter(String::isNotBlank)
+            .toSet()
+
         withContext(Dispatchers.Default) {
-            albumUiStateFactory.create(albums, false, displayMode)
+            albumUiStateFactory.create(
+                albums = albums,
+                showCreateDialog = false,
+                displayMode = displayMode,
+                albumOrder = albumOrder,
+                otherAlbumIds = otherAlbumIds,
+            )
         }
     }
 
@@ -98,10 +118,27 @@ class AlbumsViewModel @Inject constructor(
                 config.galleryAlbumsDisplayMode = event.displayMode.configValue
             }
             is AlbumsUiEvent.OpenAlbum -> navEventChannel.trySend(
-                AlbumsNavigationEvent.OpenAlbumDetail(
-                    event.uuid
-                )
+                AlbumsNavigationEvent.OpenAlbumDetail(event.uuid)
             )
+            is AlbumsUiEvent.MoveAlbumsToOthers -> {
+                val ids = config.galleryOtherAlbumIds
+                    .split('|')
+                    .filter(String::isNotBlank)
+                    .toMutableSet()
+                ids.addAll(event.albumIds)
+                config.galleryOtherAlbumIds = ids.joinToString("|")
+            }
+            is AlbumsUiEvent.MoveAlbumsToMain -> {
+                val selected = event.albumIds.toSet()
+                config.galleryOtherAlbumIds = config.galleryOtherAlbumIds
+                    .split('|')
+                    .filter { it.isNotBlank() && it !in selected }
+                    .distinct()
+                    .joinToString("|")
+            }
+            is AlbumsUiEvent.ReorderAlbums -> {
+                config.galleryAlbumOrder = event.albumIds.distinct().joinToString("|")
+            }
         }
     }
 }
