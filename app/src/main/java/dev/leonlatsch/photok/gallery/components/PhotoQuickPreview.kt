@@ -717,7 +717,10 @@ private fun PreviewMediaContent(
                         },
                         modifier = Modifier.fillMaxSize(),
                     )
-                    if (!isCompact && allowFullResolution && videoDurationMs > 0L) {
+                    // Always render the transport surface for a ready video preview.
+                    // Some decoders report duration as 0 until metadata is ready; hiding the
+                    // entire bar here made it appear randomly absent for those files.
+                    if (!isCompact && allowFullResolution) {
                         val nextPreviewSpeed = when (previewPlaybackSpeed) {
                             1f -> 1.25f
                             1.25f -> 1.5f
@@ -740,7 +743,7 @@ private fun PreviewMediaContent(
                             volumeFraction = if (isPreviewMuted) 0f else 1f,
                             playbackSpeedLabel = previewPlaybackSpeed.toString().removeSuffix(".0") + "x",
                             canPlayPause = true,
-                            canSeek = player.isCurrentMediaItemSeekable,
+                            canSeek = videoDurationMs > 0L && player.isCurrentMediaItemSeekable,
                             canSetVolume = true,
                             onPlayPause = {
                                 if (player.isPlaying) player.pause() else player.play()
@@ -754,8 +757,11 @@ private fun PreviewMediaContent(
                                 seekPositionMs = position
                             },
                             onScrubFinished = {
-                                player.seekTo(seekPositionMs.coerceIn(0L, videoDurationMs))
-                                currentPositionMs = seekPositionMs
+                                if (videoDurationMs > 0L && player.isCurrentMediaItemSeekable) {
+                                    val safePosition = seekPositionMs.coerceIn(0L, videoDurationMs)
+                                    player.seekTo(safePosition)
+                                    currentPositionMs = safePosition
+                                }
                                 isSeeking = false
                                 if (wasPlayingBeforeScrub) player.play()
                                 wasPlayingBeforeScrub = false
