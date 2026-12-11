@@ -67,26 +67,40 @@ internal fun Context.createGlassPopupBackground(
     }
 }
 
-internal fun Window.applyGlassBlurBehind(
+/**
+ * Apply glass blur to a floating popup's own window background, never to the display behind
+ * it. Android clips this blur to the window background drawable, including its rounded corners.
+ *
+ * Cross-window blur is optional: the platform can disable it for thermal/battery reasons or on
+ * unsupported devices. In that case keep the translucent glass drawable and a readable dim.
+ */
+internal fun Window.applyGlassPopupWindowBlur(
     blurRadiusPx: Int,
     dimAmount: Float,
 ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+    val blurEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            (context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)
+                ?.isCrossWindowBlurEnabled == true
+        }.getOrDefault(false)
+    } else {
+        false
+    }
 
     val attributes = attributes
-    val blurEnabled = runCatching {
-        (this.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).isCrossWindowBlurEnabled
-    }.getOrDefault(false)
-
-    attributes.flags = attributes.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-    if (blurEnabled) {
-        attributes.flags = attributes.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-        attributes.setBlurBehindRadius(blurRadiusPx.coerceAtLeast(0))
-        attributes.dimAmount = dimAmount.coerceIn(0f, 1f)
+    attributes.flags =
+        (attributes.flags or WindowManager.LayoutParams.FLAG_DIM_BEHIND) and
+            WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+    attributes.dimAmount = if (blurEnabled) {
+        dimAmount.coerceIn(0f, 1f)
     } else {
-        attributes.flags = attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
-        attributes.setBlurBehindRadius(0)
-        attributes.dimAmount = max(dimAmount, 0.38f).coerceIn(0f, 1f)
+        max(dimAmount, 0.38f).coerceIn(0f, 1f)
     }
     this.attributes = attributes
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        runCatching {
+            setBackgroundBlurRadius(if (blurEnabled) blurRadiusPx.coerceAtLeast(0) else 0)
+        }
+    }
 }
