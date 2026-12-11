@@ -490,4 +490,13 @@
     <string name="quick_preview_unhide">取消隐藏</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">取消全选</string>
     <string name="share_waiting_for_unlock">等待解锁</string>
+
+    <!-- Album collections -->
+    <string name="gallery_albums_more">更多相册</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others">其他</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_count">%1$d 个相册</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_others">移至其他</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_main">移回相册</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_create_button">相册</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_empty">其他中还没有相册</string> <!-- TODO: machine translated; review -->
 </resources>
