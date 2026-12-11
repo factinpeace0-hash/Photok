@@ -79,8 +79,9 @@ import dev.leonlatsch.photok.model.database.entity.Photo
 import dev.leonlatsch.photok.navigation.LocalNavigator
 import dev.leonlatsch.photok.main.ui.navigation.AppRoute
 import dev.leonlatsch.photok.ui.components.GlassPopupActionButton
-import dev.leonlatsch.photok.ui.components.GlassPopupBackdropHost
 import dev.leonlatsch.photok.ui.components.GlassPopupSurface
+import dev.leonlatsch.photok.ui.components.GlassPopupWindowBlurEffect
+import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -242,12 +243,15 @@ fun CloudBackupSheet(
     }
 
     if (dialogMounted) {
-        Dialog(
-            onDismissRequest = onDismissRequest,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        GlassPopupWindowBlurEffect(30.dp)
+        androidx.compose.runtime.CompositionLocalProvider(
+            LocalPhotokGlassBackdrop provides null,
         ) {
-            GlassPopupBackdropHost(visible = dialogMounted) {
-                Box(
+            Box(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {

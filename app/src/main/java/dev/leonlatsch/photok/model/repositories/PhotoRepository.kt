@@ -137,7 +137,11 @@ class PhotoRepository @Inject constructor(
     fun getImportSourceAlbumName(sourceUri: Uri): String? =
         app.contentResolver.getSourceAlbumName(app, sourceUri)
 
-    suspend fun safeImportPhoto(sourceUri: Uri, importSource: ImportSource): String {
+    suspend fun safeImportPhoto(
+        sourceUri: Uri,
+        importSource: ImportSource,
+        onSourceDeleteScheduled: ((Uri) -> Unit)? = null,
+    ): String {
         val metaData = app.contentResolver.getMetadataFor(sourceUri)
 
         val type = PhotoType.fromMimeType(metaData.mimeType)
@@ -164,10 +168,17 @@ class PhotoRepository @Inject constructor(
             return photo.uuid
         }
 
-        // The encrypted vault copy is already committed. Failure to remove the source
-        // must never turn a successful import into a reported import failure.
-        val deleted = io.deleteFile(sourceUri)
-        if (deleted != true) {
+        // The encrypted vault copy is already committed. On Android 11+, MediaStore
+        // deletion requires a user-consent request even when MANAGE_MEDIA is granted.
+        // Let the import UI batch these URIs into one system request instead of silently
+        // swallowing the SecurityException from ContentResolver.delete().
+        val deletionHandled = if (onSourceDeleteScheduled != null) {
+            onSourceDeleteScheduled(sourceUri)
+            true
+        } else {
+            io.deleteFile(sourceUri) == true
+        }
+        if (!deletionHandled) {
             Timber.w("Imported ${photo.fileName}, but the original source could not be deleted: $sourceUri")
         }
         return photo.uuid

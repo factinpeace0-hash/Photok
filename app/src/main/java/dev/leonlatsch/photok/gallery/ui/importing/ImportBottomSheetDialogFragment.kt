@@ -16,9 +16,16 @@
 
 package dev.leonlatsch.photok.gallery.ui.importing
 
+import android.app.Activity
 import android.content.DialogInterface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.provider.MediaStore
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.documentfile.provider.DocumentFile
+import android.app.RecoverableSecurityException
 import android.view.View
 import androidx.fragment.app.setFragmentResult
 import androidx.fragment.app.viewModels
@@ -56,6 +63,28 @@ class ImportBottomSheetDialogFragment : BaseProcessBottomSheetDialogFragment<Uri
     @Inject
     lateinit var inAppReview: InAppReview
 
+    private var pendingNonMediaDeletionSucceeded = true
+    private var legacyDeleteQueue: List<Uri>? = null
+    private var legacyDeleteSucceeded = true
+
+    private val sourceDeleteLauncher = registerForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        val remainingLegacyUris = legacyDeleteQueue
+        if (remainingLegacyUris != null) {
+            legacyDeleteQueue = null
+            if (result.resultCode != Activity.RESULT_OK) {
+                legacyDeleteSucceeded = false
+            }
+            deleteLegacySourceUris(remainingLegacyUris)
+        } else {
+            viewModel.completeSourceDelete(
+                result.resultCode == Activity.RESULT_OK && pendingNonMediaDeletionSucceeded,
+            )
+            pendingNonMediaDeletionSucceeded = true
+        }
+    }
+
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         lifecycleScope.launch {
@@ -63,7 +92,93 @@ class ImportBottomSheetDialogFragment : BaseProcessBottomSheetDialogFragment<Uri
                 inAppReview.requestInAppReview(requireActivity(), ReviewTrigger.Import)
             }
         }
+        lifecycleScope.launch {
+            viewModel.sourceDeleteRequests.collect(::requestSourceDeletion)
+        }
     }
+
+    private fun requestSourceDeletion(sourceUris: List<Uri>) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val mediaStoreUris = LinkedHashSet<Uri>()
+            var otherUrisSucceeded = true
+
+            sourceUris.distinct().forEach { sourceUri ->
+                val mediaStoreUri = resolveMediaStoreUri(sourceUri)
+                if (mediaStoreUri != null) {
+                    mediaStoreUris += mediaStoreUri
+                } else if (!deleteDocumentUri(sourceUri)) {
+                    otherUrisSucceeded = false
+                }
+            }
+
+            if (mediaStoreUris.isEmpty()) {
+                viewModel.completeSourceDelete(otherUrisSucceeded)
+                return
+            }
+
+            pendingNonMediaDeletionSucceeded = otherUrisSucceeded
+            runCatching {
+                val request = MediaStore.createDeleteRequest(
+                    requireContext().contentResolver,
+                    mediaStoreUris.toList(),
+                )
+                sourceDeleteLauncher.launch(
+                    IntentSenderRequest.Builder(request.intentSender).build(),
+                )
+            }.onFailure {
+                pendingNonMediaDeletionSucceeded = true
+                viewModel.completeSourceDelete(false)
+            }
+        } else {
+            legacyDeleteSucceeded = true
+            deleteLegacySourceUris(sourceUris.distinct())
+        }
+    }
+
+    private fun resolveMediaStoreUri(sourceUri: Uri): Uri? {
+        if (sourceUri.scheme != "content") return null
+        if (sourceUri.authority == MediaStore.AUTHORITY) return sourceUri
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+
+        return runCatching {
+            MediaStore.getMediaUri(requireContext(), sourceUri)
+        }.getOrNull()
+    }
+
+    private fun deleteLegacySourceUris(sourceUris: List<Uri>) {
+        val resolver = requireContext().contentResolver
+        sourceUris.forEachIndexed { index, sourceUri ->
+            try {
+                val deleted = if (sourceUri.authority == MediaStore.AUTHORITY) {
+                    resolver.delete(sourceUri, null, null) > 0
+                } else {
+                    DocumentFile.fromSingleUri(requireContext(), sourceUri)?.delete() == true
+                }
+                if (!deleted) legacyDeleteSucceeded = false
+            } catch (recoverable: RecoverableSecurityException) {
+                // Android 10 exposes per-item user consent through RecoverableSecurityException.
+                // Resume the remaining list after the system confirmation returns.
+                legacyDeleteQueue = sourceUris.drop(index + 1)
+                sourceDeleteLauncher.launch(
+                    IntentSenderRequest.Builder(recoverable.userAction.actionIntent.intentSender).build(),
+                )
+                return
+            } catch (_: Exception) {
+                legacyDeleteSucceeded = false
+            }
+        }
+
+        viewModel.completeSourceDelete(legacyDeleteSucceeded)
+        legacyDeleteSucceeded = true
+    }
+
+    private fun deleteDocumentUri(sourceUri: Uri): Boolean = runCatching {
+        if (sourceUri.authority == MediaStore.AUTHORITY) {
+            requireContext().contentResolver.delete(sourceUri, null, null) > 0
+        } else {
+            DocumentFile.fromSingleUri(requireContext(), sourceUri)?.delete() == true
+        }
+    }.getOrDefault(false)
 
     override fun onDismiss(dialog: DialogInterface) {
         super.onDismiss(dialog)
