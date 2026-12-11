@@ -374,7 +374,7 @@ fun GlassPopupDialog(
                     ),
                     exit = fadeOut(tween(130)) + scaleOut(
                         targetScale = 0.95f,
-                        animationSpec = tween(130),
+                        animationSpec = spring(dampingRatio = 0.86f, stiffness = 520f),
                     ),
                 ) {
                     GlassPopupSurface(
