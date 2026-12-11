@@ -21,7 +21,12 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -59,7 +64,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -86,8 +90,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 27.dp
-private val FilmstripSelectedSlotWidth = 48.dp
+private val FilmstripSlotWidth = 34.dp
+private val FilmstripSelectedSlotWidth = 58.dp
 private val FilmstripSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 38.dp
 private val FilmstripRestingHeight = 31.dp
@@ -175,7 +179,7 @@ internal fun ImageViewerFilmstrip(
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val stripHeight = FilmstripSlotHeight
-        val edgePadding = ((maxWidth - FilmstripSlotWidth) / 2).coerceAtLeast(0.dp)
+        val edgePadding = ((maxWidth - FilmstripSelectedSlotWidth) / 2).coerceAtLeast(0.dp)
 
         LaunchedEffect(currentPageIndex, filmstripState.isScrollInProgress, isPagerSyncActive, visible, items.size, maxWidth) {
             if (!visible || filmstripState.isScrollInProgress || isPagerSyncActive || currentPageIndex !in items.indices) {
@@ -229,12 +233,29 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    // Keep LazyRow's measured slot fixed. The active thumbnail expands in
-                    // its graphics layer so every animation frame avoids a list re-measure.
-                    val selectionProgress = animateFloatAsState(
+                    // Both the slot and thumbnail use spring sizing so the active item
+                    // grows smoothly without the detached selection overlay.
+                    val selectionProgress by animateFloatAsState(
                         targetValue = if (selected) 1f else 0f,
-                        animationSpec = spring(dampingRatio = 0.56f, stiffness = 900f),
+                        animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
                         label = "filmstrip-liquid-selection",
+                    )
+                    // Let the LazyRow slot and its thumbnail expand together. The old
+                    // fixed 27dp slot forced every unselected image down to ~25dp.
+                    val slotWidth by animateDpAsState(
+                        targetValue = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                        label = "filmstrip-slot-width",
+                    )
+                    val thumbnailWidth by animateDpAsState(
+                        targetValue = if (selected) 56.dp else 32.dp,
+                        animationSpec = spring(dampingRatio = 0.66f, stiffness = 560f),
+                        label = "filmstrip-thumbnail-width",
+                    )
+                    val thumbnailHeight by animateDpAsState(
+                        targetValue = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 480f),
+                        label = "filmstrip-thumbnail-height",
                     )
                     val neighborOffset = when (index) {
                         currentPageIndex - 1 -> -FilmstripNeighborOverlap
@@ -251,7 +272,7 @@ internal fun ImageViewerFilmstrip(
 
                     Box(
                         modifier = Modifier
-                            .width(FilmstripSlotWidth)
+                            .width(slotWidth)
                             .height(stripHeight)
                             .offset(x = neighborOffset)
                             .zIndex(if (selected) 2f else 0f),
@@ -259,15 +280,8 @@ internal fun ImageViewerFilmstrip(
                     ) {
                         Box(
                             modifier = Modifier
-                                .width(FilmstripSelectedSlotWidth)
-                                .height(FilmstripSelectedHeight)
-                                .graphicsLayer {
-                                    val progress = selectionProgress.value.coerceIn(0f, 1.06f)
-                                    scaleX = (25f / FilmstripSelectedSlotWidth.value) +
-                                        (1f - 25f / FilmstripSelectedSlotWidth.value) * progress
-                                    scaleY = (FilmstripRestingHeight.value / FilmstripSelectedHeight.value) +
-                                        (1f - FilmstripRestingHeight.value / FilmstripSelectedHeight.value) * progress
-                                }
+                                .width(thumbnailWidth)
+                                .height(thumbnailHeight)
                                 .clip(RoundedCornerShape(5.dp))
                                 .clickable(role = Role.Button) { onSelectPage(index) },
                         ) {
@@ -333,125 +347,88 @@ internal fun ImageViewerFilmstrip(
                                 }
                             }
 
+                            if (selectionProgress > 0.001f) {
+                                LiquidDropSelectionBorder(
+                                    progress = selectionProgress,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
             }
-            LiquidDropSelectionOverlay(
-                state = filmstripState,
-                selectedIndex = currentPageIndex,
-                itemCount = items.size,
-                visible = visible,
-                modifier = Modifier.fillMaxSize(),
-            )
             }
         }
     }
 }
 
 /**
- * One shared spring-driven liquid rim follows the selected cell. Its trailing edge stretches
- * with the spring's real velocity, then relaxes as the selected cell settles.
+ * Liquid highlight is drawn inside the selected thumbnail itself. Keeping the path attached
+ * to the image prevents a detached floating blob and preserves the rounded media silhouette.
  */
 @Composable
-private fun LiquidDropSelectionOverlay(
-    state: LazyListState,
-    selectedIndex: Int,
-    itemCount: Int,
-    visible: Boolean,
+private fun LiquidDropSelectionBorder(
+    progress: Float,
     modifier: Modifier = Modifier,
 ) {
-    val dropCenter = remember { Animatable(0f) }
-    var hasPosition by remember { mutableStateOf(false) }
-
-    LaunchedEffect(state, selectedIndex, itemCount, visible) {
-        if (!visible || selectedIndex !in 0 until itemCount) {
-            hasPosition = false
-            return@LaunchedEffect
-        }
-
-        snapshotFlow {
-            val layout = state.layoutInfo
-            layout.visibleItemsInfo
-                .firstOrNull { it.index == selectedIndex }
-                ?.let { item -> item.offset + item.size / 2 - layout.viewportStartOffset }
-        }
-            .filterNotNull()
-            .distinctUntilChanged()
-            .collectLatest { target ->
-                if (!hasPosition) {
-                    dropCenter.snapTo(target.toFloat())
-                    hasPosition = true
-                } else {
-                    dropCenter.animateTo(
-                        targetValue = target.toFloat(),
-                        animationSpec = spring(dampingRatio = 0.58f, stiffness = 460f),
-                    )
-                }
-            }
-    }
-
-    Canvas(modifier = modifier) {
-        if (!hasPosition) return@Canvas
-
-        val velocity = dropCenter.velocity
-        val stretch = (abs(velocity) * 0.0035f).coerceIn(0f, 12.dp.toPx())
-        val trailingLeft = if (velocity > 0f) stretch else 0f
-        val trailingRight = if (velocity < 0f) stretch else 0f
-        val leadingBulgeLeft = if (velocity < 0f) stretch * 0.10f else 0f
-        val leadingBulgeRight = if (velocity > 0f) stretch * 0.10f else 0f
-        val centerX = dropCenter.value
-        val centerY = size.height / 2f
-        val baseWidth = (FilmstripSelectedSlotWidth + 5.dp).toPx()
-        val blobHeight = (FilmstripSelectedHeight + 4.dp).toPx() -
-            (stretch * 0.10f).coerceAtMost(2.dp.toPx())
-        val left = centerX - baseWidth / 2f - trailingLeft
-        val right = centerX + baseWidth / 2f + trailingRight
-        val top = centerY - blobHeight / 2f
-        val bottom = centerY + blobHeight / 2f
-        val radius = blobHeight / 2f
-
+    val transition = rememberInfiniteTransition(label = "filmstrip-liquid-border")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = (Math.PI * 2.0).toFloat(),
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1_650, easing = LinearEasing),
+        ),
+        label = "filmstrip-liquid-border-phase",
+    )
+    Canvas(modifier = modifier.padding(0.5.dp)) {
+        if (progress <= 0.001f) return@Canvas
+        val inset = 0.8.dp.toPx()
+        val left = inset
+        val top = inset
+        val right = size.width - inset
+        val bottom = size.height - inset
+        val radius = 5.dp.toPx().coerceAtMost(size.minDimension / 2f)
+        val wobble = 1.05.dp.toPx() * kotlin.math.sin(phase) * progress
         val path = Path().apply {
             moveTo(left + radius, top)
+            lineTo(right - radius, top)
             cubicTo(
-                left + radius * 0.35f, top,
-                right - radius * 0.35f + leadingBulgeRight, top,
-                right + leadingBulgeRight, centerY,
+                right - radius * 0.28f, top + wobble,
+                right, top + radius * 0.28f,
+                right, top + radius,
             )
+            lineTo(right, bottom - radius)
             cubicTo(
-                right + leadingBulgeRight, centerY + radius * 0.55f,
-                right - radius * 0.35f, bottom,
+                right, bottom - radius * 0.28f,
+                right - radius * 0.28f, bottom - wobble,
                 right - radius, bottom,
             )
+            lineTo(left + radius, bottom)
             cubicTo(
-                left + radius * 0.35f, bottom,
-                left - leadingBulgeLeft, centerY + radius * 0.55f,
-                left - leadingBulgeLeft, centerY,
+                left + radius * 0.28f, bottom,
+                left, bottom - radius * 0.28f,
+                left, bottom - radius,
             )
+            lineTo(left, top + radius)
             cubicTo(
-                left - leadingBulgeLeft, centerY - radius * 0.55f,
-                left + radius * 0.35f, top,
+                left, top + radius * 0.28f,
+                left + radius * 0.28f, top - wobble,
                 left + radius, top,
             )
             close()
         }
-
         drawPath(
             path = path,
-            color = Color.White.copy(alpha = 0.055f),
-        )
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = 0.18f),
-            style = Stroke(width = 3.4.dp.toPx()),
+            color = Color.White.copy(alpha = 0.20f * progress),
+            style = Stroke(width = 3.2.dp.toPx()),
         )
         drawPath(
             path = path,
             brush = Brush.linearGradient(
                 colors = listOf(
-                    Color.White.copy(alpha = 0.98f),
-                    Color(0xFFBDEBFF).copy(alpha = 0.78f),
-                    Color.White.copy(alpha = 0.92f),
+                    Color.White.copy(alpha = 0.96f * progress),
+                    Color(0xFFBDEBFF).copy(alpha = 0.72f * progress),
+                    Color.White.copy(alpha = 0.88f * progress),
                 ),
                 start = Offset(left, top),
                 end = Offset(right, bottom),
