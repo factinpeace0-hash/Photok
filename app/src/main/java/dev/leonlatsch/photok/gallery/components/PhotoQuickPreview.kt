@@ -665,6 +665,7 @@ private fun PreviewMediaContent(
     var currentPositionMs by remember(player) { mutableStateOf(0L) }
     var seekPositionMs by remember(player) { mutableStateOf(0L) }
     var isSeeking by remember(player) { mutableStateOf(false) }
+    var isScrubberExpanded by remember(player) { mutableStateOf(false) }
     var wasPlayingBeforeScrub by remember(player) { mutableStateOf(false) }
     var isPreviewPlaying by remember(player) { mutableStateOf(false) }
     var isPreviewMuted by remember(player) { mutableStateOf(true) }
@@ -732,7 +733,9 @@ private fun PreviewMediaContent(
                             duration = videoDurationMs,
                             isPlaying = isPreviewPlaying,
                             isScrubbing = isSeeking,
-                            isExpanded = isSeeking,
+                            // Match the fullscreen viewer: expand the shared scrubber as soon
+                            // as the pointer goes down, before horizontal drag crosses touch slop.
+                            isExpanded = isScrubberExpanded,
                             isMuted = isPreviewMuted,
                             volumeFraction = if (isPreviewMuted) 0f else 1f,
                             playbackSpeedLabel = previewPlaybackSpeed.toString().removeSuffix(".0") + "x",
@@ -757,6 +760,8 @@ private fun PreviewMediaContent(
                                 if (wasPlayingBeforeScrub) player.play()
                                 wasPlayingBeforeScrub = false
                             },
+                            onExpansionStart = { isScrubberExpanded = true },
+                            onExpansionEnd = { isScrubberExpanded = false },
                             onMuteToggle = {
                                 isPreviewMuted = !isPreviewMuted
                                 player.volume = if (isPreviewMuted) 0f else 1f
