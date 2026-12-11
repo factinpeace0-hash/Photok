@@ -204,9 +204,11 @@ internal fun ImageViewerFilmstrip(
             exit = fadeOut(animationSpec = tween(260)),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(stripHeight),
             ) {
-            LazyRow(
+                LazyRow(
                 state = filmstripState,
                 contentPadding = PaddingValues(horizontal = edgePadding),
                 horizontalArrangement = Arrangement.spacedBy(FilmstripSpacing),

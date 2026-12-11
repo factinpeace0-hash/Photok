@@ -407,12 +407,8 @@ private fun rememberPopupBackdrop(visible: Boolean): PopupBackdropState {
     )
 }
 
-private fun Modifier.popupBackdropLayer(state: PopupBackdropState): Modifier {
-    val image = state.image ?: return this
-    return this
-        .glassBackdrop(state.backdrop)
-        .background(Color.Black.copy(alpha = 0.20f))
-}
+private fun Modifier.popupBackdropLayer(state: PopupBackdropState): Modifier =
+    if (state.image != null) this.glassBackdrop(state.backdrop) else this
 
 @Composable
 fun GlassPopupDialog(
@@ -460,6 +456,11 @@ fun GlassPopupDialog(
                                     contentDescription = null,
                                     contentScale = ContentScale.FillBounds,
                                     modifier = Modifier.fillMaxSize(),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Color.Black.copy(alpha = 0.20f)),
                                 )
                             }
                         }
