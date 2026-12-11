@@ -22,6 +22,7 @@ import android.content.ContextWrapper
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -106,54 +107,44 @@ internal fun captureGlassBackdrop(
         val sourceHeight = decor.height
         if (sourceWidth <= 0 || sourceHeight <= 0) return@doOnLayout
 
-        val source = runCatching {
-            Bitmap.createBitmap(sourceWidth, sourceHeight, Bitmap.Config.ARGB_8888)
+        val targetLocation = IntArray(2)
+        val decorLocation = IntArray(2)
+        target.getLocationOnScreen(targetLocation)
+        decor.getLocationOnScreen(decorLocation)
+
+        val left = (targetLocation[0] - decorLocation[0]).coerceIn(0, sourceWidth - 1)
+        val top = (targetLocation[1] - decorLocation[1]).coerceIn(0, sourceHeight - 1)
+        val cropWidth = min(target.width, sourceWidth - left)
+        val cropHeight = min(target.height, sourceHeight - top)
+        if (cropWidth <= 0 || cropHeight <= 0) return@doOnLayout
+
+        // PixelCopy can capture just the target's window rectangle, avoiding a full-screen
+        // temporary bitmap and a second crop allocation for every dialog.
+        val sourceRect = Rect(left, top, left + cropWidth, top + cropHeight)
+        val captured = runCatching {
+            Bitmap.createBitmap(cropWidth, cropHeight, Bitmap.Config.ARGB_8888)
         }.getOrNull() ?: return@doOnLayout
 
         try {
             PixelCopy.request(
                 activity.window,
-                source,
+                sourceRect,
+                captured,
                 { result ->
                     if (result != PixelCopy.SUCCESS) {
-                        if (!source.isRecycled) source.recycle()
+                        if (!captured.isRecycled) captured.recycle()
                         return@request
                     }
-
-                    val targetLocation = IntArray(2)
-                    val decorLocation = IntArray(2)
-                    target.getLocationOnScreen(targetLocation)
-                    decor.getLocationOnScreen(decorLocation)
-
-                    val left = (targetLocation[0] - decorLocation[0])
-                        .coerceIn(0, source.width - 1)
-                    val top = (targetLocation[1] - decorLocation[1])
-                        .coerceIn(0, source.height - 1)
-                    val cropWidth = min(target.width, source.width - left)
-                    val cropHeight = min(target.height, source.height - top)
-                    if (cropWidth <= 0 || cropHeight <= 0) {
-                        source.recycle()
-                        return@request
-                    }
-
-                    val cropped = runCatching {
-                        Bitmap.createBitmap(source, left, top, cropWidth, cropHeight)
-                    }.getOrNull()
-                    if (cropped == null) {
-                        source.recycle()
-                        return@request
-                    }
-                    if (cropped !== source) source.recycle()
 
                     val reducedWidth = (cropWidth / 2).coerceAtLeast(1)
                     val reducedHeight = (cropHeight / 2).coerceAtLeast(1)
                     val reduced = Bitmap.createScaledBitmap(
-                        cropped,
+                        captured,
                         reducedWidth,
                         reducedHeight,
                         true,
                     )
-                    if (reduced !== cropped) cropped.recycle()
+                    if (reduced !== captured) captured.recycle()
 
                     Thread(
                         {
@@ -176,7 +167,7 @@ internal fun captureGlassBackdrop(
                 Handler(Looper.getMainLooper()),
             )
         } catch (_: RuntimeException) {
-            if (!source.isRecycled) source.recycle()
+            if (!captured.isRecycled) captured.recycle()
         }
     }
 }
