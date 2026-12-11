@@ -95,6 +95,12 @@ internal fun captureGlassBackdrop(
     target.doOnLayout {
         if (!target.isAttachedToWindow) return@doOnLayout
 
+        // Respect MainActivity's screenshot-protection setting. When FLAG_SECURE is active,
+        // retain the glass gradient fallback instead of copying protected pixels.
+        if (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+            return@doOnLayout
+        }
+
         val decor = activity.window.decorView
         val sourceWidth = decor.width
         val sourceHeight = decor.height

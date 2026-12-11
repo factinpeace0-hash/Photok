@@ -341,6 +341,12 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
  * snapshot inside the popup's own shape. The snapshot is released with this composition.
  */
 @Composable
+private fun secureGlassFallbackColor(): Color {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return if (dark) Color(0xE91C2028) else Color(0xEDF6F8FC)
+}
+
+@Composable
 private fun rememberPopupBackdrop(visible: Boolean): PopupBackdropState {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -349,6 +355,11 @@ private fun rememberPopupBackdrop(visible: Boolean): PopupBackdropState {
     LaunchedEffect(visible, activity) {
         snapshotBitmap = null
         if (!visible || activity == null) return@LaunchedEffect
+
+        // Never capture a window while the user's screenshot-protection setting is active.
+        if (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0) {
+            return@LaunchedEffect
+        }
 
         // Wait until the activity has submitted a frame before copying its surface.
         withFrameNanos { }
@@ -486,6 +497,11 @@ fun GlassPopupDialog(
                                 .padding(horizontal = 24.dp)
                                 .widthIn(max = 400.dp)
                                 .wrapContentHeight(),
+                            containerColor = if (!nativeStyle && popupBackdrop.image == null) {
+                                secureGlassFallbackColor()
+                            } else {
+                                null
+                            },
                             blurRadius = 16.dp,
                             materialOverride = photokPopupGlassMaterial(blurRadius = 16.dp),
                             nativeStyle = nativeStyle,
@@ -604,6 +620,11 @@ fun GlassPopupSheet(
                                 .heightIn(max = maxSheetHeight)
                                 .graphicsLayer { translationY = dragOffset.value + dragGestureOffset },
                             shape = GlassSheetShape,
+                            containerColor = if (!nativeStyle && popupBackdrop.image == null) {
+                                secureGlassFallbackColor()
+                            } else {
+                                null
+                            },
                             blurRadius = 16.dp,
                             materialOverride = photokPopupGlassMaterial(blurRadius = 16.dp),
                             nativeStyle = nativeStyle,
