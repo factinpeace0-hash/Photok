@@ -21,4 +21,5 @@ data class AlbumPhotoRef(
     val photoUUID: String,
     val linkedAt: Long,
     val pinned: Boolean = false,
+    val isSourceAlbum: Boolean = false,
 )
