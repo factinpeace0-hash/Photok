@@ -91,13 +91,13 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlin.math.abs
 
-private val FilmstripSlotWidth = 28.dp
-private val FilmstripSelectedSlotWidth = 42.dp
+private val FilmstripSlotWidth = 27.dp
+private val FilmstripSelectedSlotWidth = 44.dp
 private val FilmstripSlotHeight = 46.dp
 private val FilmstripSelectedHeight = 38.dp
 private val FilmstripRestingHeight = 31.dp
-private val FilmstripSpacing = 2.dp
-private val FilmstripNeighborOverlap = 2.dp
+private val FilmstripSpacing = 0.dp
+private val FilmstripNeighborOverlap = 1.dp
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -235,11 +235,15 @@ internal fun ImageViewerFilmstrip(
                         label = "filmstrip-liquid-selection",
                     )
                     val slotWidthTarget = if (selected) FilmstripSelectedSlotWidth else FilmstripSlotWidth
-                    val thumbnailWidthTarget = if (selected) 32.dp else 25.dp
+                    // Keep the existing liquid border/selection progress untouched. Only the
+                    // thumbnail width gets a quicker, slightly underdamped spring so the item
+                    // visibly stretches as soon as it becomes the centered selection.
+                    val thumbnailWidthTarget = if (selected) 36.dp else 25.dp
                     val thumbnailHeightTarget = if (selected) FilmstripSelectedHeight else FilmstripRestingHeight
                     val sizeSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.78f, stiffness = 520f)
+                    val thumbnailWidthSpring = spring<androidx.compose.ui.unit.Dp>(dampingRatio = 0.62f, stiffness = 900f)
                     val slotWidth by animateDpAsState(slotWidthTarget, sizeSpring, label = "filmstrip-slot-width")
-                    val thumbnailWidth by animateDpAsState(thumbnailWidthTarget, sizeSpring, label = "filmstrip-thumbnail-width")
+                    val thumbnailWidth by animateDpAsState(thumbnailWidthTarget, thumbnailWidthSpring, label = "filmstrip-thumbnail-width")
                     val thumbnailHeight by animateDpAsState(thumbnailHeightTarget, sizeSpring, label = "filmstrip-thumbnail-height")
                     val neighborOffset = when (index) {
                         currentPageIndex - 1 -> -FilmstripNeighborOverlap
