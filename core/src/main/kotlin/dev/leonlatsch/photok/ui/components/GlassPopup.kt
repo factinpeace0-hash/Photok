@@ -17,7 +17,7 @@
 package dev.leonlatsch.photok.ui.components
 
 import android.content.Context
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.view.Gravity
@@ -652,7 +652,7 @@ fun GlassPopupWindowBlurEffect(
                 // The window drawable defines the exact blur mask, including its rounded edge.
                 dialogWindow.setBackgroundDrawable(
                     GradientDrawable().apply {
-                        setColor(Color.argb(34, 255, 255, 255))
+                        setColor(AndroidColor.argb(34, 255, 255, 255))
                         cornerRadii = radii
                     },
                 )
