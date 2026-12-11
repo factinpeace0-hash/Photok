@@ -25,8 +25,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
 import dev.leonlatsch.photok.gallery.albums.ui.AlbumsUiEvent
 import dev.leonlatsch.photok.gallery.components.AlbumsGrid
@@ -60,6 +65,16 @@ fun AlbumsContent(
     }
 
     Box(modifier = modifier.fillMaxSize()) {
+        if (showingOthers && content.othersAlbums.isEmpty()) {
+            Text(
+                text = stringResource(R.string.gallery_albums_others_empty),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.align(Alignment.Center),
+            )
+            return@Box
+        }
+
         AlbumsGridOrList(
             albums = displayedAlbums,
             moreAlbums = if (showingOthers) emptyList() else content.moreAlbums,
