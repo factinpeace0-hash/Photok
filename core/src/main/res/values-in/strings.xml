@@ -490,4 +490,13 @@
     <string name="quick_preview_unhide">Tampilkan</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">Batalkan semua pilihan</string>
     <string name="share_waiting_for_unlock">Menunggu pembukaan kunci</string>
+
+    <!-- Album collections -->
+    <string name="gallery_albums_more">Album lainnya</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others">Lainnya</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_count">%1$d album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_others">Pindahkan ke Lainnya</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_main">Pindahkan ke Album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_create_button">Album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_empty">Belum ada album di Lainnya</string> <!-- TODO: machine translated; review -->
 </resources>
