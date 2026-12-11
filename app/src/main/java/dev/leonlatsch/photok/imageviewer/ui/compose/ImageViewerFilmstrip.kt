@@ -64,7 +64,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -234,8 +233,8 @@ internal fun ImageViewerFilmstrip(
                 ) { index, item ->
                     val photo = item.photo
                     val selected = index == currentPageIndex
-                    // Keep LazyRow's measured slot fixed. The active thumbnail expands in
-                    // its graphics layer so every animation frame avoids a list re-measure.
+                    // Both the slot and thumbnail use spring sizing so the active item
+                    // grows smoothly without the detached selection overlay.
                     val selectionProgress by animateFloatAsState(
                         targetValue = if (selected) 1f else 0f,
                         animationSpec = spring(dampingRatio = 0.68f, stiffness = 520f),
@@ -364,8 +363,8 @@ internal fun ImageViewerFilmstrip(
 }
 
 /**
- * One shared spring-driven liquid rim follows the selected cell. Its trailing edge stretches
- * with the spring's real velocity, then relaxes as the selected cell settles.
+ * Liquid highlight is drawn inside the selected thumbnail itself. Keeping the path attached
+ * to the image prevents a detached floating blob and preserves the rounded media silhouette.
  */
 @Composable
 private fun LiquidDropSelectionBorder(
