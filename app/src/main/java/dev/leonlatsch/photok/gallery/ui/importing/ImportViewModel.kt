@@ -28,6 +28,7 @@ import dev.leonlatsch.photok.review.InAppReview
 import dev.leonlatsch.photok.review.ReviewTrigger
 import dev.leonlatsch.photok.uicomponnets.base.processdialogs.BaseProcessViewModel
 import dev.leonlatsch.photok.uicomponnets.base.processdialogs.ProcessState
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,6 +118,15 @@ class ImportViewModel @Inject constructor(
     private val _reviewTrigger = Channel<Unit>(Channel.CONFLATED)
     val reviewTrigger = _reviewTrigger.receiveAsFlow()
 
+    private val pendingSourceDeletes = LinkedHashSet<Uri>()
+    private val _sourceDeleteRequests = Channel<List<Uri>>(Channel.UNLIMITED)
+    val sourceDeleteRequests = _sourceDeleteRequests.receiveAsFlow()
+    private var sourceDeleteCompletion: CompletableDeferred<Boolean>? = null
+
+    fun completeSourceDelete(success: Boolean) {
+        sourceDeleteCompletion?.complete(success)
+    }
+
     override suspend fun processItem(item: Uri) {
         mutableImportProgress.update { it.copy(currentUri = item) }
         var imported = false
@@ -133,6 +143,9 @@ class ImportViewModel @Inject constructor(
             val photoUUID = photoRepository.safeImportPhoto(
                 sourceUri = item,
                 importSource = importSource,
+                onSourceDeleteScheduled = { sourceUri ->
+                    pendingSourceDeletes += sourceUri
+                },
             )
             if (photoUUID.isEmpty()) {
                 failuresOccurred = true
@@ -171,6 +184,22 @@ class ImportViewModel @Inject constructor(
     }
 
     override suspend fun postProcess() {
+        // Wait for the platform delete request before closing the process dialog. The source
+        // media is only queued after its encrypted vault copy and database row were committed.
+        val sourceUris = pendingSourceDeletes.toList()
+        if (sourceUris.isNotEmpty()) {
+            val completion = CompletableDeferred<Boolean>()
+            sourceDeleteCompletion = completion
+            val queued = _sourceDeleteRequests.trySend(sourceUris.distinct())
+            val deletionSucceeded = queued.isSuccess && completion.await()
+            sourceDeleteCompletion = null
+            if (!deletionSucceeded) {
+                failuresOccurred = true
+                Timber.w("Imported media remains in the original gallery because source deletion was not approved or failed.")
+            }
+            pendingSourceDeletes.clear()
+        }
+
         super.postProcess()
         mutableImportProgress.update {
             it.copy(
