@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -213,7 +214,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
         val modifier = Modifier.padding(top = contentPadding.calculateTopPadding())
         val mainMenuPadding = LocalMainMenuPadding.current
 
-        when (uiState) {
+        when (val currentState = uiState) {
             is AlbumsUiState.Empty -> FirstLaunchStaggeredItem(
                 index = 1,
                 enabled = true,
@@ -228,7 +229,7 @@ fun AlbumsScreen(viewModel: AlbumsViewModel = hiltViewModel()) {
             is AlbumsUiState.Content -> {
                 MultiSelectionBackHandler(multiSelectionState)
                 AlbumsContent(
-                    content = uiState,
+                    content = currentState,
                     multiSelectionState = multiSelectionState,
                     handleUiEvent = { viewModel.handleUiEvent(it) },
                     modifier = modifier,
