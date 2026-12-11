@@ -22,7 +22,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
-import android.content.ContentResolver
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.documentfile.provider.DocumentFile
@@ -119,11 +118,10 @@ class ImportBottomSheetDialogFragment : BaseProcessBottomSheetDialogFragment<Uri
 
             pendingNonMediaDeletionSucceeded = otherUrisSucceeded
             runCatching {
-                MediaStore.createDeleteRequest(
+                val request = MediaStore.createDeleteRequest(
                     requireContext().contentResolver,
                     mediaStoreUris.toList(),
                 )
-            }.onSuccess { request ->
                 sourceDeleteLauncher.launch(
                     IntentSenderRequest.Builder(request.intentSender).build(),
                 )
