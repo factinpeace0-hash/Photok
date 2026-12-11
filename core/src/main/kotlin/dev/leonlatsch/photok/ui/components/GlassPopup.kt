@@ -344,7 +344,7 @@ fun GlassPopupDialog(
                 contentAlignment = Alignment.Center,
             ) {
                 if (!nativeStyle) {
-                    StaticGlassSnapshotBackdrop()
+                    GlassPopupWindowBlurEffect(blurRadius = 24.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -382,64 +382,6 @@ fun GlassPopupDialog(
             }
         }
     }
-}
-
-@Composable
-private fun StaticGlassSnapshotBackdrop() {
-    val context = LocalContext.current
-    var snapshot by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
-
-    LaunchedEffect(context) {
-        val activity = context.findActivityForGlassSnapshot() ?: return@LaunchedEffect
-        val decor = activity.window.decorView
-        val width = (decor.width / 3).coerceAtLeast(1)
-        val height = (decor.height / 3).coerceAtLeast(1)
-        if (decor.width <= 0 || decor.height <= 0) return@LaunchedEffect
-
-        val source = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val result = suspendCancellableCoroutine<Int> { continuation ->
-            runCatching {
-                PixelCopy.request(
-                    activity.window,
-                    source,
-                    { copyResult ->
-                        if (continuation.isActive) continuation.resume(copyResult)
-                    },
-                    Handler(Looper.getMainLooper()),
-                )
-            }.onFailure {
-                if (continuation.isActive) continuation.resume(PixelCopy.ERROR_UNKNOWN)
-            }
-        }
-
-        if (result == PixelCopy.SUCCESS) {
-            snapshot = source.asImageBitmap()
-        } else {
-            source.recycle()
-        }
-    }
-
-    Box(modifier = Modifier.fillMaxSize()) {
-        snapshot?.let {
-            Image(
-                bitmap = it,
-                contentDescription = null,
-                contentScale = ContentScale.FillBounds,
-                modifier = Modifier.fillMaxSize().blur(28.dp),
-            )
-        }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.42f)),
-        )
-    }
-}
-
-private tailrec fun Context.findActivityForGlassSnapshot(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivityForGlassSnapshot()
-    else -> null
 }
 
 /**
@@ -500,7 +442,7 @@ fun GlassPopupSheet(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    if (!nativeStyle) StaticGlassSnapshotBackdrop()
+                    if (!nativeStyle) GlassPopupWindowBlurEffect(blurRadius = 24.dp)
                     Box(
                         modifier = Modifier
                             .fillMaxSize()

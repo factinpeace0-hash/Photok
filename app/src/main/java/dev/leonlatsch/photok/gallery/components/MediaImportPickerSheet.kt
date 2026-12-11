@@ -1417,7 +1417,8 @@ private fun PickerAlbumHeader(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(40.dp)
-                    .horizontalScroll(rememberScrollState())
+                    // Mask the viewport rather than the unbounded scroll content. This keeps
+                    // the fade width stable regardless of how many albums are in the row.
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
@@ -1432,7 +1433,8 @@ private fun PickerAlbumHeader(
                             ),
                             blendMode = BlendMode.DstIn,
                         )
-                    },
+                    }
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
