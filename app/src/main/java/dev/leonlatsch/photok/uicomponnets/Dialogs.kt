@@ -26,6 +26,7 @@ import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
 import androidx.core.text.HtmlCompat
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.other.onMain
+import kotlin.math.roundToInt
 
 /**
  * Holds Dialogs and Toast presets.
