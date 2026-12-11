@@ -39,7 +39,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -279,7 +278,7 @@ private fun CreateAlbumPill(
                 modifier = Modifier.size(17.dp),
             )
             Text(
-                text = stringResource(R.string.gallery_albums_create_album),
+                text = stringResource(R.string.gallery_albums_create_button),
                 color = MaterialTheme.colorScheme.onSurface,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
