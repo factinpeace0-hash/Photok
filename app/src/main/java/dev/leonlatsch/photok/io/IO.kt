@@ -266,6 +266,7 @@ class IO @Inject constructor(
                     ?.filterNot(Char::isISOControl)
                     ?.take(120)
                     ?.takeIf(String::isNotBlank)
+                    ?.takeIf { it != "." && it != ".." }
 
                 val destinationDirectory = if (safeSubdirectory == null) {
                     root
