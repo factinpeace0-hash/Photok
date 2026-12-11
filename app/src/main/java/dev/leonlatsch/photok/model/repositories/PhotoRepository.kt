@@ -317,7 +317,8 @@ class PhotoRepository @Inject constructor(
                 vaultFileStorage.openEncryptedInput(photo.internalFileName)
             inputStream ?: return@withContext false
 
-            val outputStream = createExternalOutputStream(photo, target)
+            val sourceAlbumName = albumDao.getSourceAlbumNameForPhoto(photo.uuid)
+            val outputStream = createExternalOutputStream(photo, target, sourceAlbumName)
             outputStream ?: return@withContext false
 
             val wrote = suspendCancellableCoroutine { continuation ->
@@ -443,15 +444,17 @@ class PhotoRepository @Inject constructor(
         }
     }
 
-    private fun createExternalOutputStream(photo: Photo, uri: Uri): OutputStream? {
-        val fileName = photo.fileName
-        val mimeType = photo.type.mimeType
-
+    private fun createExternalOutputStream(
+        photo: Photo,
+        uri: Uri,
+        sourceAlbumName: String?,
+    ): OutputStream? {
         return io.openFileOutput(
             app.contentResolver,
-            fileName,
-            mimeType,
+            photo.fileName,
+            photo.type.mimeType,
             uri,
+            sourceAlbumName,
         )
     }
 
