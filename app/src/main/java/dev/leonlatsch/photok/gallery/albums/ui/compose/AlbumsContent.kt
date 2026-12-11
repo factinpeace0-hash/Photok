@@ -72,25 +72,24 @@ fun AlbumsContent(
                 style = MaterialTheme.typography.bodyLarge,
                 modifier = Modifier.align(Alignment.Center),
             )
-            return@Box
+        } else {
+            AlbumsGridOrList(
+                albums = displayedAlbums,
+                moreAlbums = if (showingOthers) emptyList() else content.moreAlbums,
+                othersAlbums = content.othersAlbums,
+                othersPreviewCovers = content.othersPreviewCovers,
+                showOthersCollection = !showingOthers,
+                onOpenOthers = onOpenOthers,
+                onAlbumMove = onAlbumMove,
+                onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
+                displayMode = content.displayMode,
+                contentPadding = contentPadding,
+                gridState = gridState,
+                listState = listState,
+                animateInitialItems = animateInitialItems,
+                multiSelectionState = multiSelectionState,
+            )
         }
-
-        AlbumsGridOrList(
-            albums = displayedAlbums,
-            moreAlbums = if (showingOthers) emptyList() else content.moreAlbums,
-            othersAlbums = content.othersAlbums,
-            othersPreviewCovers = content.othersPreviewCovers,
-            showOthersCollection = !showingOthers,
-            onOpenOthers = onOpenOthers,
-            onAlbumMove = onAlbumMove,
-            onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
-            displayMode = content.displayMode,
-            contentPadding = contentPadding,
-            gridState = gridState,
-            listState = listState,
-            animateInitialItems = animateInitialItems,
-            multiSelectionState = multiSelectionState,
-        )
     }
 }
 
