@@ -24,8 +24,8 @@ import android.os.Bundle
 import kotlin.math.roundToInt
 import android.view.View
 import androidx.fragment.app.DialogFragment
-import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupBackdrop
 import dev.leonlatsch.photok.uicomponnets.base.createGlassPopupBackground
+import dev.leonlatsch.photok.uicomponnets.base.applyGlassPopupWindowBlur
 
 /**
  * Base for all Dialog Fragments.
@@ -41,9 +41,18 @@ abstract class BaseDialogFragment : DialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Set necessary drawables for rounded corners
+        // Use the translucent popup window background itself as the rounded native-blur
+        // mask. Keep the content root transparent so the glass tint is not drawn twice.
         dialog?.window?.apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            if (nativeStyle) {
+                setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            } else {
+                setBackgroundDrawable(requireContext().createGlassPopupBackground())
+                applyGlassPopupWindowBlur(
+                    blurRadiusPx = (32f * resources.displayMetrics.density).roundToInt(),
+                    dimAmount = 0.24f,
+                )
+            }
         }
         view.background = if (nativeStyle) {
             val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
@@ -60,14 +69,7 @@ abstract class BaseDialogFragment : DialogFragment() {
                 )
             }
         } else {
-            requireContext().createGlassPopupBackground()
-        }
-
-        if (!nativeStyle) {
-            view.applyGlassPopupBackdrop(
-                activity = requireActivity(),
-                overlay = requireContext().createGlassPopupBackground(),
-            )
+            ColorDrawable(Color.TRANSPARENT)
         }
     }
 
