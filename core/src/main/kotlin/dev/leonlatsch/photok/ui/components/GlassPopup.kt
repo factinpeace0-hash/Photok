@@ -407,9 +407,6 @@ private fun rememberPopupBackdrop(visible: Boolean): PopupBackdropState {
     )
 }
 
-private fun Modifier.popupBackdropLayer(state: PopupBackdropState): Modifier =
-    if (state.image != null) this.glassBackdrop(state.backdrop) else this
-
 @Composable
 fun GlassPopupDialog(
     visible: Boolean,
@@ -446,16 +443,14 @@ fun GlassPopupDialog(
                 ) {
                     if (!nativeStyle) {
                         popupBackdrop.image?.let { backdropImage ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .popupBackdropLayer(popupBackdrop),
-                            ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
                                 Image(
                                     bitmap = backdropImage,
                                     contentDescription = null,
                                     contentScale = ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .glassBackdrop(popupBackdrop.backdrop),
                                 )
                                 Box(
                                     modifier = Modifier
@@ -570,16 +565,14 @@ fun GlassPopupSheet(
                 ) {
                     if (!nativeStyle) {
                         popupBackdrop.image?.let { backdropImage ->
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .popupBackdropLayer(popupBackdrop),
-                            ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
                                 Image(
                                     bitmap = backdropImage,
                                     contentDescription = null,
                                     contentScale = ContentScale.FillBounds,
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .glassBackdrop(popupBackdrop.backdrop),
                                 )
                             }
                         }
