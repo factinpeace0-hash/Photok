@@ -37,10 +37,6 @@ fun photokGlassMaterial(
 
 
 /**
- * The deeper active navigation lens profile. Keep shared with the minimized import control so
- * both surfaces use the same optical response without changing the navigation glass tuning.
- */
-/**
  * Popup glass is intentionally calmer than the navigation lens: deeper backdrop blur,
  * restrained refraction and almost no chromatic dispersion prevent bright edge streaks
  * while keeping the surface visibly liquid.
@@ -66,6 +62,10 @@ fun photokPopupGlassMaterial(
     isInteractive = interactive,
 )
 
+/**
+ * The deeper active navigation lens profile. Keep shared with the minimized import control so
+ * both surfaces use the same optical response without changing the navigation glass tuning.
+ */
 fun photokNavigationIndicatorGlass(tint: Color): Glass = Glass.Regular.copy(
     blurRadius = 2.5.dp,
     refractionHeight = 23.dp,
