@@ -16,14 +16,11 @@
 
 package dev.leonlatsch.photok.ui.components
 
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
-import android.graphics.Bitmap
-import android.os.Handler
-import android.os.Looper
-import android.view.PixelCopy
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.View
 import android.view.WindowManager
@@ -337,47 +334,39 @@ fun GlassPopupDialog(
     if (dialogMounted) {
         Dialog(
             onDismissRequest = onDismissRequest,
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            // Let the dialog window wrap the popup itself. Background blur is then clipped
+            // by the rounded window background instead of blurring the whole display.
+            properties = DialogProperties(
+                usePlatformDefaultWidth = true,
+                dismissOnClickOutside = true,
+                dismissOnBackPress = true,
+            ),
         ) {
-            Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (!nativeStyle) {
-                    GlassPopupWindowBlurEffect(blurRadius = 24.dp)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = onDismissRequest,
-                            ),
+            if (!nativeStyle) {
+                GlassPopupWindowBlurEffect(blurRadius = 32.dp)
+            }
+            CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
+                AnimatedVisibility(
+                    visible = visible,
+                    enter = fadeIn(tween(170)) + scaleIn(
+                        initialScale = 0.90f,
+                        animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
+                    ),
+                    exit = fadeOut(tween(130)) + scaleOut(
+                        targetScale = 0.95f,
+                        animationSpec = tween(130),
+                    ),
+                ) {
+                    GlassPopupSurface(
+                        modifier = modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp)
+                            .widthIn(max = 400.dp)
+                            .wrapContentHeight(),
+                        containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
+                        nativeStyle = nativeStyle,
+                        content = content,
                     )
-                }
-                CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
-                    AnimatedVisibility(
-                        visible = visible,
-                        enter = fadeIn(tween(170)) + scaleIn(
-                            initialScale = 0.90f,
-                            animationSpec = spring(dampingRatio = 0.72f, stiffness = 430f),
-                        ),
-                        exit = fadeOut(tween(130)) + scaleOut(
-                            targetScale = 0.95f,
-                            animationSpec = tween(130),
-                        ),
-                    ) {
-                        GlassPopupSurface(
-                            modifier = modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 24.dp)
-                                .widthIn(max = 400.dp)
-                                .wrapContentHeight(),
-                            containerColor = if (nativeStyle) null else Color.White.copy(alpha = 0.13f),
-                            nativeStyle = nativeStyle,
-                            content = content,
-                        )
-                    }
                 }
             }
         }
@@ -435,23 +424,18 @@ fun GlassPopupSheet(
     if (sheetMounted) {
         Dialog(
             onDismissRequest = { requestDismiss() },
-            properties = DialogProperties(usePlatformDefaultWidth = false),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = true,
+                dismissOnBackPress = true,
+            ),
         ) {
+            if (!nativeStyle) GlassPopupWindowBlurEffect(blurRadius = 32.dp, topCornersOnly = true)
             CompositionLocalProvider(LocalPhotokGlassBackdrop provides null) {
                 Box(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxWidth().wrapContentHeight(),
                     contentAlignment = Alignment.BottomCenter,
                 ) {
-                    if (!nativeStyle) GlassPopupWindowBlurEffect(blurRadius = 24.dp)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = { requestDismiss() },
-                            ),
-                    )
                     AnimatedVisibility(
                         visible = sheetVisible,
                         modifier = Modifier.fillMaxWidth(),
@@ -614,73 +598,63 @@ fun GlassPopupActionButton(
 }
 
 @Composable
-fun GlassPopupWindowBlurEffect(blurRadius: Dp = 18.dp) {
+fun GlassPopupWindowBlurEffect(
+    blurRadius: Dp = 32.dp,
+    topCornersOnly: Boolean = false,
+) {
     val view = LocalView.current
     val context = LocalContext.current
     val density = LocalDensity.current
     val blurRadiusPx = with(density) { blurRadius.roundToPx() }
+    val cornerRadiusPx = with(density) { (if (topCornersOnly) 30.dp else 36.dp).toPx() }
     val dialogWindow = remember(view) {
         (view.parent as? DialogWindowProvider)?.window
     }
-    val popupRootView = remember(view) { view.rootView }
 
-    DisposableEffect(dialogWindow, popupRootView, blurRadiusPx) {
-        // Window blur is an optional visual enhancement. Some OEM window managers reject
-        // FLAG_BLUR_BEHIND updates while a Compose Dialog is being attached/detached.
-        // Never let that platform-specific failure take down the whole app.
-        val restoreWindow: (() -> Unit)? = runCatching {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                null
-            } else if (dialogWindow != null) {
-                val originalAttributes = dialogWindow.attributes
-                val oldFlags = originalAttributes.flags
-                val oldRadius = originalAttributes.blurBehindRadius
-                val updatedAttributes = WindowManager.LayoutParams().apply {
-                    copyFrom(originalAttributes)
-                    flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    setBlurBehindRadius(blurRadiusPx)
+    DisposableEffect(dialogWindow, blurRadiusPx, cornerRadiusPx, topCornersOnly) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || dialogWindow == null) {
+            onDispose { }
+        } else {
+            val oldBackground = dialogWindow.decorView.background
+            val oldGravity = dialogWindow.attributes.gravity
+            val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            val blurEnabled = runCatching {
+                windowManager?.isCrossWindowBlurEnabled == true
+            }.getOrDefault(false)
+
+            runCatching {
+                val radii = if (topCornersOnly) {
+                    floatArrayOf(
+                        cornerRadiusPx, cornerRadiusPx,
+                        cornerRadiusPx, cornerRadiusPx,
+                        0f, 0f, 0f, 0f,
+                    )
+                } else {
+                    FloatArray(8) { cornerRadiusPx }
                 }
-                dialogWindow.attributes = updatedAttributes
-                val restoreAction: () -> Unit = {
-                    runCatching {
-                        val restoredAttributes = WindowManager.LayoutParams().apply {
-                            copyFrom(dialogWindow.attributes)
-                            flags = oldFlags
-                            setBlurBehindRadius(oldRadius)
-                        }
-                        dialogWindow.attributes = restoredAttributes
-                    }
-                }
-                restoreAction
-            } else {
-                val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                    ?: return@runCatching null
-                val params = popupRootView.layoutParams as? WindowManager.LayoutParams
-                    ?: return@runCatching null
-                val oldFlags = params.flags
-                val oldRadius = params.blurBehindRadius
-                val updated = WindowManager.LayoutParams().apply {
-                    copyFrom(params)
-                    flags = oldFlags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
-                    blurBehindRadius = blurRadiusPx
-                }
-                windowManager.updateViewLayout(popupRootView, updated)
-                val restoreAction: () -> Unit = {
-                    runCatching {
-                        val restored = WindowManager.LayoutParams().apply {
-                            copyFrom(updated)
-                            flags = oldFlags
-                            blurBehindRadius = oldRadius
-                        }
-                        windowManager.updateViewLayout(popupRootView, restored)
-                    }
-                }
-                restoreAction
+                // The window drawable defines the exact blur mask, including its rounded edge.
+                dialogWindow.setBackgroundDrawable(
+                    GradientDrawable().apply {
+                        setColor(Color.argb(34, 255, 255, 255))
+                        cornerRadii = radii
+                    },
+                )
+                val attributes = dialogWindow.attributes
+                attributes.flags = attributes.flags and WindowManager.LayoutParams.FLAG_BLUR_BEHIND.inv()
+                if (topCornersOnly) attributes.gravity = Gravity.BOTTOM
+                dialogWindow.attributes = attributes
+                dialogWindow.setBackgroundBlurRadius(if (blurEnabled) blurRadiusPx else 0)
             }
-        }.getOrNull()
 
-        onDispose {
-            runCatching { restoreWindow?.invoke() }
+            onDispose {
+                runCatching {
+                    dialogWindow.setBackgroundBlurRadius(0)
+                    dialogWindow.setBackgroundDrawable(oldBackground)
+                    val attributes = dialogWindow.attributes
+                    attributes.gravity = oldGravity
+                    dialogWindow.attributes = attributes
+                }
+            }
         }
     }
 }
