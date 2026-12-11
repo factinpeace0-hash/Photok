@@ -59,6 +59,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Brush
@@ -391,74 +392,80 @@ private fun LiquidDropSelectionOverlay(
             }
     }
 
-    Canvas(modifier = modifier) {
-        if (!hasPosition) return@Canvas
-
-        val velocity = dropCenter.velocity
-        val stretch = (abs(velocity) * 0.0035f).coerceIn(0f, 12.dp.toPx())
-        val trailingLeft = if (velocity > 0f) stretch else 0f
-        val trailingRight = if (velocity < 0f) stretch else 0f
-        val leadingBulgeLeft = if (velocity < 0f) stretch * 0.10f else 0f
-        val leadingBulgeRight = if (velocity > 0f) stretch * 0.10f else 0f
-        val centerX = dropCenter.value
-        val centerY = size.height / 2f
-        val baseWidth = (FilmstripSelectedSlotWidth + 5.dp).toPx()
-        val blobHeight = (FilmstripSelectedHeight + 4.dp).toPx() -
-            (stretch * 0.10f).coerceAtMost(2.dp.toPx())
-        val left = centerX - baseWidth / 2f - trailingLeft
-        val right = centerX + baseWidth / 2f + trailingRight
-        val top = centerY - blobHeight / 2f
-        val bottom = centerY + blobHeight / 2f
-        val radius = blobHeight / 2f
-
-        val path = Path().apply {
-            moveTo(left + radius, top)
-            cubicTo(
-                left + radius * 0.35f, top,
-                right - radius * 0.35f + leadingBulgeRight, top,
-                right + leadingBulgeRight, centerY,
-            )
-            cubicTo(
-                right + leadingBulgeRight, centerY + radius * 0.55f,
-                right - radius * 0.35f, bottom,
-                right - radius, bottom,
-            )
-            cubicTo(
-                left + radius * 0.35f, bottom,
-                left - leadingBulgeLeft, centerY + radius * 0.55f,
-                left - leadingBulgeLeft, centerY,
-            )
-            cubicTo(
-                left - leadingBulgeLeft, centerY - radius * 0.55f,
-                left + radius * 0.35f, top,
-                left + radius, top,
-            )
-            close()
-        }
-
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = 0.055f),
-        )
-        drawPath(
-            path = path,
-            color = Color.White.copy(alpha = 0.18f),
-            style = Stroke(width = 3.4.dp.toPx()),
-        )
-        drawPath(
-            path = path,
-            brush = Brush.linearGradient(
+    Box(
+        modifier = modifier.drawWithCache {
+            // One overlay shares a cached Path and shader across all animation frames.
+            val path = Path()
+            val highlight = Brush.linearGradient(
                 colors = listOf(
                     Color.White.copy(alpha = 0.98f),
                     Color(0xFFBDEBFF).copy(alpha = 0.78f),
                     Color.White.copy(alpha = 0.92f),
                 ),
-                start = Offset(left, top),
-                end = Offset(right, bottom),
-            ),
-            style = Stroke(width = 1.25.dp.toPx()),
-        )
-    }
+                start = Offset.Zero,
+                end = Offset(size.width, size.height),
+            )
+            onDrawBehind {
+                if (!hasPosition) return@onDrawBehind
+
+                val velocity = dropCenter.velocity
+                val stretch = (abs(velocity) * 0.0035f).coerceIn(0f, 12.dp.toPx())
+                val trailingLeft = if (velocity > 0f) stretch else 0f
+                val trailingRight = if (velocity < 0f) stretch else 0f
+                val leadingBulgeLeft = if (velocity < 0f) stretch * 0.10f else 0f
+                val leadingBulgeRight = if (velocity > 0f) stretch * 0.10f else 0f
+                val centerX = dropCenter.value
+                val centerY = size.height / 2f
+                val baseWidth = (FilmstripSelectedSlotWidth + 5.dp).toPx()
+                val blobHeight = (FilmstripSelectedHeight + 4.dp).toPx() -
+                    (stretch * 0.10f).coerceAtMost(2.dp.toPx())
+                val left = centerX - baseWidth / 2f - trailingLeft
+                val right = centerX + baseWidth / 2f + trailingRight
+                val top = centerY - blobHeight / 2f
+                val bottom = centerY + blobHeight / 2f
+                val radius = blobHeight / 2f
+
+                path.reset()
+                path.moveTo(left + radius, top)
+                path.cubicTo(
+                    left + radius * 0.35f, top,
+                    right - radius * 0.35f + leadingBulgeRight, top,
+                    right + leadingBulgeRight, centerY,
+                )
+                path.cubicTo(
+                    right + leadingBulgeRight, centerY + radius * 0.55f,
+                    right - radius * 0.35f, bottom,
+                    right - radius, bottom,
+                )
+                path.cubicTo(
+                    left + radius * 0.35f, bottom,
+                    left - leadingBulgeLeft, centerY + radius * 0.55f,
+                    left - leadingBulgeLeft, centerY,
+                )
+                path.cubicTo(
+                    left - leadingBulgeLeft, centerY - radius * 0.55f,
+                    left + radius * 0.35f, top,
+                    left + radius, top,
+                )
+                path.close()
+
+                drawPath(
+                    path = path,
+                    color = Color.White.copy(alpha = 0.055f),
+                )
+                drawPath(
+                    path = path,
+                    color = Color.White.copy(alpha = 0.18f),
+                    style = Stroke(width = 3.4.dp.toPx()),
+                )
+                drawPath(
+                    path = path,
+                    brush = highlight,
+                    style = Stroke(width = 1.25.dp.toPx()),
+                )
+            }
+        },
+    )
 }
 
 
