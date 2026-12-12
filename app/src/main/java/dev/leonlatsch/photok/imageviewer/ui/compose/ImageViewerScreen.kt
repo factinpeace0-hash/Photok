@@ -20,6 +20,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -300,10 +301,10 @@ fun ImageViewerScreen(
         }
 
         // A media-surface swipe hides controls only temporarily. Re-keying this effect
-        // after another settled swipe restarts the full one-second restore window.
+        // after another settled swipe restarts the 400ms restore window.
         LaunchedEffect(swipeControlRestoreToken) {
             if (swipeControlRestoreToken > 0) {
-                delay(1_000L)
+                delay(400L)
                 swipeControlsTemporarilyHidden = false
             }
         }
@@ -908,13 +909,27 @@ fun ImageViewerScreen(
                     }
                 }
 
-                if (controlsReady && currentItem != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(detailsScaleModifier),
+                if (currentItem != null) {
+                    // Fade the entire controls layer, including Vitro's glass-effect
+                    // container. Child-only fades leave the container's first fallback
+                    // frame exposed as a brief white flash.
+                    AnimatedVisibility(
+                        visible = controlsReady,
+                        enter = fadeIn(
+                            animationSpec = tween(
+                                durationMillis = 420,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        ),
+                        exit = ExitTransition.None,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        ImageViewerControls(
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(detailsScaleModifier),
+                        ) {
+                            ImageViewerControls(
                             showControls = controlsVisible,
                             currentItem = currentItem,
                             items = uiState.items,
@@ -978,7 +993,8 @@ fun ImageViewerScreen(
                                 }
                                 handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item))
                             },
-                        )
+                            )
+                        }
                     }
                 }
 
