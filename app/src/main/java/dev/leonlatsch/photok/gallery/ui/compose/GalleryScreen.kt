@@ -18,6 +18,7 @@ package dev.leonlatsch.photok.gallery.ui.compose
 
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -26,6 +27,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +112,20 @@ fun GalleryScreen(
             if (!isImageViewerOverlayVisible) {
                 FirstLaunchStaggeredItem(index = 0, enabled = true) {
                     LargeTopAppBar(
-                        title = { AppName() },
+                        title = {
+                            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                                AppName()
+                                val totalFiles = (uiState as? GalleryUiState.Content)?.photos?.size
+                                if (totalFiles != null) {
+                                    Text(
+                                        text = "(All files: $totalFiles)",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(start = 8.dp),
+                                    )
+                                }
+                            }
+                        },
                         modifier = Modifier.photokTopBarGlass(),
                         colors = TopAppBarDefaults.largeTopAppBarColors(
                             containerColor = Color.Transparent,
