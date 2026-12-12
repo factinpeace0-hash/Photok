@@ -466,7 +466,12 @@ class PhotoRepository @Inject constructor(
                     val values = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
                         put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
-                        put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
+                        put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Moment")
+                        val captureTime = (photo.dateTaken ?: photo.importedAt).takeIf { it > 0L }
+                        captureTime?.let { timestamp ->
+                            put(MediaStore.Images.ImageColumns.DATE_TAKEN, timestamp)
+                            put(MediaStore.MediaColumns.DATE_ADDED, timestamp / 1000L)
+                        }
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                     val inserted = resolver.insert(collection, values)
