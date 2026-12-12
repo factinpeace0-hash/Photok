@@ -488,13 +488,4 @@
     <string name="quick_preview_unhide">Zichtbaar maken</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">Alles deselecteren</string>
     <string name="share_waiting_for_unlock">Wachten op ontgrendeling</string>
-
-    <!-- Album collections -->
-    <string name="gallery_albums_more">Meer albums</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others">Overige</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_count">%1$d albums</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_others">Verplaatsen naar Overige</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_main">Verplaatsen naar Albums</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_create_button">Album</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_empty">Nog geen albums in Overige</string> <!-- TODO: machine translated; review -->
 </resources>
