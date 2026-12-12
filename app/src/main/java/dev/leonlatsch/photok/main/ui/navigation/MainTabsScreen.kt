@@ -148,6 +148,7 @@ fun MainTabsScreen(homeTab: MainTab) {
 
     var pendingNonMediaDeletionSucceeded by remember { mutableStateOf(true) }
     var legacyDeleteQueue by remember { mutableStateOf<List<Uri>?>(null) }
+    var legacyDeletePendingUri by remember { mutableStateOf<Uri?>(null) }
     var legacyDeleteAwaitingConfirmation by remember { mutableStateOf(false) }
     var legacyDeleteSucceeded by remember { mutableStateOf(true) }
 
@@ -156,9 +157,15 @@ fun MainTabsScreen(homeTab: MainTab) {
     ) { result ->
         if (legacyDeleteAwaitingConfirmation) {
             legacyDeleteAwaitingConfirmation = false
+            legacyDeletePendingUri = null
             if (result.resultCode != Activity.RESULT_OK) {
                 legacyDeleteSucceeded = false
+                // A denied request must not immediately open the same confirmation again.
+                // Skip that item and continue processing the rest of this import batch.
+                legacyDeleteQueue = legacyDeleteQueue?.drop(1)
             }
+            // When approved, leave the failed URI at the head of the queue so the effect retries
+            // the now-authorized delete before moving on to the remaining items.
         } else {
             importViewModel.completeSourceDelete(
                 result.resultCode == Activity.RESULT_OK && pendingNonMediaDeletionSucceeded,
@@ -233,7 +240,10 @@ fun MainTabsScreen(homeTab: MainTab) {
                 }
                 if (!deleted) legacyDeleteSucceeded = false
             } catch (recoverable: RecoverableSecurityException) {
-                legacyDeleteQueue = sourceUris.drop(index + 1)
+                // Keep the item that raised the recoverable exception at the head of the queue.
+                // Approval retries it; denial advances past it in the result callback above.
+                legacyDeleteQueue = sourceUris.drop(index)
+                legacyDeletePendingUri = sourceUri
                 legacyDeleteAwaitingConfirmation = true
                 runCatching {
                     sourceDeleteLauncher.launch(
@@ -244,6 +254,8 @@ fun MainTabsScreen(homeTab: MainTab) {
                 }.onFailure { error ->
                     Timber.w(error, "Could not launch legacy imported-media deletion consent")
                     legacyDeleteSucceeded = false
+                    legacyDeleteQueue = sourceUris.drop(index + 1)
+                    legacyDeletePendingUri = null
                     legacyDeleteAwaitingConfirmation = false
                 }
                 return@LaunchedEffect
