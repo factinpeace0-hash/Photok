@@ -65,6 +65,8 @@ data class SourceDeletionDiagnostic(
     val sourceUri: Uri,
     val outcome: SourceDeletionOutcome,
     val reason: String? = null,
+    val resolvedPath: String? = null,
+    val mediaStoreUri: Uri? = null,
 )
 
 /**
@@ -217,6 +219,8 @@ class PhotoRepository @Inject constructor(
                 SourceDeletionDiagnostic(
                     sourceUri = sourceUri,
                     outcome = SourceDeletionOutcome.DELETED,
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
                 ),
             )
         } else if (onSourceDeleteScheduled != null) {
@@ -225,6 +229,8 @@ class PhotoRepository @Inject constructor(
                     sourceUri = sourceUri,
                     outcome = SourceDeletionOutcome.WAITING_FOR_SYSTEM_CONFIRMATION,
                     reason = deletion.reason,
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
                 ),
             )
             onSourceDeleteScheduled(sourceUri)
@@ -234,6 +240,8 @@ class PhotoRepository @Inject constructor(
                     sourceUri = sourceUri,
                     outcome = SourceDeletionOutcome.FAILED,
                     reason = deletion.reason ?: "No platform deletion handler is available.",
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
                 ),
             )
             Timber.w(
