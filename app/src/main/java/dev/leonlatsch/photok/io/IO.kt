@@ -322,28 +322,31 @@ class IO @Inject constructor(
                 "MOMENT_EXPORT_DATE_UNRESOLVED uri=$uri authority=${uri.authority}; " +
                     "destination provider does not expose a local shared-storage path",
             )
-            return false
         }
 
-        val pathUpdated = runCatching {
-            File(path).setLastModified(timestamp)
-        }.onFailure { error ->
-            Timber.w(error, "Could not set exported file modification date for $path")
-        }.getOrDefault(false)
+        val pathUpdated = path?.let { resolvedPath ->
+            runCatching {
+                File(resolvedPath).setLastModified(timestamp)
+            }.onFailure { error ->
+                Timber.w(error, "Could not set exported file modification date for $resolvedPath")
+            }.getOrDefault(false)
+        } ?: false
 
-        val scannedUri = withTimeoutOrNull(15_000L) {
-            suspendCancellableCoroutine<Uri?> { continuation ->
-                MediaScannerConnection.scanFile(
-                    context,
-                    arrayOf(path),
-                    arrayOf(mimeType),
-                ) { _, scanned ->
-                    if (continuation.isActive) continuation.resume(scanned)
+        val scannedUri = path?.let { resolvedPath ->
+            withTimeoutOrNull(15_000L) {
+                suspendCancellableCoroutine<Uri?> { continuation ->
+                    MediaScannerConnection.scanFile(
+                        context,
+                        arrayOf(resolvedPath),
+                        arrayOf(mimeType),
+                    ) { _, scanned ->
+                        if (continuation.isActive) continuation.resume(scanned)
+                    }
                 }
             }
         }
 
-        val indexedUri = scannedUri ?: resolveMediaStoreUri(uri)
+        val indexedUri = scannedUri ?: mediaStoreUri
         val rowUpdated = indexedUri?.let { itemUri ->
             runCatching {
                 val values = ContentValues().apply {
