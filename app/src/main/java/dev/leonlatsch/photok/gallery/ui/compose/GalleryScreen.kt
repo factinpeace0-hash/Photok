@@ -19,6 +19,10 @@ package dev.leonlatsch.photok.gallery.ui.compose
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -28,6 +32,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -36,6 +41,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +73,7 @@ import dev.leonlatsch.photok.sort.ui.SortingMenu
 import dev.leonlatsch.photok.ui.ObserveAsEvents
 import dev.leonlatsch.photok.ui.components.GlassCircleButton
 import dev.leonlatsch.photok.ui.components.SelectionModePill
+import dev.leonlatsch.photok.ui.components.RoundedDropdownMenu
 import dev.leonlatsch.photok.ui.uicomponents.AppName
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -88,6 +96,7 @@ fun GalleryScreen(
     }
 
     val contentUiState = uiState as? GalleryUiState.Content
+    var mediaFilter by remember { mutableStateOf(GalleryMediaFilter.ALL) }
     val photoIds = remember(contentUiState?.photos) {
         contentUiState?.photos?.map { it.uuid } ?: emptyList()
     }
@@ -140,15 +149,49 @@ fun GalleryScreen(
 
                                 var showSortMenu by remember { mutableStateOf(false) }
 
-                                SelectionModePill(multiSelectionState)
-                                GlassCircleButton(
-                                    onClick = { showSortMenu = true },
-                                    highlighted = sort != SortConfig.Gallery.default,
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.ic_sort),
-                                        contentDescription = stringResource(R.string.sorting_sort),
-                                    )
+                                val photos = (uiState as GalleryUiState.Content).photos
+                                val imageCount = photos.count { it.type.mimeType.startsWith("image/") }
+                                val videoCount = photos.count { it.type.isVideo }
+                                var showMediaFilterMenu by remember { mutableStateOf(false) }
+
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Box {
+                                        GlassCircleButton(onClick = { showMediaFilterMenu = true }, highlighted = mediaFilter != GalleryMediaFilter.ALL) {
+                                            Icon(painter = painterResource(when (mediaFilter) {
+                                                GalleryMediaFilter.ALL -> R.drawable.ic_gallery_filter_flower
+                                                GalleryMediaFilter.IMAGES -> R.drawable.ic_image
+                                                GalleryMediaFilter.VIDEOS -> R.drawable.ic_videocam_filled
+                                            }), contentDescription = "Filter media")
+                                        }
+                                        RoundedDropdownMenu(
+                                            expanded = showMediaFilterMenu,
+                                            onDismissRequest = { showMediaFilterMenu = false },
+                                            modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)),
+                                        ) {
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_gallery_filter_flower), null) },
+                                                text = { Text("All files (" + photos.size + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.ALL) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.ALL) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.ALL; showMediaFilterMenu = false },
+                                            )
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_image), null) },
+                                                text = { Text("Images (" + imageCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.IMAGES) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.IMAGES) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.IMAGES; showMediaFilterMenu = false },
+                                            )
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_videocam_filled), null) },
+                                                text = { Text("Videos (" + videoCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.VIDEOS) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.VIDEOS) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.VIDEOS; showMediaFilterMenu = false },
+                                            )
+                                        }
+                                    }
+                                    GlassCircleButton(onClick = { showSortMenu = true }, highlighted = sort != SortConfig.Gallery.default) {
+                                        Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.sorting_sort))
+                                    }
+                                    SelectionModePill(multiSelectionState)
                                 }
 
                                 SortingMenu(
@@ -196,6 +239,7 @@ fun GalleryScreen(
                     contentPadding = mainMenuPadding,
                     gridState = gridState,
                     animateInitialItems = true,
+                    mediaFilter = mediaFilter,
                 )
 
                 AlbumPickerDialog(

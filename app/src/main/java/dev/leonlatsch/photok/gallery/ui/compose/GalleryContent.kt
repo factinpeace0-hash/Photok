@@ -25,6 +25,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -50,12 +51,21 @@ fun GalleryContent(
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
     animateInitialItems: Boolean = false,
+    mediaFilter: GalleryMediaFilter = GalleryMediaFilter.ALL,
 ) {
+    val visiblePhotos = remember(uiState.photos, mediaFilter) {
+        when (mediaFilter) {
+            GalleryMediaFilter.ALL -> uiState.photos
+            GalleryMediaFilter.IMAGES -> uiState.photos.filter { it.type.mimeType.startsWith("image/") }
+            GalleryMediaFilter.VIDEOS -> uiState.photos.filter { it.type.isVideo }
+        }
+    }
+
     PhotoGallery(
         contentPadding = contentPadding,
         gridState = gridState,
         modifier = modifier.fillMaxSize(),
-        photos = uiState.photos,
+        photos = visiblePhotos,
         albumName = null,
         showImportButton = false,
         animateInitialItems = animateInitialItems,
@@ -130,3 +140,5 @@ fun GalleryContentPreview() {
     }
 }
 
+
+enum class GalleryMediaFilter { ALL, IMAGES, VIDEOS }
