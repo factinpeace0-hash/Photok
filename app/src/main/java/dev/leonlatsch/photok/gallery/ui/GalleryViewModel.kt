@@ -50,6 +50,7 @@ import javax.inject.Inject
 @HiltViewModel
 class GalleryViewModel @Inject constructor(
     photoRepository: PhotoRepository,
+    private val albumsRepository: AlbumRepository,
     private val galleryUiStateFactory: GalleryUiStateFactory,
     private val sortRepository: SortRepository,
 ) : ViewModel() {
@@ -61,13 +62,16 @@ class GalleryViewModel @Inject constructor(
         photoRepository.observeAll(sort)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(), listOf())
 
+    private val favoritePhotoIdsFlow = albumsRepository.observeFavoritePhotoUUIDs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptySet())
+
     private val showAlbumSelectionDialog = MutableStateFlow(false)
 
-    private val contentStateFlow = combine(photosFlow, sortFlow) { photos, sort ->
-        photos to sort
-    }.map { (photos, sort) ->
+    private val contentStateFlow = combine(photosFlow, sortFlow, favoritePhotoIdsFlow) { photos, sort, favoriteIds ->
+        Triple(photos, sort, favoriteIds)
+    }.map { (photos, sort, favoriteIds) ->
         withContext(Dispatchers.Default) {
-            galleryUiStateFactory.create(photos, false, sort)
+            galleryUiStateFactory.create(photos, false, sort, favoriteIds)
         }
     }
 

@@ -136,6 +136,7 @@ data class PhotoBackup(
     val size: Long,
     val uuid: String,
     val dateTaken: Long? = null,
+    val durationMs: Long = 0L,
 )
 
 data class AlbumBackup(

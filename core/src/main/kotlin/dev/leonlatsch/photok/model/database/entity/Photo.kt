@@ -47,6 +47,9 @@ data class Photo(
 
     @ColumnInfo(name = COL_DATE_TAKEN, defaultValue = "NULL")
     val dateTaken: Long? = null,
+
+    @ColumnInfo(name = COL_DURATION_MS, defaultValue = "0")
+    val durationMs: Long = 0L,
 ) {
 
     val internalFileName: String
@@ -60,6 +63,7 @@ data class Photo(
         const val COL_IMPORTED_AT = "importedAt"
         const val COL_LAST_MODIFIED = "lastModified"
         const val COL_DATE_TAKEN = "dateTaken"
+        const val COL_DURATION_MS = "duration_ms"
         const val DATE_TAKEN = "dateTaken"
         const val COL_SIZE = "size"
         const val TABLE_NAME = "photo"

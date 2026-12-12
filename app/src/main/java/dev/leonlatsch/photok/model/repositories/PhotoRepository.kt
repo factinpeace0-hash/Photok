@@ -170,6 +170,8 @@ class PhotoRepository @Inject constructor(
             app.contentResolver.readOriginalMediaDate(sourceUri, type)
         }.onFailure { Timber.w(it, "Could not read original media date for $sourceUri") }.getOrNull()
 
+        val durationMs = if (type.isVideo) app.contentResolver.readVideoDurationMs(sourceUri) ?: 0L else 0L
+
         val inputStream = io.openFileInput(sourceUri)
         val photo = Photo(
             fileName = metaData.fileName ?: UUID.randomUUID().toString(),
@@ -182,6 +184,7 @@ class PhotoRepository @Inject constructor(
                     // Metadata providers commonly expose DATE_MODIFIED in seconds.
                     if (modified < 10_000_000_000L) modified * 1000L else modified
                 },
+            durationMs = durationMs,
         )
 
         val created = safeCreatePhoto(photo, inputStream, sourceUri)
@@ -285,6 +288,7 @@ class PhotoRepository @Inject constructor(
             type = type,
             size = file.length(),
             dateTaken = file.lastModified().takeIf { it > 0L },
+            durationMs = if (type.isVideo) readVideoDurationMs(file) ?: 0L else 0L,
         )
 
         val inputStream = try {
