@@ -963,7 +963,10 @@ private fun GalleryPhotoTile(
                 contentDescription = null,
                 tint = Color.White,
                 modifier = Modifier
-                    .padding(Dimens.spacingXxSmall)
+                    .padding(
+                        top = if (photoTile.isFavorite) 20.dp else Dimens.spacingXxSmall,
+                        end = Dimens.spacingXxSmall,
+                    )
                     .size(VideoIconSize)
                     .align(Alignment.TopEnd)
                     .dropShadow(
