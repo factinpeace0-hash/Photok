@@ -155,6 +155,7 @@ fun MainTabsScreen(homeTab: MainTab) {
     var pendingNonMediaDeletionSucceeded by remember { mutableStateOf(true) }
     var pendingNonMediaDeletionFailureReason by remember { mutableStateOf<String?>(null) }
     var pendingSourceDeleteUris by remember { mutableStateOf<List<Uri>?>(null) }
+    var activeSourceDeleteUris by remember { mutableStateOf<List<Uri>?>(null) }
     var legacyDeleteQueue by remember { mutableStateOf<List<Uri>?>(null) }
     var legacyDeleteAwaitingConfirmation by remember { mutableStateOf(false) }
     var legacyDeleteSucceeded by remember { mutableStateOf(true) }
@@ -179,10 +180,19 @@ fun MainTabsScreen(homeTab: MainTab) {
                 !pendingNonMediaDeletionSucceeded -> pendingNonMediaDeletionFailureReason
                 else -> null
             }
-            importViewModel.completeSourceDelete(
-                success = approved && pendingNonMediaDeletionSucceeded,
-                reason = reason,
-            )
+            if (approved && pendingNonMediaDeletionSucceeded) {
+                activeSourceDeleteUris = null
+                importViewModel.completeSourceDelete(success = true)
+            } else {
+                val failedUris = activeSourceDeleteUris
+                activeSourceDeleteUris = null
+                if (!failedUris.isNullOrEmpty()) {
+                    pendingSourceDeleteUris = failedUris
+                    Timber.w("MOMENT_IMPORT_DELETE_FALLBACK_FAILED reason=$reason count=${failedUris.size}")
+                } else {
+                    importViewModel.completeSourceDelete(success = false, reason = reason)
+                }
+            }
             pendingNonMediaDeletionSucceeded = true
             pendingNonMediaDeletionFailureReason = null
         }
@@ -194,9 +204,11 @@ fun MainTabsScreen(homeTab: MainTab) {
         }
     }
 
-    // The in-app confirmation is shown only after IO.deleteFileWithResult has already
-    // failed. Tapping Allow then continues into Android's normal scoped-storage consent flow.
+    // Preserve the original automatic fallback first. The in-app prompt is only shown
+    // if this platform-level fallback also fails or the user declines Android's consent.
     val requestPlatformSourceDeletion: (List<Uri>) -> Unit = { sourceUris ->
+        val distinctSourceUris = sourceUris.distinct()
+        activeSourceDeleteUris = distinctSourceUris
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val mediaStoreUris = LinkedHashSet<Uri>()
             val otherUriFailures = mutableListOf<String>()
@@ -221,10 +233,15 @@ fun MainTabsScreen(homeTab: MainTab) {
             val otherUrisSucceeded = otherUriFailures.isEmpty()
             val otherUriFailureReason = otherUriFailures.takeIf { it.isNotEmpty() }?.joinToString(" ")
             if (mediaStoreUris.isEmpty()) {
-                importViewModel.completeSourceDelete(
-                    success = otherUrisSucceeded,
-                    reason = otherUriFailureReason ?: "No supported MediaStore item URI could be resolved.",
-                )
+                activeSourceDeleteUris = null
+                if (otherUrisSucceeded) {
+                    importViewModel.completeSourceDelete(success = true)
+                } else {
+                    pendingSourceDeleteUris = distinctSourceUris
+                    Timber.w(
+                        "MOMENT_IMPORT_DELETE_FALLBACK_FAILED reason=${otherUriFailureReason ?: "No supported MediaStore item URI could be resolved."}",
+                    )
+                }
             } else {
                 pendingNonMediaDeletionSucceeded = otherUrisSucceeded
                 pendingNonMediaDeletionFailureReason = otherUriFailureReason
@@ -243,13 +260,19 @@ fun MainTabsScreen(homeTab: MainTab) {
                     val reason = "Could not launch Android's system delete confirmation: " +
                         "${error.javaClass.simpleName}: ${error.message ?: "no detail"}"
                     Timber.e(error, "MOMENT_IMPORT_DELETE_SYSTEM_REQUEST_FAILED")
-                    importViewModel.completeSourceDelete(false, reason)
+                    val failedUris = activeSourceDeleteUris
+                    activeSourceDeleteUris = null
+                    if (!failedUris.isNullOrEmpty()) {
+                        pendingSourceDeleteUris = failedUris
+                    } else {
+                        importViewModel.completeSourceDelete(false, reason)
+                    }
                 }
             }
         } else {
             legacyDeleteSucceeded = true
             legacyDeleteFailureReason = null
-            legacyDeleteQueue = sourceUris.distinct()
+            legacyDeleteQueue = distinctSourceUris
             Timber.i("MOMENT_IMPORT_DELETE_LEGACY_QUEUE count=${legacyDeleteQueue?.size}")
         }
     }
@@ -263,7 +286,7 @@ fun MainTabsScreen(homeTab: MainTab) {
             Timber.i(
                 "MOMENT_IMPORT_DELETE_REQUEST_RECEIVED count=${distinctUris.size} uris=$distinctUris",
             )
-            pendingSourceDeleteUris = distinctUris
+            requestPlatformSourceDeletion(distinctUris)
         }
     }
     // Android 9/10 can surface RecoverableSecurityException for a MediaStore delete. Keep the
@@ -314,7 +337,21 @@ fun MainTabsScreen(homeTab: MainTab) {
         }
 
         legacyDeleteQueue = null
-        importViewModel.completeSourceDelete(legacyDeleteSucceeded, legacyDeleteFailureReason)
+        val completedSuccessfully = legacyDeleteSucceeded
+        val failureReason = legacyDeleteFailureReason
+        if (completedSuccessfully) {
+            activeSourceDeleteUris = null
+            importViewModel.completeSourceDelete(success = true)
+        } else {
+            val failedUris = activeSourceDeleteUris
+            activeSourceDeleteUris = null
+            if (!failedUris.isNullOrEmpty()) {
+                pendingSourceDeleteUris = failedUris
+                Timber.w("MOMENT_IMPORT_DELETE_FALLBACK_FAILED reason=$failureReason count=${failedUris.size}")
+            } else {
+                importViewModel.completeSourceDelete(success = false, reason = failureReason)
+            }
+        }
         legacyDeleteSucceeded = true
         legacyDeleteFailureReason = null
     }
@@ -562,9 +599,10 @@ fun MainTabsScreen(homeTab: MainTab) {
                     title = { Text("Original files couldn't be deleted") },
                     text = {
                         Text(
-                            "Moment safely imported the encrypted copies, but couldn't automatically " +
-                                "delete ${sourceUris.size} original ${if (sourceUris.size == 1) "file" else "files"}. " +
-                                "Allow Moment to request permission to delete the originals now?",
+                            "Moment safely imported the encrypted copies, but the automatic deletion " +
+                                "and Android's first delete attempt did not complete for ${sourceUris.size} " +
+                                "original ${if (sourceUris.size == 1) "file" else "files"}. " +
+                                "Would you like to try the Android delete permission again?",
                         )
                     },
                     confirmButton = {
