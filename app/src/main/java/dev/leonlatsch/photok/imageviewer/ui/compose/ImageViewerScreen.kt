@@ -892,7 +892,22 @@ fun ImageViewerScreen(
                             currentPageIndex = pagerState.currentPage,
                             onSelectPage = { index ->
                                 viewerScope.launch {
-                                    pagerState.animateScrollToPage(index)
+                                    val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
+                                    filmstripNavigationTargetUuid = targetUuid
+                                    // A thumbnail tap is a filmstrip interaction too: keep the
+                                    // strip mounted while the pager animates, without treating
+                                    // the tap as a media-surface swipe or hiding it permanently.
+                                    isFilmstripInteractionActive = true
+                                    try {
+                                        pagerState.animateScrollToPage(index)
+                                    } finally {
+                                        isFilmstripInteractionActive = false
+                                        if (filmstripNavigationTargetUuid == targetUuid &&
+                                            pagerState.settledPage != index
+                                        ) {
+                                            filmstripNavigationTargetUuid = null
+                                        }
+                                    }
                                 }
                             },
                             onScrubPage = { index ->
