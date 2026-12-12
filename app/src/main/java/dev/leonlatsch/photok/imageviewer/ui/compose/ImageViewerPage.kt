@@ -1243,8 +1243,9 @@ internal fun IosVideoScrubber(
                             val crossedAnchor =
                                 (previousScrubPosition < anchorPosition && nextPosition >= anchorPosition) ||
                                     (previousScrubPosition > anchorPosition && nextPosition <= anchorPosition)
+                            val anchorToleranceMs = (duration / 1_000L).coerceIn(80L, 180L)
                             val reachedAnchor = kotlin.math.abs(nextPosition - anchorPosition) <=
-                                (duration / 240L).coerceAtLeast(120L)
+                                anchorToleranceMs
                             if (nextPosition != anchorPosition) movedAwayFromAnchor = true
                             if (!anchorHapticSent && movedAwayFromAnchor && previousScrubPosition != anchorPosition && (crossedAnchor || reachedAnchor)) {
                                 hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
