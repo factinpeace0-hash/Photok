@@ -554,21 +554,21 @@ private fun resolveMediaStoreUri(context: Context, sourceUri: Uri): Uri? {
         val filesIndex = segments.indexOf("file")
         val fileId = segments.getOrNull(filesIndex + 1)?.toLongOrNull()
         if (filesIndex >= 0 && fileId != null) {
-            val mimeType = runCatching {
-                resolver.getType(sourceUri)
-                    ?: resolver.query(
-                        sourceUri,
-                        arrayOf(MediaStore.MediaColumns.MIME_TYPE),
-                        null,
-                        null,
-                        null,
-                    )?.use { cursor ->
-                        val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                        if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
-                    }
+            val queriedMimeType = runCatching {
+                resolver.query(
+                    sourceUri,
+                    arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                    if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                }
             }.onFailure { error ->
-                Timber.w(error, "Could not resolve MIME type for Files item URI $sourceUri")
+                Timber.w(error, "Could not query MIME type for Files item URI $sourceUri")
             }.getOrNull()
+            val mimeType = runCatching { resolver.getType(sourceUri) }.getOrNull() ?: queriedMimeType
 
             val typedCollection = when {
                 mimeType?.startsWith("image/") == true -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
