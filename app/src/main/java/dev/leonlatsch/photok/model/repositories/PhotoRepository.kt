@@ -42,7 +42,6 @@ import dev.leonlatsch.photok.sort.domain.Sort
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.di.EncryptedImageMemoryCache
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.File
@@ -51,7 +50,6 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
 import javax.inject.Inject
-import kotlin.coroutines.resume
 
 
 enum class SourceDeletionOutcome {
@@ -417,16 +415,22 @@ class PhotoRepository @Inject constructor(
                 ?: return@withContext false
             val (destinationUri, outputStream) = destination
 
-            val wrote = suspendCancellableCoroutine { continuation ->
-                val wrote = inputStream.copyTo(outputStream)
-                continuation.resume(wrote)
+            // SAF providers may not finish persisting bytes until close() returns. Close both
+            // streams synchronously before asking MediaStore to scan or update the destination.
+            val wrote = inputStream.use { source ->
+                outputStream.use { destinationStream ->
+                    source.copyTo(destinationStream)
+                }
             }
 
-            outputStream.lazyClose()
-            val captureTimestamp = (photo.dateTaken ?: photo.importedAt).takeIf { it > 0L }
-            if (captureTimestamp != null && !io.setExportedMediaDate(destinationUri, captureTimestamp)) {
+            val captureTimestamp = photo.dateTaken?.takeIf { it > 0L }
+                ?: photo.lastModified?.takeIf { it > 0L }
+                ?: photo.importedAt.takeIf { it > 0L }
+            if (captureTimestamp != null &&
+                !io.setExportedMediaDate(destinationUri, captureTimestamp, photo.type.mimeType)
+            ) {
                 Timber.w(
-                    "Exported ${photo.fileName}, but destination provider did not allow capture-date update: $destinationUri",
+                    "Exported ${photo.fileName}, but could not restore its indexed capture date: $destinationUri",
                 )
             }
 
