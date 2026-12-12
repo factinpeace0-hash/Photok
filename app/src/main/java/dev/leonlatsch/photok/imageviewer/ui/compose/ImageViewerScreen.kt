@@ -171,11 +171,21 @@ fun ImageViewerScreen(
             derivedStateOf { uiState.items.getOrNull(settledPageIndex) }
         }
 
-        val player = remember(currentItem?.photo?.uuid) {
-            (currentItem as? ImageViewerItem.Video)?.let {
+        // Keep one ExoPlayer for the lifetime of the viewer, not one per settled page.
+        // Filmstrip scrubbing can cross many videos in a single gesture. Re-keying this
+        // player by currentItem UUID still constructed and released an ExoPlayer for every
+        // intermediate video even though PR #87 correctly deferred setMediaItem/prepare().
+        // That lifecycle churn can race player callbacks and native decoder teardown.
+        val hasVideoItems = remember(uiState.items) {
+            uiState.items.any { it is ImageViewerItem.Video }
+        }
+        val player = remember(hasVideoItems) {
+            if (hasVideoItems) {
                 ExoPlayer.Builder(context)
                     .setMediaSourceFactory(viewModel.mediaSourceFactory)
                     .build()
+            } else {
+                null
             }
         }
         val playerReleased = remember(player) { AtomicBoolean(player == null) }
@@ -494,13 +504,13 @@ fun ImageViewerScreen(
         // Filmstrip scrubbing can move across many pager items in a single gesture.
         // Do not churn ExoPlayer decoders by preparing every intermediate video; the
         // final settled item is prepared once the user's drag has ended.
-        LaunchedEffect(isFilmstripInteractionActive) {
+        LaunchedEffect(player, isFilmstripInteractionActive) {
             if (isFilmstripInteractionActive && !playerReleased.get()) {
-                player?.pause()
+                runCatching { player?.pause() }
             }
         }
 
-        LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted, isFilmstripInteractionActive) {
+        LaunchedEffect(player, currentItem?.photo?.uuid, entryTransitionCompleted, isFilmstripInteractionActive) {
             if (isFilmstripInteractionActive) return@LaunchedEffect
 
             val item = currentItem
