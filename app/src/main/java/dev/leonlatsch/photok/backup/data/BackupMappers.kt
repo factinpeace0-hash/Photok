@@ -29,6 +29,7 @@ fun Photo.toBackup(): PhotoBackup =
         size = size,
         uuid = uuid,
         dateTaken = dateTaken,
+        durationMs = durationMs,
     )
 
 fun PhotoBackup.toDomain(): Photo =

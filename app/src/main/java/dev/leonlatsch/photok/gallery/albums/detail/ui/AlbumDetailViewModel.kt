@@ -66,6 +66,8 @@ class AlbumDetailViewModel @AssistedInject constructor(
 
     private val pinnedPhotoIdsFlow = albumsRepository.observePinnedPhotoUUIDs(albumUUID)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptySet())
+    private val favoritePhotoIdsFlow = albumsRepository.observeFavoritePhotoUUIDs()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), emptySet())
 
     private val photoActionsChannel = Channel<PhotoAction>(Channel.UNLIMITED)
     val photoActions = photoActionsChannel.receiveAsFlow()
@@ -74,9 +76,11 @@ class AlbumDetailViewModel @AssistedInject constructor(
         albumFlow,
         sortFlow,
         pinnedPhotoIdsFlow,
-    ) { album, sort, pinnedIds ->
-        Triple(album, sort, pinnedIds)
-    }.map { (album, sort, pinnedIds) ->
+        favoritePhotoIdsFlow,
+    ) { album, sort, pinnedIds, favoriteIds ->
+        Triple(album, sort, pinnedIds) to favoriteIds
+    }.map { (state, favoriteIds) ->
+        val (album, sort, pinnedIds) = state
         withContext(Dispatchers.Default) {
             AlbumDetailUiState(
                 albumId = album.uuid,
@@ -87,6 +91,8 @@ class AlbumDetailViewModel @AssistedInject constructor(
                         it.type,
                         it.uuid,
                         pinned = it.uuid in pinnedIds,
+                        durationMs = it.durationMs,
+                        isFavorite = it.uuid in favoriteIds,
                     )
                 },
                 sort = sort,

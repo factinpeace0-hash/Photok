@@ -23,6 +23,7 @@ import android.provider.MediaStore
 import androidx.exifinterface.media.ExifInterface
 import dev.leonlatsch.photok.model.database.entity.PhotoType
 import timber.log.Timber
+import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
@@ -112,4 +113,37 @@ private fun parseExifDate(value: String, offsetValue: String?): Long? {
     return localDateTime.atZone(offset ?: ZoneId.systemDefault().rules.getOffset(localDateTime))
         .toInstant()
         .toEpochMilli()
+}
+
+
+/** Reads video length from a separate descriptor without consuming the import stream. */
+internal fun ContentResolver.readVideoDurationMs(uri: Uri): Long? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        openFileDescriptor(uri, "r")?.use { descriptor ->
+            retriever.setDataSource(descriptor.fileDescriptor)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull()?.takeIf { it > 0L }
+        }
+    } catch (error: Exception) {
+        Timber.w(error, "Could not read video duration for $uri")
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
+}
+
+/** File-backed imports use the same retriever path while the original file is available. */
+internal fun readVideoDurationMs(file: File): Long? {
+    val retriever = MediaMetadataRetriever()
+    return try {
+        retriever.setDataSource(file.absolutePath)
+        retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+            ?.toLongOrNull()?.takeIf { it > 0L }
+    } catch (error: Exception) {
+        Timber.w(error, "Could not read video duration for ${file.name}")
+        null
+    } finally {
+        runCatching { retriever.release() }
+    }
 }

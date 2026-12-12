@@ -26,6 +26,7 @@ class GalleryUiStateFactory @Inject constructor() {
         photos: List<Photo>,
         showAlbumSelectionDialog: Boolean,
         sort: Sort,
+        favoritePhotoIds: Set<String> = emptySet(),
     ): GalleryUiState {
         return if (photos.isEmpty()) {
             GalleryUiState.Empty
@@ -39,6 +40,8 @@ class GalleryUiStateFactory @Inject constructor() {
                         // Keep the source file's original modified date when embedded capture
                         // metadata is absent; importedAt is only the final fallback.
                         importedAt = it.dateTaken ?: it.lastModified ?: it.importedAt,
+                        durationMs = it.durationMs,
+                        isFavorite = it.uuid in favoritePhotoIds,
                     )
                 },
                 showAlbumSelectionDialog = showAlbumSelectionDialog,

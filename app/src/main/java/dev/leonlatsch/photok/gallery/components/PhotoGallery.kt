@@ -105,6 +105,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -129,6 +130,7 @@ import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriorit
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.components.ConfirmationDialog
+import dev.leonlatsch.photok.ui.components.GlassPopupSurface
 import dev.leonlatsch.photok.ui.components.MagicFab
 import dev.leonlatsch.photok.ui.components.MultiSelectionMenu
 import dev.leonlatsch.photok.ui.theme.AppTheme
@@ -906,21 +908,52 @@ private fun GalleryPhotoTile(
         )
 
         if (photoTile.type.isVideo && !selected) {
+            GlassPopupSurface(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(Dimens.spacingXxSmall),
+                shape = CircleShape,
+                containerColor = Color(0x720B0D12),
+                blurRadius = 6.dp,
+                interactive = false,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_videocam_filled),
+                        contentDescription = "Video",
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                    if (photoTile.durationMs > 0L) {
+                        Text(
+                            text = formatVideoDuration(photoTile.durationMs),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+        }
+
+        if (photoTile.isFavorite && !selected) {
             Icon(
-                painter = painterResource(R.drawable.ic_videocam_filled),
-                contentDescription = null,
+                painter = painterResource(R.drawable.ic_favorite_filled),
+                contentDescription = "Favourite",
                 tint = Color.White,
                 modifier = Modifier
                     .padding(Dimens.spacingXxSmall)
-                    .size(VideoIconSize)
-                    .align(Alignment.BottomStart)
+                    .size(17.dp)
+                    .align(Alignment.TopEnd)
                     .dropShadow(
                         shape = RoundedCornerShape(12.dp),
-                        shadow = Shadow(
-                            radius = 6.dp,
-                            alpha = 0.3f
-                        )
-                    )
+                        shadow = Shadow(radius = 5.dp, alpha = 0.34f),
+                    ),
             )
         }
 
@@ -1034,5 +1067,18 @@ private fun PhotoGridPreviewWithSelection() {
                 additionalMultiSelectionActions = {},
             )
         }
+    }
+}
+
+private fun formatVideoDuration(durationMs: Long): String {
+    val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+    val seconds = totalSeconds % 60L
+    val totalMinutes = totalSeconds / 60L
+    val minutes = totalMinutes % 60L
+    val hours = totalMinutes / 60L
+    return if (hours > 0L) {
+        "%02d:%02d:%02d".format(Locale.ROOT, hours, minutes, seconds)
+    } else {
+        "%02d:%02d".format(Locale.ROOT, totalMinutes, seconds)
     }
 }
