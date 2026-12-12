@@ -877,7 +877,7 @@ fun ImageViewerScreen(
                                             targetRect = targetRect,
                                             progress = progress,
                                             cornerRadius = with(LocalDensity.current) {
-                                                (12.dp.toPx() * (1f - progress)).toDp()
+                                                (12.dp.toPx() * (1f - progress)).coerceAtLeast(0f).toDp()
                                             },
                                         )
                                     } else {
