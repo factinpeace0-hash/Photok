@@ -329,6 +329,7 @@ class IO @Inject constructor(
 
                 if (physicallyDeleted) {
                     val selection = "${MediaStore.MediaColumns.DATA}=?"
+                    var mediaStoreCleanupFailed = false
                     listOf(
                         MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
                         MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
@@ -336,14 +337,15 @@ class IO @Inject constructor(
                         runCatching {
                             resolver.delete(collection, selection, arrayOf(realPath))
                         }.onFailure { error ->
-                            // The file is already gone. MediaScannerConnection below gives
-                            // MediaStore another chance to reconcile any stale provider row.
+                            mediaStoreCleanupFailed = true
                             Timber.w(error, "Could not immediately remove the MediaStore row for $realPath")
                         }
                     }
 
                     MediaScannerConnection.scanFile(context, arrayOf(realPath), null, null)
-                    return true
+                    if (!mediaStoreCleanupFailed) return true
+                    // Queue the canonical item URI as well so Android can clear a stale row
+                    // through its authorized MediaStore deletion flow.
                 }
 
                 Timber.w("Direct deletion failed for imported shared-storage file: $realPath")
