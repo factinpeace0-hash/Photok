@@ -22,6 +22,7 @@ import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -309,8 +310,14 @@ fun MainTabsScreen(homeTab: MainTab) {
     LaunchedEffect(importProgress.sourceDeletionSummary, importProgress.isCompleted, importProgress.isAborted) {
         val summary = importProgress.sourceDeletionSummary
         if (summary != null && (importProgress.isCompleted || importProgress.isAborted)) {
-            Timber.i("MOMENT_IMPORT_DELETE_DEVICE_SUMMARY $summary")
-            Toast.makeText(appContext, summary, Toast.LENGTH_LONG).show()
+            val allFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                Environment.isExternalStorageManager()
+            val manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                MediaStore.canManageMedia(appContext)
+            val deviceSummary = "$summary Actual access grants: " +
+                "All Files Access=$allFilesAccess, Manage Media=$manageMedia."
+            Timber.i("MOMENT_IMPORT_DELETE_DEVICE_SUMMARY $deviceSummary")
+            Toast.makeText(appContext, deviceSummary, Toast.LENGTH_LONG).show()
         }
     }
 
