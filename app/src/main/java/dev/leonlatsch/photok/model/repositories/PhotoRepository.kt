@@ -168,17 +168,13 @@ class PhotoRepository @Inject constructor(
             return photo.uuid
         }
 
-        // The encrypted vault copy is already committed. On Android 11+, MediaStore
-        // deletion requires a user-consent request even when MANAGE_MEDIA is granted.
-        // Let the import UI batch these URIs into one system request instead of silently
-        // swallowing the SecurityException from ContentResolver.delete().
-        val deletionHandled = if (onSourceDeleteScheduled != null) {
+        // safeCreatePhoto has committed the AES-encrypted vault file and its database row.
+        // Delete the original shared-storage file now; if the provider/scoped-storage rules
+        // require consent, queue only that URI for the platform delete-request fallback.
+        val sourceDeleted = io.deleteFile(sourceUri)
+        if (!sourceDeleted && onSourceDeleteScheduled != null) {
             onSourceDeleteScheduled(sourceUri)
-            true
-        } else {
-            io.deleteFile(sourceUri) == true
-        }
-        if (!deletionHandled) {
+        } else if (!sourceDeleted) {
             Timber.w("Imported ${photo.fileName}, but the original source could not be deleted: $sourceUri")
         }
         return photo.uuid
