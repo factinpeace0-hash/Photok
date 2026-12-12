@@ -68,12 +68,15 @@ class AlbumsViewModel @Inject constructor(
         albumsRepositoryImpl.observeAllAlbumsWithPhotos(),
         config.valuesFlow,
     ) { albums, configValues ->
-        albums to DisplayMode.fromConfigValue(
-            configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
+        Triple(
+            albums,
+            DisplayMode.fromConfigValue(configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String),
+            (configValues[Config.GALLERY_ALBUM_ORDER] as? String).orEmpty()
+                .split(',').filter { it.isNotBlank() },
         )
-    }.map { (albums, displayMode) ->
+    }.map { (albums, displayMode, savedOrder) ->
         withContext(Dispatchers.Default) {
-            albumUiStateFactory.create(albums, false, displayMode)
+            albumUiStateFactory.create(albums, false, displayMode, savedOrder)
         }
     }
 
@@ -96,6 +99,9 @@ class AlbumsViewModel @Inject constructor(
             AlbumsUiEvent.HideCreateDialog -> showCreateDialog.value = false
             is AlbumsUiEvent.SetDisplayMode -> {
                 config.galleryAlbumsDisplayMode = event.displayMode.configValue
+            }
+            is AlbumsUiEvent.SaveAlbumOrder -> {
+                config.galleryAlbumOrder = event.albumIds.joinToString(",")
             }
             is AlbumsUiEvent.OpenAlbum -> navEventChannel.trySend(
                 AlbumsNavigationEvent.OpenAlbumDetail(
