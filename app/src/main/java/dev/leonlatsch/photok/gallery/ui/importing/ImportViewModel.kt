@@ -231,6 +231,7 @@ class ImportViewModel @Inject constructor(
                 null
             }
             sourceUris.forEach { sourceUri ->
+                val originalDiagnostic = sourceDeletionDiagnostics[sourceUri]
                 sourceDeletionDiagnostics[sourceUri] = SourceDeletionDiagnostic(
                     sourceUri = sourceUri,
                     outcome = if (deletionSucceeded) {
@@ -239,6 +240,8 @@ class ImportViewModel @Inject constructor(
                         SourceDeletionOutcome.FAILED
                     },
                     reason = failureReason,
+                    resolvedPath = originalDiagnostic?.resolvedPath,
+                    mediaStoreUri = originalDiagnostic?.mediaStoreUri,
                 )
             }
             sourceDeleteCompletion = null
@@ -270,6 +273,20 @@ class ImportViewModel @Inject constructor(
                 ?: skippedItems.firstOrNull()?.reason
                 ?: diagnostics.firstOrNull { it.reason != null }?.reason
             if (!detail.isNullOrBlank()) append(" $detail")
+            val firstAttemptedItem = diagnostics.firstOrNull {
+                it.outcome != SourceDeletionOutcome.SKIPPED
+            }
+            if (firstAttemptedItem != null) {
+                append(" Source URI: ${firstAttemptedItem.sourceUri}.")
+                if (firstAttemptedItem.resolvedPath != null) {
+                    append(" Resolved path: ${firstAttemptedItem.resolvedPath}.")
+                } else {
+                    append(
+                        " Resolved filesystem path: <null>. MediaStore URI: " +
+                            "${firstAttemptedItem.mediaStoreUri ?: "<null>"}.",
+                    )
+                }
+            }
         }.also {
             Timber.i("MOMENT_IMPORT_DELETE_SUMMARY $it")
         }
