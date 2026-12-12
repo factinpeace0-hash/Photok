@@ -490,13 +490,4 @@
     <string name="quick_preview_unhide">ظاہر کریں</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">سب کا انتخاب ختم کریں</string>
     <string name="share_waiting_for_unlock">ان لاک ہونے کا انتظار</string>
-
-    <!-- Album collections -->
-    <string name="gallery_albums_more">مزید البمز</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others">دیگر</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_count">%1$d البمز</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_others">دیگر میں منتقل کریں</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_main">البمز میں واپس منتقل کریں</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_create_button">البم</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_empty">ابھی دیگر میں کوئی البم نہیں</string> <!-- TODO: machine translated; review -->
 </resources>
