@@ -57,13 +57,30 @@ internal fun ContentResolver.readOriginalMediaDate(uri: Uri, type: PhotoType): L
 
     if (embeddedDate != null && embeddedDate > 0L) return embeddedDate
 
-    // Some providers expose DATE_TAKEN even when the embedded metadata is absent.
-    return runCatching {
-        query(uri, arrayOf(MediaStore.MediaColumns.DATE_TAKEN), null, null, null)?.use { cursor ->
-            val column = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
-            if (column >= 0 && cursor.moveToFirst()) cursor.getLong(column).takeIf { it > 0L } else null
+    // Prefer the provider's capture timestamp, then its modification timestamp (seconds).
+    val providerDate = runCatching {
+        query(
+            uri,
+            arrayOf(MediaStore.MediaColumns.DATE_TAKEN, MediaStore.MediaColumns.DATE_MODIFIED),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            if (!cursor.moveToFirst()) return@use null
+            val takenColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
+            val modifiedColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+            val taken = if (takenColumn >= 0) cursor.getLong(takenColumn) else 0L
+            val modifiedSeconds = if (modifiedColumn >= 0) cursor.getLong(modifiedColumn) else 0L
+            taken.takeIf { it > 0L } ?: modifiedSeconds.takeIf { it > 0L }?.times(1000L)
         }
-    }.onFailure { Timber.d(it, "Could not query provider capture date for $uri") }.getOrNull()
+    }.onFailure { Timber.d(it, "Could not query provider media date for $uri") }.getOrNull()
+    if (providerDate != null) return providerDate
+
+    // File-backed imports can still supply a reliable filesystem timestamp.
+    uri.path?.takeIf { uri.scheme == "file" }?.let { path ->
+        java.io.File(path).lastModified().takeIf { it > 0L }?.let { return it }
+    }
+    return null
 }
 
 private fun ContentResolver.readVideoCreationDate(uri: Uri): Long? {

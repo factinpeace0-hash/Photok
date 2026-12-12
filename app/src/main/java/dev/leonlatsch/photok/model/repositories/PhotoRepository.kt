@@ -177,7 +177,11 @@ class PhotoRepository @Inject constructor(
             lastModified = metaData.lastModified,
             type = type,
             size = metaData.size ?: 0,
-            dateTaken = originalDate,
+            dateTaken = originalDate
+                ?: metaData.lastModified?.takeIf { it > 0L }?.let { modified ->
+                    // Metadata providers commonly expose DATE_MODIFIED in seconds.
+                    if (modified < 10_000_000_000L) modified * 1000L else modified
+                },
         )
 
         val created = safeCreatePhoto(photo, inputStream, sourceUri)
@@ -478,10 +482,14 @@ class PhotoRepository @Inject constructor(
                         put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
                         put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
                         put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
-                        val captureTime = (photo.dateTaken ?: photo.importedAt).takeIf { it > 0L }
+                        val captureTime = (
+                            photo.dateTaken ?: photo.lastModified?.let { modified ->
+                                if (modified < 10_000_000_000L) modified * 1000L else modified
+                            } ?: photo.importedAt
+                        ).takeIf { it > 0L }
                         captureTime?.let { timestamp ->
                             put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
-                            put(MediaStore.MediaColumns.DATE_ADDED, timestamp / 1000L)
+                            put(MediaStore.MediaColumns.DATE_MODIFIED, timestamp / 1000L)
                         }
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
@@ -525,8 +533,23 @@ class PhotoRepository @Inject constructor(
                 }
             }
 
+            val captureTimestamp = (
+                photo.dateTaken ?: photo.lastModified?.let { modified ->
+                    if (modified < 10_000_000_000L) modified * 1000L else modified
+                } ?: photo.importedAt
+            ).takeIf { it > 0L }
+            if (captureTimestamp != null) {
+                if (!io.setExportedMediaDate(outputUri ?: Uri.fromFile(legacyFile), captureTimestamp, photo.type.mimeType)) {
+                    Timber.w("Unhidden undefined, but filesystem/MediaStore date restoration was not confirmed")
+                }
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val publishedValues = ContentValues().apply {
+                    captureTimestamp?.let { timestamp ->
+                        put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
+                        put(MediaStore.MediaColumns.DATE_MODIFIED, timestamp / 1000L)
+                    }
                     put(MediaStore.MediaColumns.IS_PENDING, 0)
                 }
                 val updated = outputUri?.let { resolver.update(it, publishedValues, null, null) } ?: 0
