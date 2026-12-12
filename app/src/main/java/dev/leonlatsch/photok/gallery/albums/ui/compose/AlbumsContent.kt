@@ -48,6 +48,7 @@ fun AlbumsContent(
         AlbumsGridOrList(
         albums = content.albums,
         onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
+        onAlbumOrderChanged = { handleUiEvent(AlbumsUiEvent.SaveAlbumOrder(it)) },
         displayMode = content.displayMode,
         contentPadding = contentPadding,
         gridState = gridState,
