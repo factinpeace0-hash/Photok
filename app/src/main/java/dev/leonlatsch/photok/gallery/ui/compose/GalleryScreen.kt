@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
@@ -105,47 +104,49 @@ fun GalleryScreen(
 
     Scaffold(
         topBar = {
-            FirstLaunchStaggeredItem(index = 0, enabled = true) {
-                LargeTopAppBar(
-                    title = { AppName() },
-                    modifier = Modifier.photokTopBarGlass().graphicsLayer {
-                        alpha = if (isImageViewerOverlayVisible) 0f else 1f
-                    },
-                    colors = TopAppBarDefaults.largeTopAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                    ),
-                    windowInsets = WindowInsets.statusBars,
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        if (!isImageViewerOverlayVisible && uiState is GalleryUiState.Content) {
-                            val sort = (uiState as GalleryUiState.Content).sort
+            // The gallery remains live underneath the viewer overlay for drag-to-dismiss.
+            // Remove its app bar from composition instead of drawing a transparent glass layer.
+            if (!isImageViewerOverlayVisible) {
+                FirstLaunchStaggeredItem(index = 0, enabled = true) {
+                    LargeTopAppBar(
+                        title = { AppName() },
+                        modifier = Modifier.photokTopBarGlass(),
+                        colors = TopAppBarDefaults.largeTopAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent,
+                        ),
+                        windowInsets = WindowInsets.statusBars,
+                        scrollBehavior = scrollBehavior,
+                        actions = {
+                            if (uiState is GalleryUiState.Content) {
+                                val sort = (uiState as GalleryUiState.Content).sort
 
-                            var showSortMenu by remember { mutableStateOf(false) }
+                                var showSortMenu by remember { mutableStateOf(false) }
 
-                            SelectionModePill(multiSelectionState)
-                            GlassCircleButton(
-                                onClick = { showSortMenu = true },
-                                highlighted = sort != SortConfig.Gallery.default,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_sort),
-                                    contentDescription = stringResource(R.string.sorting_sort),
+                                SelectionModePill(multiSelectionState)
+                                GlassCircleButton(
+                                    onClick = { showSortMenu = true },
+                                    highlighted = sort != SortConfig.Gallery.default,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sort),
+                                        contentDescription = stringResource(R.string.sorting_sort),
+                                    )
+                                }
+
+                                SortingMenu(
+                                    config = SortConfig.Gallery,
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                    sort = sort,
+                                    onSortChanged = { sort ->
+                                        viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
+                                    }
                                 )
                             }
-
-                            SortingMenu(
-                                config = SortConfig.Gallery,
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                                sort = sort,
-                                onSortChanged = { sort ->
-                                    viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
-                                }
-                            )
                         }
-                    }
-                )
+                    )
+                }
             }
         },
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)

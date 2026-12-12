@@ -20,6 +20,7 @@ import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.Animatable
@@ -300,10 +301,10 @@ fun ImageViewerScreen(
         }
 
         // A media-surface swipe hides controls only temporarily. Re-keying this effect
-        // after another settled swipe restarts the full one-second restore window.
+        // after another settled swipe restarts the 400ms restore window.
         LaunchedEffect(swipeControlRestoreToken) {
             if (swipeControlRestoreToken > 0) {
-                delay(1_000L)
+                delay(400L)
                 swipeControlsTemporarilyHidden = false
             }
         }
@@ -908,77 +909,92 @@ fun ImageViewerScreen(
                     }
                 }
 
-                if (controlsReady && currentItem != null) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .then(detailsScaleModifier),
+                if (currentItem != null) {
+                    // Fade the entire controls layer, including Vitro's glass-effect
+                    // container. Child-only fades leave the container's first fallback
+                    // frame exposed as a brief white flash.
+                    AnimatedVisibility(
+                        visible = controlsReady,
+                        enter = fadeIn(
+                            animationSpec = tween(
+                                durationMillis = 420,
+                                easing = FastOutSlowInEasing,
+                            ),
+                        ),
+                        exit = ExitTransition.None,
+                        modifier = Modifier.fillMaxSize(),
                     ) {
-                        ImageViewerControls(
-                            showControls = controlsVisible,
-                            currentItem = currentItem,
-                            items = uiState.items,
-                            currentPageIndex = pagerState.currentPage,
-                            onSelectPage = { index ->
-                                viewerScope.launch {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(detailsScaleModifier),
+                        ) {
+                            ImageViewerControls(
+                                showControls = controlsVisible,
+                                currentItem = currentItem,
+                                items = uiState.items,
+                                currentPageIndex = pagerState.currentPage,
+                                onSelectPage = { index ->
+                                    viewerScope.launch {
+                                        val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
+                                        filmstripNavigationTargetUuid = targetUuid
+                                        // A thumbnail tap is a filmstrip interaction too: keep the
+                                        // strip mounted while the pager animates, without treating
+                                        // the tap as a media-surface swipe or hiding it permanently.
+                                        isFilmstripInteractionActive = true
+                                        try {
+                                            pagerState.animateScrollToPage(index)
+                                        } finally {
+                                            isFilmstripInteractionActive = false
+                                            if (filmstripNavigationTargetUuid == targetUuid &&
+                                                pagerState.settledPage != index
+                                            ) {
+                                                filmstripNavigationTargetUuid = null
+                                            }
+                                        }
+                                    }
+                                },
+                                onScrubPage = { index ->
                                     val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
                                     filmstripNavigationTargetUuid = targetUuid
-                                    // A thumbnail tap is a filmstrip interaction too: keep the
-                                    // strip mounted while the pager animates, without treating
-                                    // the tap as a media-surface swipe or hiding it permanently.
-                                    isFilmstripInteractionActive = true
                                     try {
-                                        pagerState.animateScrollToPage(index)
+                                        // Live scrubbing can report many indices per second.
+                                        // Jump to each selected page instead of stacking/cancelling
+                                        // pager animations, which can leave adjacent media in view.
+                                        pagerState.scrollToPage(index)
                                     } finally {
-                                        isFilmstripInteractionActive = false
+                                        // A cancelled gesture must not leave a stale exemption
+                                        // that could suppress the next genuine media-swipe hide.
                                         if (filmstripNavigationTargetUuid == targetUuid &&
                                             pagerState.settledPage != index
                                         ) {
                                             filmstripNavigationTargetUuid = null
                                         }
                                     }
-                                }
-                            },
-                            onScrubPage = { index ->
-                                val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
-                                filmstripNavigationTargetUuid = targetUuid
-                                try {
-                                    // Live scrubbing can report many indices per second.
-                                    // Jump to each selected page instead of stacking/cancelling
-                                    // pager animations, which can leave adjacent media in view.
-                                    pagerState.scrollToPage(index)
-                                } finally {
-                                    // A cancelled gesture must not leave a stale exemption
-                                    // that could suppress the next genuine media-swipe hide.
-                                    if (filmstripNavigationTargetUuid == targetUuid &&
-                                        pagerState.settledPage != index
-                                    ) {
-                                        filmstripNavigationTargetUuid = null
+                                },
+                                videoPosition = { exoPlayerState.position },
+                                videoDuration = exoPlayerState.duration,
+                                isVideoScrubberExpanded = isVideoScrubberExpanded,
+                                keepFilmstripVisible = isFilmstripInteractionActive,
+                                onFilmstripInteractionChange = { active ->
+                                    isFilmstripInteractionActive = active
+                                },
+                                handleUiEvent = handleUiEvent,
+                                uiState = viewerUiState,
+                                onBack = onBackFromViewer,
+                                onDelete = { item ->
+                                    // Stop and detach the decoder before its encrypted source file is removed.
+                                    if (item is ImageViewerItem.Video && player != null && !playerReleased.get()) {
+                                        runCatching {
+                                            player.pause()
+                                            player.stop()
+                                            player.clearMediaItems()
+                                        }
                                     }
-                                }
-                            },
-                            videoPosition = { exoPlayerState.position },
-                            videoDuration = exoPlayerState.duration,
-                            isVideoScrubberExpanded = isVideoScrubberExpanded,
-                            keepFilmstripVisible = isFilmstripInteractionActive,
-                            onFilmstripInteractionChange = { active ->
-                                isFilmstripInteractionActive = active
-                            },
-                            handleUiEvent = handleUiEvent,
-                            uiState = viewerUiState,
-                            onBack = onBackFromViewer,
-                            onDelete = { item ->
-                                // Stop and detach the decoder before its encrypted source file is removed.
-                                if (item is ImageViewerItem.Video && player != null && !playerReleased.get()) {
-                                    runCatching {
-                                        player.pause()
-                                        player.stop()
-                                        player.clearMediaItems()
-                                    }
-                                }
-                                handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item))
-                            },
-                        )
+                                    handleUiEvent(ImageViewerUiEvent.ConfirmDelete(item))
+                                },
+                                )
+                            }
                     }
                 }
 
