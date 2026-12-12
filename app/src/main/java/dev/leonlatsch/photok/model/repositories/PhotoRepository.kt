@@ -248,6 +248,8 @@ class PhotoRepository @Inject constructor(
                     reason = deletion.reason ?: "No platform deletion handler is available.",
                     resolvedPath = deletion.resolvedPath,
                     mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
                 ),
             )
             Timber.w(
