@@ -58,8 +58,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumItem
@@ -69,7 +67,6 @@ import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImageSizeResolver
 import dev.leonlatsch.photok.ui.theme.AppTheme
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -181,7 +178,7 @@ fun AlbumsGrid(
                         album = album,
                         onAlbumClicked = onAlbumClicked,
                         multiSelectionState = multiSelectionState,
-                        modifier = Modifier,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
