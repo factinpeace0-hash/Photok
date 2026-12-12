@@ -1228,6 +1228,7 @@ internal fun IosVideoScrubber(
                         var releasedNormally = false
                         var previousScrubPosition = anchorPosition
                         var anchorHapticSent = false
+                        var movedAwayFromAnchor = false
 
                         fun seekAt(x: Float) {
                             val trackWidth = size.width.coerceAtLeast(1)
@@ -1239,7 +1240,8 @@ internal fun IosVideoScrubber(
                                     (previousScrubPosition > anchorPosition && nextPosition <= anchorPosition)
                             val reachedAnchor = kotlin.math.abs(nextPosition - anchorPosition) <=
                                 (duration / 240L).coerceAtLeast(120L)
-                            if (!anchorHapticSent && (crossedAnchor || reachedAnchor)) {
+                            if (nextPosition != anchorPosition) movedAwayFromAnchor = true
+                            if (!anchorHapticSent && movedAwayFromAnchor && (crossedAnchor || reachedAnchor)) {
                                 hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                                 anchorHapticSent = true
                             }
