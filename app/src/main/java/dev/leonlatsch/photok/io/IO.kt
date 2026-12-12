@@ -325,15 +325,27 @@ class IO @Inject constructor(
 
             if (realPath != null) {
                 val sourceFile = File(realPath)
-                val physicallyDeleted = !sourceFile.exists() || sourceFile.delete()
+                // Do not treat exists()==false as proof that the file is gone: scoped storage can
+                // hide files from File APIs. Only a successful delete() confirms physical removal.
+                val physicallyDeleted = sourceFile.delete()
 
                 if (physicallyDeleted) {
                     val selection = "${MediaStore.MediaColumns.DATA}=?"
                     var mediaStoreCleanupFailed = false
-                    listOf(
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
-                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    ).forEach { collection ->
+                    val mimeType = runCatching {
+                        resolver.getType(fileUri) ?: mediaStoreUri?.let(resolver::getType)
+                    }.getOrNull()
+                    val collections = when {
+                        mimeType?.startsWith("image/") == true ->
+                            listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
+                        mimeType?.startsWith("video/") == true ->
+                            listOf(MediaStore.Video.Media.EXTERNAL_CONTENT_URI)
+                        else -> listOf(
+                            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        )
+                    }
+                    collections.forEach { collection ->
                         runCatching {
                             resolver.delete(collection, selection, arrayOf(realPath))
                         }.onFailure { error ->
@@ -346,9 +358,9 @@ class IO @Inject constructor(
                     if (!mediaStoreCleanupFailed) return true
                     // Queue the canonical item URI as well so Android can clear a stale row
                     // through its authorized MediaStore deletion flow.
+                } else {
+                    Timber.w("Direct deletion failed for imported shared-storage file: $realPath")
                 }
-
-                Timber.w("Direct deletion failed for imported shared-storage file: $realPath")
             }
 
             // A MediaStore item URI is still the authoritative fallback when DATA is absent
