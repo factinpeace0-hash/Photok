@@ -512,7 +512,14 @@ class IO @Inject constructor(
         } catch (e: Exception) {
             val reason = "${e.javaClass.simpleName}: ${e.message ?: "unexpected deletion error"}"
             Timber.e(e, "Error deleting external file at $fileUri")
-            ExternalFileDeleteResult(false, mediaStoreUri, realPath, reason)
+            ExternalFileDeleteResult(
+                deleted = false,
+                mediaStoreUri = mediaStoreUri,
+                resolvedPath = realPath,
+                reason = reason,
+                allFilesAccess = allFilesAccess,
+                manageMedia = manageMedia,
+            )
         }.also { result ->
             Timber.i(
                 "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
@@ -555,7 +562,42 @@ class IO @Inject constructor(
                 if (typedCollection != null) {
                     return ContentUris.withAppendedId(typedCollection, fileId)
                 }
-                // Keep the valid Files item URI as a fallback if the OEM provider hides MIME type.
+
+                // Some OEM Files providers omit MIME_TYPE on /file/<id> even though the typed
+                // image/video view exposes the underlying media row. Probe both typed views and
+                // accept only the one that returns an image/* or video/* MIME type.
+                val typedCandidates = listOf(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                )
+                typedCandidates.forEach { collection ->
+                    val candidate = ContentUris.withAppendedId(collection, fileId)
+                    val candidateMime = runCatching {
+                        resolver.getType(candidate) ?: resolver.query(
+                            candidate,
+                            arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                            if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                        }
+                    }.getOrNull()
+                    val matchesCollection = when (collection) {
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("image/") == true
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("video/") == true
+                        else -> false
+                    }
+                    Timber.i(
+                        "MOMENT_IMPORT_DELETE_TYPED_URI_PROBE sourceUri=$sourceUri " +
+                            "candidate=$candidate mimeType=${candidateMime ?: "<null>"} matched=$matchesCollection",
+                    )
+                    if (matchesCollection) return candidate
+                }
+
+                // Preserve the valid Files URI as a last-resort deletion candidate; if Android
+                // rejects it, MainTabsScreen will report that the typed URI could not be resolved.
                 return sourceUri
             }
 
