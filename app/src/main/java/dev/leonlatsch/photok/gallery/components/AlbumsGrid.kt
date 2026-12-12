@@ -149,7 +149,7 @@ fun AlbumsGrid(
                     album = album,
                     onAlbumClicked = onAlbumClicked,
                     multiSelectionState = multiSelectionState,
-                    modifier = Modifier,
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
