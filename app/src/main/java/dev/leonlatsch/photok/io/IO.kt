@@ -33,6 +33,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import java.io.BufferedInputStream
@@ -48,6 +50,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 private const val COPY_BUFFER_SIZE = 8192
 
@@ -303,27 +306,59 @@ class IO @Inject constructor(
     }
 
     /**
-     * Applies the original capture timestamp to the exported document and its MediaStore row
-     * where the destination provider exposes a writable shared-storage path.
+     * Restores the capture timestamp after the SAF output stream has been fully closed.
+     *
+     * SAF providers do not expose a generic "set last modified" operation. For local shared
+     * storage, resolve the document to its real path, set the filesystem timestamp, then wait
+     * for MediaStore to scan the completed file before updating DATE_TAKEN on the indexed row.
      */
-    fun setExportedMediaDate(uri: Uri, timestamp: Long): Boolean {
+    suspend fun setExportedMediaDate(uri: Uri, timestamp: Long, mimeType: String): Boolean {
         if (timestamp <= 0L) return false
-        val resolver = context.contentResolver
+
         val mediaStoreUri = resolveMediaStoreUri(uri)
-        val pathUpdated = resolveRealPath(uri, mediaStoreUri)?.let { path ->
-            runCatching { File(path).setLastModified(timestamp) }.getOrDefault(false)
-        } ?: false
-        val rowUpdated = mediaStoreUri?.let { itemUri ->
+        val path = resolveRealPath(uri, mediaStoreUri)
+        if (path == null) {
+            Timber.w(
+                "MOMENT_EXPORT_DATE_UNRESOLVED uri=$uri authority=${uri.authority}; " +
+                    "destination provider does not expose a local shared-storage path",
+            )
+            return false
+        }
+
+        val pathUpdated = runCatching {
+            File(path).setLastModified(timestamp)
+        }.onFailure { error ->
+            Timber.w(error, "Could not set exported file modification date for $path")
+        }.getOrDefault(false)
+
+        val scannedUri = withTimeoutOrNull(15_000L) {
+            suspendCancellableCoroutine<Uri?> { continuation ->
+                MediaScannerConnection.scanFile(
+                    context,
+                    arrayOf(path),
+                    arrayOf(mimeType),
+                ) { _, scanned ->
+                    if (continuation.isActive) continuation.resume(scanned)
+                }
+            }
+        }
+
+        val indexedUri = scannedUri ?: resolveMediaStoreUri(uri)
+        val rowUpdated = indexedUri?.let { itemUri ->
             runCatching {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
-                    put(MediaStore.MediaColumns.DATE_MODIFIED, timestamp / 1000L)
                 }
-                resolver.update(itemUri, values, null, null) > 0
+                context.contentResolver.update(itemUri, values, null, null) > 0
             }.onFailure { error ->
                 Timber.w(error, "Could not update MediaStore capture date for $itemUri")
             }.getOrDefault(false)
         } ?: false
+
+        Timber.i(
+            "MOMENT_EXPORT_DATE_RESULT uri=$uri path=$path pathUpdated=$pathUpdated " +
+                "scannedUri=${scannedUri ?: "<null>"} rowUpdated=$rowUpdated timestamp=$timestamp",
+        )
         return pathUpdated || rowUpdated
     }
 
@@ -730,11 +765,31 @@ class IO @Inject constructor(
         val documentPath = when {
             documentId?.startsWith("raw:") == true ->
                 documentId.removePrefix("raw:")
-            documentId?.startsWith("primary:") == true ->
-                File(
-                    Environment.getExternalStorageDirectory(),
-                    documentId.substringAfter("primary:"),
-                ).path
+            documentId?.contains(':') == true -> {
+                val volumeName = documentId.substringBefore(':')
+                val relativePath = documentId.substringAfter(':')
+                val storageRoot = if (volumeName.equals("primary", ignoreCase = true)) {
+                    Environment.getExternalStorageDirectory()
+                } else {
+                    // SAF document IDs use the removable volume UUID (for example, XXXX-XXXX).
+                    // Resolve it from the app's public external-files mount without assuming
+                    // that every export destination lives on primary/emulated storage.
+                    context.getExternalFilesDirs(null)
+                        .filterNotNull()
+                        .firstNotNullOfOrNull { appExternalDirectory ->
+                            val appPath = appExternalDirectory.absolutePath
+                            val marker = "${File.separator}Android${File.separator}data"
+                            val markerIndex = appPath.indexOf(marker)
+                            if (markerIndex <= 0) {
+                                null
+                            } else {
+                                File(appPath.substring(0, markerIndex))
+                                    .takeIf { it.name.equals(volumeName, ignoreCase = true) }
+                            }
+                        }
+                }
+                storageRoot?.let { File(it, relativePath).path }
+            }
             else -> null
         }
         documentPath?.takeIf(::isSharedMediaPath)?.let { return it }
