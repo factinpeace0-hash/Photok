@@ -207,17 +207,24 @@ class ImportViewModel @Inject constructor(
         // Wait for Android's delete confirmation only for items whose encrypted vault copies
         // and Room rows have already been committed.
         val sourceUris = pendingSourceDeletes.toList()
+        Timber.i(
+            "MOMENT_IMPORT_POST_PROCESS pendingSourceDeletes=${sourceUris.size} " +
+                "recordedDiagnostics=${sourceDeletionDiagnostics.size}",
+        )
         if (sourceUris.isNotEmpty()) {
             val completion = CompletableDeferred<Boolean>()
             sourceDeleteCompletion = completion
             sourceDeleteCompletionReason = null
             val queued = _sourceDeleteRequests.trySend(sourceUris.distinct())
             val deletionSucceeded = queued.isSuccess && completion.await()
-            val failureReason = when {
-                !queued.isSuccess -> "The app could not dispatch the system delete request."
-                !deletionSucceeded -> sourceDeleteCompletionReason
+            val failureReason = if (!deletionSucceeded) {
+                val directReasons = sourceUris.mapNotNull { sourceDeletionDiagnostics[it]?.reason }
+                    .distinct()
+                val platformReason = sourceDeleteCompletionReason
                     ?: "Android denied the delete request or the source item could not be removed."
-                else -> null
+                (directReasons + platformReason).distinct().joinToString(" ")
+            } else {
+                null
             }
             sourceUris.forEach { sourceUri ->
                 sourceDeletionDiagnostics[sourceUri] = SourceDeletionDiagnostic(
