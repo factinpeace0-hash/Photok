@@ -490,13 +490,4 @@
     <string name="quick_preview_unhide">إظهار</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">إلغاء تحديد الكل</string>
     <string name="share_waiting_for_unlock">بانتظار إلغاء القفل</string>
-
-    <!-- Album collections -->
-    <string name="gallery_albums_more">المزيد من الألبومات</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others">أخرى</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_count">%1$d ألبومات</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_others">نقل إلى أخرى</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_main">نقل إلى الألبومات</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_create_button">ألبوم</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_empty">لا توجد ألبومات في أخرى بعد</string> <!-- TODO: machine translated; review -->
 </resources>

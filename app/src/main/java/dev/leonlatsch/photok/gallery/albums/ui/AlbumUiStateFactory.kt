@@ -28,38 +28,18 @@ class AlbumUiStateFactory @Inject constructor() {
         albums: List<Album>,
         showCreateDialog: Boolean,
         displayMode: DisplayMode,
-        albumOrder: List<String> = emptyList(),
-        otherAlbumIds: Set<String> = emptySet(),
     ): AlbumsUiState {
         if (albums.isEmpty()) {
             return AlbumsUiState.Empty(showCreateDialog)
         }
 
-        val orderIndex = albumOrder
-            .distinct()
-            .withIndex()
-            .associate { (index, uuid) -> uuid to index }
-
-        val favourite = albums.filter { it.uuid == SpecialAlbums.FAVOURITES_UUID }
-        val regular = albums
-            .filterNot { it.uuid == SpecialAlbums.FAVOURITES_UUID }
-            .sortedWith(
-                compareBy<Album> { orderIndex[it.uuid] ?: Int.MAX_VALUE }
-                    .thenByDescending { it.modifiedAt }
-            )
-
-        val others = regular.filter { it.uuid in otherAlbumIds }
-        val visible = regular.filterNot { it.uuid in otherAlbumIds }
-        val favouriteItems = favourite.map { it.toUi() }
-        val visibleItems = visible.map { it.toUi() }
-        val otherItems = others.map { it.toUi() }
-
         return AlbumsUiState.Content(
-            featuredAlbums = (favouriteItems + visibleItems.take(5)),
-            moreAlbums = visibleItems.drop(5),
-            othersAlbums = otherItems,
-            allRegularAlbums = regular.map { it.toUi() },
-            othersPreviewCovers = otherItems.mapNotNull { it.albumCover }.take(4),
+            albums = albums
+                .sortedWith(
+                    compareByDescending<Album> { it.uuid == SpecialAlbums.FAVOURITES_UUID }
+                        .thenByDescending { it.modifiedAt }
+                )
+                .map { album -> album.toUi() },
             showCreateDialog = showCreateDialog,
             displayMode = displayMode,
         )
