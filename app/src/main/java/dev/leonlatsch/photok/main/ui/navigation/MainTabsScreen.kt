@@ -578,7 +578,39 @@ private fun resolveMediaStoreUri(context: Context, sourceUri: Uri): Uri? {
             if (typedCollection != null) {
                 return ContentUris.withAppendedId(typedCollection, fileId)
             }
-            Timber.w("Could not map Files item URI to a typed image/video item; MIME type was null: $sourceUri")
+
+            val typedCandidates = listOf(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+            )
+            typedCandidates.forEach { collection ->
+                val candidate = ContentUris.withAppendedId(collection, fileId)
+                val candidateMime = runCatching {
+                    resolver.getType(candidate) ?: resolver.query(
+                        candidate,
+                        arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                        if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                    }
+                }.onFailure { error ->
+                    Timber.w(error, "Could not probe typed MediaStore URI $candidate")
+                }.getOrNull()
+                val matchesCollection = when (collection) {
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("image/") == true
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("video/") == true
+                    else -> false
+                }
+                Timber.i(
+                    "MOMENT_IMPORT_DELETE_TYPED_URI_PROBE sourceUri=$sourceUri " +
+                        "candidate=$candidate mimeType=${candidateMime ?: "<null>"} matched=$matchesCollection",
+                )
+                if (matchesCollection) return candidate
+            }
+            Timber.w("No typed MediaStore image/video row could be resolved for Files URI: $sourceUri")
             return null
         }
 
