@@ -61,6 +61,7 @@ fun AlbumPhotoRef.toBackup(): AlbumPhotoRefBackup =
         photoUUID = photoUUID,
         linkedAt = linkedAt,
         pinned = pinned,
+        isSourceAlbum = isSourceAlbum,
     )
 
 fun AlbumPhotoRefBackup.toDomain(): AlbumPhotoRef =
@@ -69,4 +70,5 @@ fun AlbumPhotoRefBackup.toDomain(): AlbumPhotoRef =
         photoUUID = photoUUID,
         linkedAt = linkedAt,
         pinned = pinned,
+        isSourceAlbum = isSourceAlbum,
     )

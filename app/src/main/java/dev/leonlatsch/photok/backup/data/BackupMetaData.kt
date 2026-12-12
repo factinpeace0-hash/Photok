@@ -148,4 +148,5 @@ data class AlbumPhotoRefBackup(
     val photoUUID: String,
     val linkedAt: Long,
     val pinned: Boolean = false,
+    val isSourceAlbum: Boolean = false,
 )

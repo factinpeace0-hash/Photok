@@ -159,14 +159,14 @@ class ImportViewModel @Inject constructor(
             // Album organization is best-effort and must not report import failure.
             imported = true
             runCatching {
+                sourceAlbumName?.let { sourceName ->
+                    val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
+                    albumRepository.linkAsSource(listOf(photoUUID), sourceAlbum.uuid)
+                }
+
                 albumUUID
                     ?.takeUnless { it == SpecialAlbums.FAVOURITES_UUID }
                     ?.let { albumRepository.link(listOf(photoUUID), it) }
-
-                sourceAlbumName?.let { sourceName ->
-                    val sourceAlbum = albumRepository.getOrCreateAlbumByName(sourceName)
-                    albumRepository.link(listOf(photoUUID), sourceAlbum.uuid)
-                }
             }.onFailure { Timber.e(it, "Media imported but album organization failed for $item") }
         } catch (cancelled: CancellationException) {
             throw cancelled

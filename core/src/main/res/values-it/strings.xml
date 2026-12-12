@@ -491,4 +491,13 @@
     <string name="quick_preview_unhide">Mostra</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">Deseleziona tutto</string>
     <string name="share_waiting_for_unlock">In attesa di sblocco</string>
+
+    <!-- Album collections -->
+    <string name="gallery_albums_more">Altri album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others">Altri</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_count">%1$d album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_others">Sposta in Altri</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_move_to_main">Sposta in Album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_create_button">Album</string> <!-- TODO: machine translated; review -->
+    <string name="gallery_albums_others_empty">Nessun album in Altri per ora</string> <!-- TODO: machine translated; review -->
 </resources>

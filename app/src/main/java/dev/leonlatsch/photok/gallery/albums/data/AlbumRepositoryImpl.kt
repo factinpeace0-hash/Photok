@@ -122,6 +122,10 @@ class AlbumRepositoryImpl @Inject constructor(
         albumDao.link(photoUUIDs, albumUUID)
     }
 
+    override suspend fun linkAsSource(photoUUIDs: List<String>, albumUUID: String) = withContext(IO) {
+        albumDao.linkAsSource(photoUUIDs, albumUUID)
+    }
+
     override suspend fun link(ref: AlbumPhotoRef) = withContext(IO) {
         albumDao.insert(ref.toData())
     }

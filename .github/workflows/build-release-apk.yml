@@ -140,3 +140,11 @@ jobs:
             app/build/outputs/apk/foss/release/*.apk.sha256
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload generated Room migration schema
+        uses: actions/upload-artifact@v4
+        with:
+          name: moment-room-schema
+          path: core/schemas/dev.leonlatsch.photok.model.database.PhotokDatabase/8.json
+          if-no-files-found: error
+          retention-days: 7

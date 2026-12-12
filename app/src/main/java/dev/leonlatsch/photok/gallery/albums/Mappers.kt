@@ -65,6 +65,7 @@ fun AlbumPhotoCrossRefTable.toDomain(): AlbumPhotoRef =
         photoUUID = photoUUID,
         linkedAt = linkedAt,
         pinned = pinned,
+        isSourceAlbum = isSourceAlbum,
     )
 
 fun AlbumPhotoRef.toData(): AlbumPhotoCrossRefTable =
@@ -73,4 +74,5 @@ fun AlbumPhotoRef.toData(): AlbumPhotoCrossRefTable =
         photoUUID = photoUUID,
         linkedAt = linkedAt,
         pinned = pinned,
+        isSourceAlbum = isSourceAlbum,
     )

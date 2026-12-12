@@ -93,6 +93,21 @@ abstract class AlbumDao {
     @Query("INSERT OR IGNORE INTO album_photos_cross_ref (album_uuid, photo_uuid, linked_at) VALUES (:albumId, :photoId, :linkedAt)")
     protected abstract suspend fun internalLink(photoId: String, albumId: String, linkedAt: Long)
 
+    @Query("UPDATE album_photos_cross_ref SET is_source_album = 0 WHERE photo_uuid IN (:photoUUIDs)")
+    protected abstract suspend fun clearSourceAlbumLinks(photoUUIDs: List<String>)
+
+    @Query("INSERT OR REPLACE INTO album_photos_cross_ref (album_uuid, photo_uuid, linked_at, pinned, is_source_album) VALUES (:albumId, :photoId, :linkedAt, 0, 1)")
+    protected abstract suspend fun internalLinkSource(photoId: String, albumId: String, linkedAt: Long)
+
+    @Query("""
+        SELECT a.name
+        FROM album a
+        INNER JOIN album_photos_cross_ref ref ON ref.album_uuid = a.album_uuid
+        WHERE ref.photo_uuid = :photoUUID AND ref.is_source_album = 1
+        LIMIT 1
+    """)
+    abstract suspend fun getSourceAlbumNameForPhoto(photoUUID: String): String?
+
     @Query("UPDATE album SET modified_at = :modifiedAt WHERE album_uuid = :uuid")
     abstract suspend fun updateModifiedAt(uuid: String, modifiedAt: Long)
 
@@ -108,6 +123,17 @@ abstract class AlbumDao {
         photoUUIDs.forEach {
             link(it, albumUUID, linkedAt)
         }
+    }
+
+    @Transaction
+    open suspend fun linkAsSource(photoUUIDs: List<String>, albumUUID: String) {
+        if (photoUUIDs.isEmpty()) return
+        val linkedAt = System.currentTimeMillis()
+        clearSourceAlbumLinks(photoUUIDs)
+        photoUUIDs.forEach { photoUUID ->
+            internalLinkSource(photoUUID, albumUUID, linkedAt)
+        }
+        updateModifiedAt(albumUUID, linkedAt)
     }
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

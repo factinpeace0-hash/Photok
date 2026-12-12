@@ -25,11 +25,19 @@ sealed interface AlbumsUiState {
     data class Empty(
         override val showCreateDialog: Boolean = false,
     ) : AlbumsUiState
+
     data class Content(
-        val albums: List<AlbumItem>,
+        val featuredAlbums: List<AlbumItem>,
+        val moreAlbums: List<AlbumItem>,
+        val othersAlbums: List<AlbumItem>,
+        val allRegularAlbums: List<AlbumItem>,
+        val othersPreviewCovers: List<AlbumCover>,
         val displayMode: DisplayMode,
         override val showCreateDialog: Boolean = false,
-    ) : AlbumsUiState
+    ) : AlbumsUiState {
+        val albums: List<AlbumItem>
+            get() = featuredAlbums + moreAlbums
+    }
 }
 
 data class AlbumItem(
@@ -43,4 +51,3 @@ data class AlbumCover(
     val uuid: String,
     val type: PhotoType,
 )
-
