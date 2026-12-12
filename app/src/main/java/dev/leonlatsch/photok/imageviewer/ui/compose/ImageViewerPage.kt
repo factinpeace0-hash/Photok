@@ -141,10 +141,6 @@ import dev.leonlatsch.photok.R
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerItem
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiEvent
 import dev.leonlatsch.photok.imageviewer.ui.ImageViewerUiState
-import dev.leonlatsch.photok.ui.components.GLASS_ENABLED
-import dev.leonlatsch.photok.ui.components.LocalPhotokGlassBackdrop
-import io.github.itshedimisawi.vitro.Glass
-import io.github.itshedimisawi.vitro.glassEffect
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageRequestData
 import dev.leonlatsch.photok.transcoding.compose.model.EncryptedImageLoadPriority
 import dev.leonlatsch.photok.transcoding.compose.rememberEncryptedImagePainter
@@ -500,8 +496,6 @@ fun BoxScope.ImageViewerVideoPage(
     // Avoid Vitro's runtime glass shader on the video/TextureView composition.
     // The Mali driver trace on affected devices points into libGLES_mali; video controls
     // use the deterministic Compose-drawn optical surface below instead.
-    val viewerBackdrop = LocalPhotokGlassBackdrop.current
-    val allowVideoShaderGlass = false
     val photo = item.photo
     val videoThumbnailPainter = rememberEncryptedImagePainter(
         data = EncryptedImageRequestData.Thumbnail(
@@ -921,17 +915,10 @@ internal fun VideoTransportBar(
     onSpeedClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val viewerBackdrop = LocalPhotokGlassBackdrop.current
     Box(
         modifier = modifier
             .height(42.dp)
-            .then(
-                if (GLASS_ENABLED && allowVideoShaderGlass && viewerBackdrop != null) {
-                    Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
-                } else {
-                    Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
-                },
-            )
+            .videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
             .videoTouchSpotlight(shape = CircleShape),
     ) {
         Row(
