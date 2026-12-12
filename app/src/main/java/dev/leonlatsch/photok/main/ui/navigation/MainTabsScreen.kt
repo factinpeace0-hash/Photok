@@ -164,8 +164,8 @@ fun MainTabsScreen(homeTab: MainTab) {
                 legacyDeleteSucceeded = false
                 legacyDeleteFailureReason = legacyDeleteFailureReason
                     ?: "Android's delete permission dialog was declined."
-                // The declined item must not immediately trigger the same dialog again.
-                legacyDeleteQueue = legacyDeleteQueue?.drop(1)
+                // The item that raised this confirmation was already removed from the queue
+                // before the system intent was launched. Do not skip the next item as well.
             }
         } else {
             val approved = result.resultCode == Activity.RESULT_OK
