@@ -275,11 +275,13 @@ class ImportViewModel @Inject constructor(
                 ?: skippedItems.firstOrNull()?.reason
                 ?: diagnostics.firstOrNull { it.reason != null }?.reason
             if (!detail.isNullOrBlank()) append(" $detail")
+            val firstDiagnostic = diagnostics.firstOrNull()
+            val sourceUri = firstDiagnostic?.sourceUri ?: mutableImportProgress.value.currentUri
+            if (sourceUri != null) append(" Source URI: $sourceUri.")
             val firstAttemptedItem = diagnostics.firstOrNull {
                 it.outcome != SourceDeletionOutcome.SKIPPED
             }
             if (firstAttemptedItem != null) {
-                append(" Source URI: ${firstAttemptedItem.sourceUri}.")
                 if (firstAttemptedItem.resolvedPath != null) {
                     append(" Resolved path: ${firstAttemptedItem.resolvedPath}.")
                 } else {
@@ -294,6 +296,8 @@ class ImportViewModel @Inject constructor(
                             "Manage Media=${firstAttemptedItem.manageMedia}.",
                     )
                 }
+            } else if (firstDiagnostic?.outcome == SourceDeletionOutcome.SKIPPED) {
+                append(" Path resolution: not attempted because source deletion was skipped.")
             }
         }.also {
             Timber.i("MOMENT_IMPORT_DELETE_SUMMARY $it")
