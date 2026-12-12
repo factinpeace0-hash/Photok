@@ -19,6 +19,7 @@ package dev.leonlatsch.photok.imageviewer.ui.compose
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
@@ -148,7 +149,8 @@ internal fun ImageViewerFilmstrip(
                         hapticView.performPhotokHaptic(effect)
                         isPagerSyncActive = true
                         try {
-                            // Animate the viewer to the same centered item while the user drags.
+                            // Keep the viewer on the centered item without animating every
+                            // intermediate selection during a fast drag.
                             onScrubPage(centeredIndex)
                         } finally {
                             isPagerSyncActive = false
@@ -205,7 +207,7 @@ internal fun ImageViewerFilmstrip(
 
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(animationSpec = tween(140)),
+            enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
             exit = fadeOut(animationSpec = tween(260)),
         ) {
             Box(

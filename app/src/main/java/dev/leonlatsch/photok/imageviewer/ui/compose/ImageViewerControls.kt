@@ -204,7 +204,7 @@ fun ImageViewerControls(
             AnimatedVisibility(
                 visible = showControls && !isVideoScrubberExpanded,
                 // Visibility must not alter layout or scale: fade at the exact same position.
-                enter = fadeIn(animationSpec = tween(140)),
+                enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
                 exit = fadeOut(animationSpec = tween(220)),
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -434,7 +434,7 @@ fun ImageViewerControls(
 
             AnimatedVisibility(
                 visible = showButtons,
-                enter = fadeIn(animationSpec = tween(140)),
+                enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
                 exit = fadeOut(animationSpec = tween(260)),
                 modifier = Modifier.align(Alignment.BottomCenter),
             ) {

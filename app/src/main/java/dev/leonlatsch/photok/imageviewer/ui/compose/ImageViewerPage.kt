@@ -30,6 +30,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -815,7 +816,7 @@ fun BoxScope.ImageViewerVideoPage(
     AnimatedVisibility(
         visible = controlsVisible,
         // Fade the transport overlay only; never transform its geometry or video surface.
-        enter = fadeIn(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
         exit = fadeOut(animationSpec = tween(220)),
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -1352,7 +1353,7 @@ private fun BoxScope.TopGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
         exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.TopCenter)
 
@@ -1385,7 +1386,7 @@ private fun BoxScope.BottomGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
         exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.BottomCenter)
 
@@ -1419,7 +1420,7 @@ private fun BoxScope.BottomVideoGradient(visible: Boolean) {
 
     AnimatedVisibility(
         visible = visible,
-        enter = fadeIn(animationSpec = tween(140)),
+        enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
         exit = fadeOut(animationSpec = tween(260)),
         modifier = Modifier.align(Alignment.BottomCenter)
 

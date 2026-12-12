@@ -278,6 +278,8 @@ fun ImageViewerScreen(
         var entryTransitionCompleted by remember(photoUuid) { mutableStateOf(false) }
         var controlsReady by remember(photoUuid) { mutableStateOf(false) }
         var isFilmstripInteractionActive by remember(photoUuid) { mutableStateOf(false) }
+        var swipeControlsTemporarilyHidden by remember(photoUuid) { mutableStateOf(false) }
+        var swipeControlRestoreToken by remember(photoUuid) { mutableStateOf(0) }
         // The filmstrip drives the pager too, but that navigation must not be mistaken
         // for a swipe on the media surface (which intentionally hides viewer controls).
         var filmstripNavigationTargetUuid by remember(photoUuid) { mutableStateOf<String?>(null) }
@@ -297,7 +299,17 @@ fun ImageViewerScreen(
             }
         }
 
+        // A media-surface swipe hides controls only temporarily. Re-keying this effect
+        // after another settled swipe restarts the full one-second restore window.
+        LaunchedEffect(swipeControlRestoreToken) {
+            if (swipeControlRestoreToken > 0) {
+                delay(1_000L)
+                swipeControlsTemporarilyHidden = false
+            }
+        }
+
         val controlsVisible = uiState.inputs.showControls &&
+            !swipeControlsTemporarilyHidden &&
             controlsReady &&
             !pagerState.isScrollInProgress &&
             !isFilmstripInteractionActive &&
@@ -328,8 +340,16 @@ fun ImageViewerScreen(
             if (wasSelectedFromFilmstrip) {
                 filmstripNavigationTargetUuid = null
             }
-            if (previousUuid != null && previousUuid != currentUuid && !wasSelectedFromFilmstrip) {
-                handleUiEvent(ImageViewerUiEvent.UpdateShowControls(false))
+            if (
+                previousUuid != null &&
+                previousUuid != currentUuid &&
+                !wasSelectedFromFilmstrip &&
+                !isFilmstripInteractionActive
+            ) {
+                // Keep the persisted user toggle untouched: only the swipe presentation
+                // is temporary, so manual hide/show and zoom rules retain precedence.
+                swipeControlsTemporarilyHidden = true
+                swipeControlRestoreToken += 1
             }
             previousSettledPhotoUuid = currentUuid
         }
@@ -427,8 +447,17 @@ fun ImageViewerScreen(
             }
         }
 
-        LaunchedEffect(entryTransitionCompleted, photoUuid) {
-            if (entryTransitionCompleted) controlsReady = true
+        LaunchedEffect(entryTransitionCompleted, photoUuid, currentItem?.photo?.uuid) {
+            if (entryTransitionCompleted && !controlsReady) {
+                // Attach the media backdrop first and let it produce a frame before glass
+                // consumers (viewer controls) are composed. This avoids the initial white
+                // fallback frame when the entry morph completes.
+                if (currentItem !is ImageViewerItem.Video && GLASS_ENABLED && viewerGlassBackdrop != null) {
+                    withFrameNanos { }
+                }
+                withFrameNanos { }
+                controlsReady = true
+            }
         }
 
         val animatedDragOffsetY by animateFloatAsState(
@@ -914,7 +943,10 @@ fun ImageViewerScreen(
                                 val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
                                 filmstripNavigationTargetUuid = targetUuid
                                 try {
-                                    pagerState.animateScrollToPage(index)
+                                    // Live scrubbing can report many indices per second.
+                                    // Jump to each selected page instead of stacking/cancelling
+                                    // pager animations, which can leave adjacent media in view.
+                                    pagerState.scrollToPage(index)
                                 } finally {
                                     // A cancelled gesture must not leave a stale exemption
                                     // that could suppress the next genuine media-swipe hide.
