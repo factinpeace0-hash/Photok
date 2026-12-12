@@ -37,7 +37,7 @@ data class Sort(
     }
 
     enum class Field(val value: Int, val columnName: String) {
-        ImportDate(0, Photo.COL_IMPORTED_AT),
+        ImportDate(0, "COALESCE(${Photo.COL_DATE_TAKEN}, ${Photo.COL_IMPORTED_AT})"),
         FileName(1, Photo.COL_FILENAME),
         Size(2, Photo.COL_SIZE),
         LinkedAt(3, AlbumPhotoCrossRefTable.COL_LINKED_AT),
