@@ -491,7 +491,18 @@ fun ImageViewerScreen(
             fullResolutionPhotoUuid = currentItem?.photo?.uuid
         }
 
-        LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted) {
+        // Filmstrip scrubbing can move across many pager items in a single gesture.
+        // Do not churn ExoPlayer decoders by preparing every intermediate video; the
+        // final settled item is prepared once the user's drag has ended.
+        LaunchedEffect(isFilmstripInteractionActive) {
+            if (isFilmstripInteractionActive && !playerReleased.get()) {
+                player?.pause()
+            }
+        }
+
+        LaunchedEffect(currentItem?.photo?.uuid, entryTransitionCompleted, isFilmstripInteractionActive) {
+            if (isFilmstripInteractionActive) return@LaunchedEffect
+
             val item = currentItem
             if (!playerReleased.get()) player?.pause()
             exoPlayerState.position = 0L
@@ -499,9 +510,9 @@ fun ImageViewerScreen(
             exoPlayerState.isPlaying = false
 
             if (player != null && !playerReleased.get() && entryTransitionCompleted && item is ImageViewerItem.Video) {
-                // Prepare only after the viewer is open, never during the shared-element morph.
+                // Prepare only after the viewer is open and pager navigation has settled.
                 delay(100L)
-                if (playerReleased.get()) return@LaunchedEffect
+                if (playerReleased.get() || isFilmstripInteractionActive) return@LaunchedEffect
                 player.apply {
                     setMediaItem(item.mediaItem)
                     prepare()
@@ -891,7 +902,10 @@ fun ImageViewerScreen(
                                     item = item,
                                     isCurrentItem = item.photo.uuid == currentItem?.photo?.uuid,
                                     exoPlayerState = exoPlayerState,
-                                    player = player,
+                                    // During filmstrip navigation show the encrypted thumbnail
+                                    // instead of attaching a stale player surface to an
+                                    // intermediate video page.
+                                    player = player.takeUnless { isFilmstripInteractionActive },
                                     uiState = viewerUiState,
                                     handleUiEvent = handleUiEvent,
                                     isScrubberExpanded = isVideoScrubberExpanded,
