@@ -122,14 +122,6 @@ class Config(context: Context) {
         get() = getString(GALLERY_ALBUMS_DISPLAY_MODE, GALLERY_ALBUMS_DISPLAY_MODE_DEFAULT) ?: GALLERY_ALBUMS_DISPLAY_MODE_DEFAULT
         set(value) = putString(GALLERY_ALBUMS_DISPLAY_MODE, value)
 
-    var galleryAlbumOrder: String
-        get() = getString(GALLERY_ALBUM_ORDER, "") ?: ""
-        set(value) = putString(GALLERY_ALBUM_ORDER, value)
-
-    var galleryOtherAlbumIds: String
-        get() = getString(GALLERY_OTHER_ALBUM_IDS, "") ?: ""
-        set(value) = putString(GALLERY_OTHER_ALBUM_IDS, value)
-
     /**
      * Determines if screenshots should be allowed.
      */
@@ -340,8 +332,6 @@ class Config(context: Context) {
 
         const val GALLERY_ALBUMS_DISPLAY_MODE = "gallery^albumsDisplayMode"
         const val GALLERY_ALBUMS_DISPLAY_MODE_DEFAULT = "grid"
-        const val GALLERY_ALBUM_ORDER = "gallery^albumOrder"
-        const val GALLERY_OTHER_ALBUM_IDS = "gallery^otherAlbumIds"
 
         const val SECURITY_ALLOW_SCREENSHOTS = "security^allowScreenshots"
         const val SECURITY_ALLOW_SCREENSHOTS_DEFAULT = false
