@@ -16,7 +16,17 @@
 
 package dev.leonlatsch.photok.main.ui.navigation
 
+import android.app.Activity
+import android.app.RecoverableSecurityException
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.MediaStore
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.documentfile.provider.DocumentFile
 import androidx.activity.compose.LocalActivity
 import androidx.fragment.app.FragmentActivity
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -104,6 +114,7 @@ import io.github.itshedimisawi.vitro.GlassBackdrop
 import io.github.itshedimisawi.vitro.rememberGlassBackdrop
 import io.github.itshedimisawi.vitro.glassBackdrop
 import kotlinx.coroutines.flow.MutableSharedFlow
+import timber.log.Timber
 
 private val RoutesWithMenu = listOfNotNull(
     AppRoute.Gallery,
@@ -135,10 +146,116 @@ fun MainTabsScreen(homeTab: MainTab) {
     val importProgress by importViewModel.importProgress.collectAsStateWithLifecycle()
     val appContext = LocalContext.current.applicationContext
 
+    var pendingNonMediaDeletionSucceeded by remember { mutableStateOf(true) }
+    var legacyDeleteQueue by remember { mutableStateOf<List<Uri>?>(null) }
+    var legacyDeleteAwaitingConfirmation by remember { mutableStateOf(false) }
+    var legacyDeleteSucceeded by remember { mutableStateOf(true) }
+
+    val sourceDeleteLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartIntentSenderForResult(),
+    ) { result ->
+        if (legacyDeleteAwaitingConfirmation) {
+            legacyDeleteAwaitingConfirmation = false
+            if (result.resultCode != Activity.RESULT_OK) {
+                legacyDeleteSucceeded = false
+            }
+        } else {
+            importViewModel.completeSourceDelete(
+                result.resultCode == Activity.RESULT_OK && pendingNonMediaDeletionSucceeded,
+            )
+            pendingNonMediaDeletionSucceeded = true
+        }
+    }
+
     LaunchedEffect(importViewModel, hostActivity) {
         importViewModel.reviewTrigger.collect {
             importViewModel.requestImportReview(hostActivity)
         }
+    }
+
+    // The Compose import path uses the same deferred source-delete flow as the legacy process
+    // dialog. Without this collector, ImportViewModel.postProcess() waits forever and the
+    // progress overlay never reaches its completed state.
+    LaunchedEffect(importViewModel, appContext) {
+        importViewModel.sourceDeleteRequests.collect { sourceUris ->
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val mediaStoreUris = LinkedHashSet<Uri>()
+                var otherUrisSucceeded = true
+
+                sourceUris.distinct().forEach { sourceUri ->
+                    val mediaStoreUri = resolveMediaStoreUri(appContext, sourceUri)
+                    if (mediaStoreUri != null) {
+                        mediaStoreUris += mediaStoreUri
+                    } else if (!deleteDocumentUri(appContext, sourceUri)) {
+                        otherUrisSucceeded = false
+                    }
+                }
+
+                if (mediaStoreUris.isEmpty()) {
+                    importViewModel.completeSourceDelete(otherUrisSucceeded)
+                } else {
+                    pendingNonMediaDeletionSucceeded = otherUrisSucceeded
+                    runCatching {
+                        val request = MediaStore.createDeleteRequest(
+                            appContext.contentResolver,
+                            mediaStoreUris.toList(),
+                        )
+                        sourceDeleteLauncher.launch(
+                            IntentSenderRequest.Builder(request.intentSender).build(),
+                        )
+                    }.onFailure { error ->
+                        pendingNonMediaDeletionSucceeded = true
+                        Timber.e(error, "Could not launch the system delete request for imported media")
+                        importViewModel.completeSourceDelete(false)
+                    }
+                }
+            } else {
+                legacyDeleteSucceeded = true
+                legacyDeleteQueue = sourceUris.distinct()
+            }
+        }
+    }
+
+    // Android 9/10 can surface RecoverableSecurityException for a MediaStore delete. Keep the
+    // remaining URIs and resume this queue after the system consent activity returns.
+    LaunchedEffect(legacyDeleteQueue, legacyDeleteAwaitingConfirmation) {
+        val sourceUris = legacyDeleteQueue ?: return@LaunchedEffect
+        if (legacyDeleteAwaitingConfirmation) return@LaunchedEffect
+
+        val resolver = appContext.contentResolver
+        for (index in sourceUris.indices) {
+            val sourceUri = sourceUris[index]
+            try {
+                val deleted = if (sourceUri.authority == MediaStore.AUTHORITY) {
+                    resolver.delete(sourceUri, null, null) > 0
+                } else {
+                    DocumentFile.fromSingleUri(appContext, sourceUri)?.delete() == true
+                }
+                if (!deleted) legacyDeleteSucceeded = false
+            } catch (recoverable: RecoverableSecurityException) {
+                legacyDeleteQueue = sourceUris.drop(index + 1)
+                legacyDeleteAwaitingConfirmation = true
+                runCatching {
+                    sourceDeleteLauncher.launch(
+                        IntentSenderRequest.Builder(
+                            recoverable.userAction.actionIntent.intentSender,
+                        ).build(),
+                    )
+                }.onFailure { error ->
+                    Timber.w(error, "Could not launch legacy imported-media deletion consent")
+                    legacyDeleteSucceeded = false
+                    legacyDeleteAwaitingConfirmation = false
+                }
+                return@LaunchedEffect
+            } catch (error: Exception) {
+                legacyDeleteSucceeded = false
+                Timber.w(error, "Could not delete imported source $sourceUri")
+            }
+        }
+
+        legacyDeleteQueue = null
+        importViewModel.completeSourceDelete(legacyDeleteSucceeded)
+        legacyDeleteSucceeded = true
     }
 
     LaunchedEffect(appContext) {
@@ -371,6 +488,28 @@ fun MainTabsScreen(homeTab: MainTab) {
     }
 }
 
+
+private fun resolveMediaStoreUri(context: Context, sourceUri: Uri): Uri? {
+    if (sourceUri.scheme != "content") return null
+    if (sourceUri.authority == MediaStore.AUTHORITY) return sourceUri
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+
+    return runCatching {
+        MediaStore.getMediaUri(context, sourceUri)
+    }.onFailure { error ->
+        Timber.d(error, "Could not map source document URI to MediaStore: $sourceUri")
+    }.getOrNull()
+}
+
+private fun deleteDocumentUri(context: Context, sourceUri: Uri): Boolean = runCatching {
+    if (sourceUri.authority == MediaStore.AUTHORITY) {
+        context.contentResolver.delete(sourceUri, null, null) > 0
+    } else {
+        DocumentFile.fromSingleUri(context, sourceUri)?.delete() == true
+    }
+}.onFailure { error ->
+    Timber.w(error, "Could not delete non-MediaStore imported source: $sourceUri")
+}.getOrDefault(false)
 
 private fun tabEntry(tab: MainTab, key: NavKey, backdrop: GlassBackdrop?): NavEntry<NavKey> {
     val entry = tabEntryProvider(key)
