@@ -765,11 +765,31 @@ class IO @Inject constructor(
         val documentPath = when {
             documentId?.startsWith("raw:") == true ->
                 documentId.removePrefix("raw:")
-            documentId?.startsWith("primary:") == true ->
-                File(
-                    Environment.getExternalStorageDirectory(),
-                    documentId.substringAfter("primary:"),
-                ).path
+            documentId?.contains(':') == true -> {
+                val volumeName = documentId.substringBefore(':')
+                val relativePath = documentId.substringAfter(':')
+                val storageRoot = if (volumeName.equals("primary", ignoreCase = true)) {
+                    Environment.getExternalStorageDirectory()
+                } else {
+                    // SAF document IDs use the removable volume UUID (for example, XXXX-XXXX).
+                    // Resolve it from the app's public external-files mount without assuming
+                    // that every export destination lives on primary/emulated storage.
+                    context.getExternalFilesDirs(null)
+                        .filterNotNull()
+                        .firstNotNullOfOrNull { appExternalDirectory ->
+                            val appPath = appExternalDirectory.absolutePath
+                            val marker = "${File.separator}Android${File.separator}data"
+                            val markerIndex = appPath.indexOf(marker)
+                            if (markerIndex <= 0) {
+                                null
+                            } else {
+                                File(appPath.substring(0, markerIndex))
+                                    .takeIf { it.name.equals(volumeName, ignoreCase = true) }
+                            }
+                        }
+                }
+                storageRoot?.let { File(it, relativePath).path }
+            }
             else -> null
         }
         documentPath?.takeIf(::isSharedMediaPath)?.let { return it }
