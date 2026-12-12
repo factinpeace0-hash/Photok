@@ -17,6 +17,7 @@
 package dev.leonlatsch.photok.io
 
 import android.content.ContentResolver
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.media.MediaScannerConnection
@@ -387,7 +388,37 @@ class IO @Inject constructor(
 
     private fun resolveRealPath(sourceUri: Uri, mediaStoreUri: Uri?): String? {
         val resolver = context.contentResolver
-        val candidates = listOfNotNull(mediaStoreUri, sourceUri).distinct()
+        val documentId = if (DocumentsContract.isDocumentUri(context, sourceUri)) {
+            runCatching { DocumentsContract.getDocumentId(sourceUri) }.getOrNull()
+        } else {
+            null
+        }
+
+        // Some custom pickers return MediaStore.Files item URIs (/external/file/<id>).
+        // Query the corresponding image/video item URIs too, because OEM providers can expose
+        // DATA on the typed collection even when the Files collection omits it.
+        val candidates = LinkedHashSet<Uri>().apply {
+            mediaStoreUri?.let(::add)
+            add(sourceUri)
+
+            if (sourceUri.authority == MediaStore.AUTHORITY) {
+                sourceUri.lastPathSegment?.toLongOrNull()?.let { mediaId ->
+                    add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, mediaId))
+                    add(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, mediaId))
+                }
+            }
+
+            val documentParts = documentId?.split(':', limit = 2)
+            val documentMediaId = documentParts?.getOrNull(1)?.toLongOrNull()
+            when (documentParts?.firstOrNull()) {
+                "image" -> documentMediaId?.let {
+                    add(ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, it))
+                }
+                "video" -> documentMediaId?.let {
+                    add(ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, it))
+                }
+            }
+        }
 
         candidates.forEach { candidate ->
             val path = runCatching {
@@ -408,24 +439,17 @@ class IO @Inject constructor(
             path?.takeIf(::isSharedMediaPath)?.let { return it }
         }
 
-        if (DocumentsContract.isDocumentUri(context, sourceUri)) {
-            val documentId = runCatching {
-                DocumentsContract.getDocumentId(sourceUri)
-            }.getOrNull()
-
-            val documentPath = when {
-                documentId?.startsWith("raw:") == true ->
-                    documentId.removePrefix("raw:")
-                documentId?.startsWith("primary:") == true ->
-                    File(
-                        Environment.getExternalStorageDirectory(),
-                        documentId.substringAfter("primary:"),
-                    ).path
-                else -> null
-            }
-
-            documentPath?.takeIf(::isSharedMediaPath)?.let { return it }
+        val documentPath = when {
+            documentId?.startsWith("raw:") == true ->
+                documentId.removePrefix("raw:")
+            documentId?.startsWith("primary:") == true ->
+                File(
+                    Environment.getExternalStorageDirectory(),
+                    documentId.substringAfter("primary:"),
+                ).path
+            else -> null
         }
+        documentPath?.takeIf(::isSharedMediaPath)?.let { return it }
 
         return sourceUri.path?.takeIf {
             sourceUri.scheme == "file" && isSharedMediaPath(it)
