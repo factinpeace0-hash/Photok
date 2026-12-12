@@ -123,6 +123,13 @@ class Config(context: Context) {
         set(value) = putString(GALLERY_ALBUMS_DISPLAY_MODE, value)
 
     /**
+     * User-defined album ordering. Stored as comma-separated album UUIDs.
+     */
+    var galleryAlbumOrder: String
+        get() = getString(GALLERY_ALBUM_ORDER, "") ?: ""
+        set(value) = putString(GALLERY_ALBUM_ORDER, value)
+
+    /**
      * Determines if screenshots should be allowed.
      */
     var securityAllowScreenshots: Boolean
@@ -332,6 +339,7 @@ class Config(context: Context) {
 
         const val GALLERY_ALBUMS_DISPLAY_MODE = "gallery^albumsDisplayMode"
         const val GALLERY_ALBUMS_DISPLAY_MODE_DEFAULT = "grid"
+        const val GALLERY_ALBUM_ORDER = "gallery^albumOrder"
 
         const val SECURITY_ALLOW_SCREENSHOTS = "security^allowScreenshots"
         const val SECURITY_ALLOW_SCREENSHOTS_DEFAULT = false
