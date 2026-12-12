@@ -24,6 +24,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.BaseColumns
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
@@ -405,7 +406,7 @@ class IO @Inject constructor(
                         val rowStillExists = runCatching {
                             resolver.query(
                                 cleanupMediaStoreUri,
-                                arrayOf(MediaStore.MediaColumns._ID),
+                                arrayOf(BaseColumns._ID),
                                 null,
                                 null,
                                 null,
