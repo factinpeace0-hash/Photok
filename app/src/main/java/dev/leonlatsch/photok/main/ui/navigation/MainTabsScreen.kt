@@ -208,7 +208,11 @@ fun MainTabsScreen(homeTab: MainTab) {
                     if (mediaStoreUri != null) {
                         mediaStoreUris += mediaStoreUri
                     } else if (!deleteDocumentUri(appContext, sourceUri)) {
-                        otherUriFailures += "Could not delete non-MediaStore URI $sourceUri."
+                        otherUriFailures += if (sourceUri.authority == MediaStore.AUTHORITY) {
+                            "Could not resolve a typed MediaStore image/video item URI or delete the Files URI directly: $sourceUri."
+                        } else {
+                            "Could not delete non-MediaStore URI $sourceUri."
+                        }
                     }
                 }
 
