@@ -59,8 +59,8 @@ internal fun ContentResolver.readOriginalMediaDate(uri: Uri, type: PhotoType): L
 
     // Some providers expose DATE_TAKEN even when the embedded metadata is absent.
     return runCatching {
-        query(uri, arrayOf(MediaStore.Images.ImageColumns.DATE_TAKEN), null, null, null)?.use { cursor ->
-            val column = cursor.getColumnIndex(MediaStore.Images.ImageColumns.DATE_TAKEN)
+        query(uri, arrayOf(MediaStore.MediaColumns.DATE_TAKEN), null, null, null)?.use { cursor ->
+            val column = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_TAKEN)
             if (column >= 0 && cursor.moveToFirst()) cursor.getLong(column).takeIf { it > 0L } else null
         }
     }.onFailure { Timber.d(it, "Could not query provider capture date for $uri") }.getOrNull()
