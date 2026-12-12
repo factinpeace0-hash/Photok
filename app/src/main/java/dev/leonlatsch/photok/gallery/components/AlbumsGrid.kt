@@ -105,8 +105,8 @@ fun AlbumsGrid(
                     },
                     onDrag = { change, _ ->
                         when {
-                            change.position.y < 72f -> scope.launch { gridState.scrollBy(-20f) }
-                            change.position.y > size.height - 72f -> scope.launch { gridState.scrollBy(20f) }
+                            change.position.y < 72f -> scope.launch { gridState.scroll { scrollBy(-20f) } }
+                            change.position.y > size.height - 72f -> scope.launch { gridState.scroll { scrollBy(20f) } }
                         }
                         val sourceId = draggedAlbumId ?: return@detectDragGesturesAfterLongPress
                         val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
