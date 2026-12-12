@@ -424,8 +424,9 @@ class PhotoRepository @Inject constructor(
                 }
             }
 
-            val captureTimestamp = (photo.dateTaken ?: photo.lastModified ?: photo.importedAt)
-                .takeIf { it > 0L }
+            val captureTimestamp = photo.dateTaken?.takeIf { it > 0L }
+                ?: photo.lastModified?.takeIf { it > 0L }
+                ?: photo.importedAt.takeIf { it > 0L }
             if (captureTimestamp != null &&
                 !io.setExportedMediaDate(destinationUri, captureTimestamp, photo.type.mimeType)
             ) {
