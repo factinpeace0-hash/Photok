@@ -23,7 +23,6 @@ import kotlinx.coroutines.Dispatchers
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.DisplayMode
-import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.gallery.albums.ui.compose.AlbumsUiState
 import dev.leonlatsch.photok.gallery.albums.ui.navigation.AlbumsNavigationEvent
 import dev.leonlatsch.photok.settings.data.Config
@@ -69,32 +68,12 @@ class AlbumsViewModel @Inject constructor(
         albumsRepositoryImpl.observeAllAlbumsWithPhotos(),
         config.valuesFlow,
     ) { albums, configValues ->
-        Triple(
-            albums,
-            DisplayMode.fromConfigValue(
-                configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
-            ),
-            configValues,
+        albums to DisplayMode.fromConfigValue(
+            configValues[Config.GALLERY_ALBUMS_DISPLAY_MODE] as? String
         )
-    }.map { (albums, displayMode, configValues) ->
-        val albumOrder = (configValues[Config.GALLERY_ALBUM_ORDER] as? String)
-            .orEmpty()
-            .split('|')
-            .filter(String::isNotBlank)
-        val otherAlbumIds = (configValues[Config.GALLERY_OTHER_ALBUM_IDS] as? String)
-            .orEmpty()
-            .split('|')
-            .filter(String::isNotBlank)
-            .toSet()
-
+    }.map { (albums, displayMode) ->
         withContext(Dispatchers.Default) {
-            albumUiStateFactory.create(
-                albums = albums,
-                showCreateDialog = false,
-                displayMode = displayMode,
-                albumOrder = albumOrder,
-                otherAlbumIds = otherAlbumIds,
-            )
+            albumUiStateFactory.create(albums, false, displayMode)
         }
     }
 
@@ -119,29 +98,10 @@ class AlbumsViewModel @Inject constructor(
                 config.galleryAlbumsDisplayMode = event.displayMode.configValue
             }
             is AlbumsUiEvent.OpenAlbum -> navEventChannel.trySend(
-                AlbumsNavigationEvent.OpenAlbumDetail(event.uuid)
+                AlbumsNavigationEvent.OpenAlbumDetail(
+                    event.uuid
+                )
             )
-            is AlbumsUiEvent.MoveAlbumsToOthers -> {
-                val movableIds = event.albumIds
-                    .filterNot { it == SpecialAlbums.FAVOURITES_UUID }
-                val ids = config.galleryOtherAlbumIds
-                    .split('|')
-                    .filter(String::isNotBlank)
-                    .toMutableSet()
-                ids.addAll(movableIds)
-                config.galleryOtherAlbumIds = ids.joinToString("|")
-            }
-            is AlbumsUiEvent.MoveAlbumsToMain -> {
-                val selected = event.albumIds.toSet()
-                config.galleryOtherAlbumIds = config.galleryOtherAlbumIds
-                    .split('|')
-                    .filter { it.isNotBlank() && it !in selected }
-                    .distinct()
-                    .joinToString("|")
-            }
-            is AlbumsUiEvent.ReorderAlbums -> {
-                config.galleryAlbumOrder = event.albumIds.distinct().joinToString("|")
-            }
         }
     }
 }
