@@ -396,7 +396,12 @@ class IO @Inject constructor(
                             mediaStoreUri = mediaStoreUri,
                             resolvedPath = resolvedPath,
                             reason = null,
-                        )
+                        ).also { result ->
+                            Timber.i(
+                                "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                                    "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=true reason=<none>",
+                            )
+                        }
                     }
                     directDeleteFailure = "File was removed, but MediaStore index cleanup failed."
                 } else {
@@ -426,7 +431,12 @@ class IO @Inject constructor(
                         mediaStoreUri = canonicalMediaStoreUri,
                         resolvedPath = resolvedPath,
                         reason = null,
-                    )
+                    ).also { result ->
+                        Timber.i(
+                            "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                                "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=true reason=<none>",
+                        )
+                    }
                 }
                 val error = directMediaStoreDelete.exceptionOrNull()
                 val reason = buildString {
