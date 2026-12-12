@@ -238,9 +238,9 @@ fun MainTabsScreen(homeTab: MainTab) {
                 }
                 if (!deleted) legacyDeleteSucceeded = false
             } catch (recoverable: RecoverableSecurityException) {
-                // Keep the item that raised the recoverable exception at the head of the queue.
-                // Approval retries it; denial advances past it in the result callback above.
-                legacyDeleteQueue = sourceUris.drop(index)
+                // The system intent handles this item itself. Continue with the remaining items
+                // after the result; a denied request is marked as a deletion failure.
+                legacyDeleteQueue = sourceUris.drop(index + 1)
                 legacyDeleteAwaitingConfirmation = true
                 runCatching {
                     sourceDeleteLauncher.launch(
