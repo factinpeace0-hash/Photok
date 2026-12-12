@@ -351,6 +351,7 @@ class IO @Inject constructor(
             runCatching {
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
+                    put(MediaStore.MediaColumns.DATE_MODIFIED, timestamp / 1000L)
                 }
                 context.contentResolver.update(itemUri, values, null, null) > 0
             }.onFailure { error ->
