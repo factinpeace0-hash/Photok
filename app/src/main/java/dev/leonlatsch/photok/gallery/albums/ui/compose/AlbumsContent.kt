@@ -48,6 +48,7 @@ fun AlbumsContent(
         AlbumsGridOrList(
         albums = content.albums,
         onAlbumClicked = { handleUiEvent(AlbumsUiEvent.OpenAlbum(it)) },
+        onAlbumOrderChanged = { handleUiEvent(AlbumsUiEvent.SaveAlbumOrder(it)) },
         displayMode = content.displayMode,
         contentPadding = contentPadding,
         gridState = gridState,
@@ -62,6 +63,7 @@ fun AlbumsContent(
 fun AlbumsGridOrList(
     albums: List<AlbumItem>,
     onAlbumClicked: (String) -> Unit,
+    onAlbumOrderChanged: (List<String>) -> Unit = {},
     displayMode: DisplayMode,
     contentPadding: PaddingValues = PaddingValues(),
     gridState: LazyGridState = rememberLazyGridState(),
@@ -75,6 +77,7 @@ fun AlbumsGridOrList(
                 AlbumsGrid(
                     albums = albums,
                     onAlbumClicked = onAlbumClicked,
+                    onAlbumOrderChanged = onAlbumOrderChanged,
                     contentPadding = contentPadding,
                     gridState = gridState,
                     modifier = Modifier.fillMaxWidth(),

@@ -681,6 +681,12 @@ private fun GalleryDateHeader(
             modifier = Modifier.weight(1f),
         )
 
+        Text(
+            text = "($totalCount)",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.labelMedium,
+        )
+
         if (selectionModeActive) {
             GalleryDateSelectionCheckbox(
                 selectedCount = selectedCount,
