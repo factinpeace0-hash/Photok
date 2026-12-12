@@ -453,7 +453,12 @@ class IO @Inject constructor(
                     mediaStoreUri = canonicalMediaStoreUri,
                     resolvedPath = resolvedPath,
                     reason = reason,
-                )
+                ).also { result ->
+                    Timber.w(
+                        "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                            "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=false reason=${result.reason}",
+                    )
+                }
             }
 
             val documentDeleted = runCatching {
@@ -500,21 +505,21 @@ class IO @Inject constructor(
             val filesIndex = segments.indexOf("file")
             val fileId = segments.getOrNull(filesIndex + 1)?.toLongOrNull()
             if (filesIndex >= 0 && fileId != null) {
-                val mimeType = runCatching {
-                    resolver.getType(sourceUri)
-                        ?: resolver.query(
-                            sourceUri,
-                            arrayOf(MediaStore.MediaColumns.MIME_TYPE),
-                            null,
-                            null,
-                            null,
-                        )?.use { cursor ->
-                            val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
-                            if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
-                        }
+                val queriedMimeType = runCatching {
+                    resolver.query(
+                        sourceUri,
+                        arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                        if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                    }
                 }.onFailure { error ->
-                    Timber.w(error, "Could not resolve MIME type for MediaStore Files item $sourceUri")
+                    Timber.w(error, "Could not query MIME type for MediaStore Files item $sourceUri")
                 }.getOrNull()
+                val mimeType = runCatching { resolver.getType(sourceUri) }.getOrNull() ?: queriedMimeType
                 val typedCollection = when {
                     mimeType?.startsWith("image/") == true -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
                     mimeType?.startsWith("video/") == true -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
