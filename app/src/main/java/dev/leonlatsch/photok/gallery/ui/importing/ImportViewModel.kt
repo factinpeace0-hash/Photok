@@ -81,6 +81,10 @@ class ImportViewModel @Inject constructor(
 
         this.albumUUID = albumUUID
         this.importSource = importSource
+        Timber.i(
+            "MOMENT_IMPORT_START source=$importSource count=${uris.size} " +
+                "uris=${uris.joinToString()}",
+        )
         pendingSourceDeletes.clear()
         sourceDeletionDiagnostics.clear()
         sourceDeleteCompletion = null
@@ -254,10 +258,14 @@ class ImportViewModel @Inject constructor(
             it.outcome == SourceDeletionOutcome.WAITING_FOR_SYSTEM_CONFIRMATION
         }
         val summary = buildString {
-            append("Source deletion: $deletedCount deleted, ${failedItems.size} failed, ")
-            append("${skippedItems.size} skipped")
-            if (waitingCount > 0) append(", $waitingCount awaiting confirmation")
-            append(".")
+            if (diagnostics.isEmpty() && mutableImportProgress.value.failuresCount > 0) {
+                append("Source deletion was not attempted because the media import failed.")
+            } else {
+                append("Source deletion: $deletedCount deleted, ${failedItems.size} failed, ")
+                append("${skippedItems.size} skipped")
+                if (waitingCount > 0) append(", $waitingCount awaiting confirmation")
+                append(".")
+            }
             val detail = failedItems.firstOrNull()?.reason
                 ?: skippedItems.firstOrNull()?.reason
                 ?: diagnostics.firstOrNull { it.reason != null }?.reason
