@@ -55,6 +55,8 @@ data class ExternalFileDeleteResult(
     val mediaStoreUri: Uri?,
     val resolvedPath: String?,
     val reason: String?,
+    val allFilesAccess: Boolean = false,
+    val manageMedia: Boolean = false,
 )
 
 /** `PK\x05\x06`, the marker that opens a zip's end of central directory record. */
@@ -345,15 +347,17 @@ class IO @Inject constructor(
     fun deleteFileWithResult(fileUri: Uri): ExternalFileDeleteResult {
         var mediaStoreUri: Uri? = null
         var realPath: String? = null
+        var allFilesAccess = false
+        var manageMedia = false
         return try {
             val resolver = context.contentResolver
             mediaStoreUri = resolveMediaStoreUri(fileUri)
             val resolvedPath = resolveRealPath(fileUri, mediaStoreUri)
             realPath = resolvedPath
 
-            val allFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+            allFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 Environment.isExternalStorageManager()
-            val manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 MediaStore.canManageMedia(context)
             Timber.i(
                 "MOMENT_IMPORT_DELETE_TRACE sourceUri=$fileUri authority=${fileUri.authority} " +
@@ -396,6 +400,8 @@ class IO @Inject constructor(
                             mediaStoreUri = mediaStoreUri,
                             resolvedPath = resolvedPath,
                             reason = null,
+                            allFilesAccess = allFilesAccess,
+                            manageMedia = manageMedia,
                         ).also { result ->
                             Timber.i(
                                 "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
@@ -431,6 +437,8 @@ class IO @Inject constructor(
                         mediaStoreUri = canonicalMediaStoreUri,
                         resolvedPath = resolvedPath,
                         reason = null,
+                        allFilesAccess = allFilesAccess,
+                        manageMedia = manageMedia,
                     ).also { result ->
                         Timber.i(
                             "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
@@ -453,6 +461,8 @@ class IO @Inject constructor(
                     mediaStoreUri = canonicalMediaStoreUri,
                     resolvedPath = resolvedPath,
                     reason = reason,
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
                 ).also { result ->
                     Timber.w(
                         "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
@@ -465,7 +475,14 @@ class IO @Inject constructor(
                 DocumentFile.fromSingleUri(context, fileUri)?.delete() == true
             }
             if (documentDeleted.getOrDefault(false)) {
-                ExternalFileDeleteResult(true, null, realPath, null)
+                ExternalFileDeleteResult(
+                    deleted = true,
+                    mediaStoreUri = null,
+                    resolvedPath = realPath,
+                    reason = null,
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
+                )
             } else {
                 val error = documentDeleted.exceptionOrNull()
                 ExternalFileDeleteResult(
@@ -477,12 +494,21 @@ class IO @Inject constructor(
                         append(" DocumentFile.delete() did not remove the source")
                         if (error != null) append(" (${error.javaClass.simpleName}: ${error.message ?: "no detail"})")
                     },
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
                 )
             }
         } catch (e: SecurityException) {
             val reason = "SecurityException: ${e.message ?: "permission denied"}"
             Timber.w(e, "Permission denied while deleting imported source: $fileUri")
-            ExternalFileDeleteResult(false, mediaStoreUri, realPath, reason)
+            ExternalFileDeleteResult(
+                deleted = false,
+                mediaStoreUri = mediaStoreUri,
+                resolvedPath = realPath,
+                reason = reason,
+                allFilesAccess = allFilesAccess,
+                manageMedia = manageMedia,
+            )
         } catch (e: Exception) {
             val reason = "${e.javaClass.simpleName}: ${e.message ?: "unexpected deletion error"}"
             Timber.e(e, "Error deleting external file at $fileUri")
@@ -491,6 +517,7 @@ class IO @Inject constructor(
             Timber.i(
                 "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
                     "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=${result.deleted} " +
+                    "allFilesAccess=${result.allFilesAccess} manageMedia=${result.manageMedia} " +
                     "reason=${result.reason ?: "<none>"}",
             )
         }
