@@ -371,6 +371,7 @@ class IO @Inject constructor(
                 if (directDelete.getOrDefault(false)) {
                     val selection = "${MediaStore.MediaColumns.DATA}=?"
                     var mediaStoreCleanupFailed = false
+                    var mediaStoreRowsRemoved = 0
                     val mimeType = runCatching {
                         resolver.getType(fileUri) ?: mediaStoreUri?.let(resolver::getType)
                     }.getOrNull()
@@ -386,10 +387,35 @@ class IO @Inject constructor(
                     }
                     collections.forEach { collection ->
                         runCatching {
-                            resolver.delete(collection, selection, arrayOf(resolvedPath))
+                            mediaStoreRowsRemoved += resolver.delete(
+                                collection,
+                                selection,
+                                arrayOf(resolvedPath),
+                            )
                         }.onFailure { error ->
                             mediaStoreCleanupFailed = true
                             Timber.w(error, "Could not immediately remove the MediaStore row for $realPath")
+                        }
+                    }
+
+                    if (
+                        mediaStoreRowsRemoved == 0 &&
+                        mediaStoreUri != null
+                    ) {
+                        val rowStillExists = runCatching {
+                            resolver.query(
+                                mediaStoreUri,
+                                arrayOf(MediaStore.MediaColumns._ID),
+                                null,
+                                null,
+                                null,
+                            )?.use { cursor -> cursor.moveToFirst() } ?: true
+                        }.getOrDefault(true)
+                        mediaStoreCleanupFailed = rowStillExists
+                        if (rowStillExists) {
+                            Timber.w(
+                                "Physical source file was removed but the MediaStore row still exists: $mediaStoreUri",
+                            )
                         }
                     }
 
