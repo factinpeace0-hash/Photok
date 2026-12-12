@@ -54,6 +54,23 @@ import javax.inject.Inject
 import kotlin.coroutines.resume
 
 
+enum class SourceDeletionOutcome {
+    DELETED,
+    WAITING_FOR_SYSTEM_CONFIRMATION,
+    SKIPPED,
+    FAILED,
+}
+
+data class SourceDeletionDiagnostic(
+    val sourceUri: Uri,
+    val outcome: SourceDeletionOutcome,
+    val reason: String? = null,
+    val resolvedPath: String? = null,
+    val mediaStoreUri: Uri? = null,
+    val allFilesAccess: Boolean? = null,
+    val manageMedia: Boolean? = null,
+)
+
 /**
  * Repository for [Photo].
  * Uses [PhotoDao] and accesses the filesystem to read and write encrypted photos.
@@ -141,6 +158,7 @@ class PhotoRepository @Inject constructor(
         sourceUri: Uri,
         importSource: ImportSource,
         onSourceDeleteScheduled: ((Uri) -> Unit)? = null,
+        onSourceDeleteDiagnostic: ((SourceDeletionDiagnostic) -> Unit)? = null,
     ): String {
         val metaData = app.contentResolver.getMetadataFor(sourceUri)
 
@@ -164,18 +182,80 @@ class PhotoRepository @Inject constructor(
             return String.empty
         }
 
-        if (!config.deleteImportedFiles || importSource == ImportSource.Share) {
+        // The encrypted vault file and its Room row are committed before source deletion is
+        // considered. Keep the existing safety preference: never silently change a user's
+        // explicit choice to retain originals.
+        val deleteImportedFilesEnabled = config.deleteImportedFiles
+        Timber.i(
+            "MOMENT_IMPORT_DELETE_POLICY sourceUri=$sourceUri importSource=$importSource " +
+                "deleteImportedFiles=$deleteImportedFilesEnabled",
+        )
+
+        if (importSource == ImportSource.Share) {
+            onSourceDeleteDiagnostic?.invoke(
+                SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = SourceDeletionOutcome.SKIPPED,
+                    reason = "Share imports keep the original shared file.",
+                ),
+            )
+            return photo.uuid
+        }
+
+        if (!deleteImportedFilesEnabled) {
+            onSourceDeleteDiagnostic?.invoke(
+                SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = SourceDeletionOutcome.SKIPPED,
+                    reason = "Settings > Advanced > Delete imported files is OFF (preference key: advanced^deleteImportedFiles; default: false).",
+                ),
+            )
             return photo.uuid
         }
 
         // safeCreatePhoto has committed the AES-encrypted vault file and its database row.
-        // Delete the original shared-storage file now; if the provider/scoped-storage rules
-        // require consent, queue only that URI for the platform delete-request fallback.
-        val sourceDeleted = io.deleteFile(sourceUri)
-        if (!sourceDeleted && onSourceDeleteScheduled != null) {
+        // Only now attempt to remove the original shared-storage item.
+        val deletion = io.deleteFileWithResult(sourceUri)
+        if (deletion.deleted) {
+            onSourceDeleteDiagnostic?.invoke(
+                SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = SourceDeletionOutcome.DELETED,
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
+                ),
+            )
+        } else if (onSourceDeleteScheduled != null) {
+            onSourceDeleteDiagnostic?.invoke(
+                SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = SourceDeletionOutcome.WAITING_FOR_SYSTEM_CONFIRMATION,
+                    reason = deletion.reason,
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
+                ),
+            )
             onSourceDeleteScheduled(sourceUri)
-        } else if (!sourceDeleted) {
-            Timber.w("Imported ${photo.fileName}, but the original source could not be deleted: $sourceUri")
+        } else {
+            onSourceDeleteDiagnostic?.invoke(
+                SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = SourceDeletionOutcome.FAILED,
+                    reason = deletion.reason ?: "No platform deletion handler is available.",
+                    resolvedPath = deletion.resolvedPath,
+                    mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
+                ),
+            )
+            Timber.w(
+                "Imported ${photo.fileName}, but source deletion could not be scheduled: " +
+                    "${deletion.reason ?: "no deletion handler"}",
+            )
         }
         return photo.uuid
     }

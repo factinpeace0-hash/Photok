@@ -24,6 +24,7 @@ import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.BaseColumns
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
@@ -49,6 +50,15 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 private const val COPY_BUFFER_SIZE = 8192
+
+data class ExternalFileDeleteResult(
+    val deleted: Boolean,
+    val mediaStoreUri: Uri?,
+    val resolvedPath: String?,
+    val reason: String?,
+    val allFilesAccess: Boolean = false,
+    val manageMedia: Boolean = false,
+)
 
 /** `PK\x05\x06`, the marker that opens a zip's end of central directory record. */
 private val END_OF_CENTRAL_DIRECTORY_SIGNATURE = byteArrayOf(0x50, 0x4B, 0x05, 0x06)
@@ -330,26 +340,39 @@ class IO @Inject constructor(
     /**
      * Deletes an imported item from shared storage after its encrypted vault copy is committed.
      *
-     * MediaStore and picker URIs are content URIs, not filesystem paths. Resolve the actual
-     * shared-storage path from the MediaStore DATA column (or a supported DocumentsContract
-     * document ID) before ever constructing a File. If direct filesystem deletion is not
-     * permitted, the caller can request the platform's MediaStore delete confirmation.
+     * The result intentionally exposes the resolved URI/path and failure reason so the import
+     * flow can report whether deletion was skipped, performed, or handed to Android for consent.
      */
-    fun deleteFile(fileUri: Uri): Boolean {
+    fun deleteFile(fileUri: Uri): Boolean = deleteFileWithResult(fileUri).deleted
+
+    fun deleteFileWithResult(fileUri: Uri): ExternalFileDeleteResult {
+        var mediaStoreUri: Uri? = null
+        var realPath: String? = null
+        var allFilesAccess = false
+        var manageMedia = false
         return try {
             val resolver = context.contentResolver
-            val mediaStoreUri = resolveMediaStoreUri(fileUri)
-            val realPath = resolveRealPath(fileUri, mediaStoreUri)
+            mediaStoreUri = resolveMediaStoreUri(fileUri)
+            val resolvedPath = resolveRealPath(fileUri, mediaStoreUri)
+            realPath = resolvedPath
 
-            if (realPath != null) {
-                val sourceFile = File(realPath)
-                // Do not treat exists()==false as proof that the file is gone: scoped storage can
-                // hide files from File APIs. Only a successful delete() confirms physical removal.
-                val physicallyDeleted = sourceFile.delete()
+            allFilesAccess = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                Environment.isExternalStorageManager()
+            manageMedia = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                MediaStore.canManageMedia(context)
+            Timber.i(
+                "MOMENT_IMPORT_DELETE_TRACE sourceUri=$fileUri authority=${fileUri.authority} " +
+                    "mediaStoreUri=$mediaStoreUri resolvedPath=${realPath ?: "<null>"} " +
+                    "allFilesAccess=$allFilesAccess manageMedia=$manageMedia",
+            )
 
-                if (physicallyDeleted) {
+            var directDeleteFailure: String? = null
+            if (resolvedPath != null) {
+                val directDelete = runCatching { File(resolvedPath).delete() }
+                if (directDelete.getOrDefault(false)) {
                     val selection = "${MediaStore.MediaColumns.DATA}=?"
                     var mediaStoreCleanupFailed = false
+                    var mediaStoreRowsRemoved = 0
                     val mimeType = runCatching {
                         resolver.getType(fileUri) ?: mediaStoreUri?.let(resolver::getType)
                     }.getOrNull()
@@ -365,52 +388,252 @@ class IO @Inject constructor(
                     }
                     collections.forEach { collection ->
                         runCatching {
-                            resolver.delete(collection, selection, arrayOf(realPath))
+                            mediaStoreRowsRemoved += resolver.delete(
+                                collection,
+                                selection,
+                                arrayOf(resolvedPath),
+                            )
                         }.onFailure { error ->
                             mediaStoreCleanupFailed = true
                             Timber.w(error, "Could not immediately remove the MediaStore row for $realPath")
                         }
                     }
 
-                    MediaScannerConnection.scanFile(context, arrayOf(realPath), null, null)
-                    if (!mediaStoreCleanupFailed) return true
-                    // Queue the canonical item URI as well so Android can clear a stale row
-                    // through its authorized MediaStore deletion flow.
+                    val cleanupMediaStoreUri = mediaStoreUri
+                    if (mediaStoreRowsRemoved > 0) {
+                        mediaStoreCleanupFailed = false
+                    } else if (cleanupMediaStoreUri != null) {
+                        val rowStillExists = runCatching {
+                            resolver.query(
+                                cleanupMediaStoreUri,
+                                arrayOf(BaseColumns._ID),
+                                null,
+                                null,
+                                null,
+                            )?.use { cursor -> cursor.moveToFirst() } ?: true
+                        }.getOrDefault(true)
+                        mediaStoreCleanupFailed = rowStillExists
+                        if (rowStillExists) {
+                            Timber.w(
+                                "Physical source file was removed but the MediaStore row still exists: $mediaStoreUri",
+                            )
+                        }
+                    }
+
+                    MediaScannerConnection.scanFile(context, arrayOf(resolvedPath), null, null)
+                    if (!mediaStoreCleanupFailed) {
+                        return ExternalFileDeleteResult(
+                            deleted = true,
+                            mediaStoreUri = mediaStoreUri,
+                            resolvedPath = resolvedPath,
+                            reason = null,
+                            allFilesAccess = allFilesAccess,
+                            manageMedia = manageMedia,
+                        ).also { result ->
+                            Timber.i(
+                                "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                                    "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=true reason=<none>",
+                            )
+                        }
+                    }
+                    directDeleteFailure = "File was removed, but MediaStore index cleanup failed."
                 } else {
-                    Timber.w("Direct deletion failed for imported shared-storage file: $realPath")
+                    val error = directDelete.exceptionOrNull()
+                    directDeleteFailure = error?.let {
+                        "File.delete() threw ${it.javaClass.simpleName}: ${it.message ?: "no detail"}"
+                    } ?: "File.delete() returned false for the resolved shared-storage path: $resolvedPath"
+                }
+            } else {
+                directDeleteFailure = "No safe shared-storage path was resolved from MediaStore DATA or the document ID."
+            }
+
+            // MediaStore remains the authoritative fallback. On Android 11+, the caller can
+            // submit this canonical item URI through createDeleteRequest when direct deletion
+            // is restricted by scoped storage.
+            val canonicalMediaStoreUri = mediaStoreUri
+            if (canonicalMediaStoreUri != null) {
+                val directMediaStoreDelete = runCatching {
+                    resolver.delete(canonicalMediaStoreUri, null, null) > 0
+                }
+                if (directMediaStoreDelete.getOrDefault(false)) {
+                    if (resolvedPath != null) {
+                        MediaScannerConnection.scanFile(context, arrayOf(resolvedPath), null, null)
+                    }
+                    return ExternalFileDeleteResult(
+                        deleted = true,
+                        mediaStoreUri = canonicalMediaStoreUri,
+                        resolvedPath = resolvedPath,
+                        reason = null,
+                        allFilesAccess = allFilesAccess,
+                        manageMedia = manageMedia,
+                    ).also { result ->
+                        Timber.i(
+                            "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                                "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=true reason=<none>",
+                        )
+                    }
+                }
+                val error = directMediaStoreDelete.exceptionOrNull()
+                val reason = buildString {
+                    append(directDeleteFailure.orEmpty())
+                    append(" MediaStore ContentResolver.delete did not delete the item")
+                    if (error != null) {
+                        append(" (${error.javaClass.simpleName}: ${error.message ?: "no detail"})")
+                    } else {
+                        append(" (returned 0; Android system delete consent may be required)")
+                    }
+                }
+                return ExternalFileDeleteResult(
+                    deleted = false,
+                    mediaStoreUri = canonicalMediaStoreUri,
+                    resolvedPath = resolvedPath,
+                    reason = reason,
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
+                ).also { result ->
+                    Timber.w(
+                        "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                            "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=false reason=${result.reason}",
+                    )
                 }
             }
 
-            // A MediaStore item URI is still the authoritative fallback when DATA is absent
-            // (for example, on providers that intentionally hide physical paths).
-            if (mediaStoreUri != null) {
-                val deleted = runCatching {
-                    resolver.delete(mediaStoreUri, null, null) > 0
-                }.onFailure { error ->
-                    Timber.w(error, "MediaStore requires a user-authorized delete for $mediaStoreUri")
-                }.getOrDefault(false)
-
-                if (deleted && realPath != null) {
-                    MediaScannerConnection.scanFile(context, arrayOf(realPath), null, null)
-                }
-                return deleted
+            val documentDeleted = runCatching {
+                DocumentFile.fromSingleUri(context, fileUri)?.delete() == true
             }
-
-            DocumentFile.fromSingleUri(context, fileUri)?.delete() == true
+            if (documentDeleted.getOrDefault(false)) {
+                ExternalFileDeleteResult(
+                    deleted = true,
+                    mediaStoreUri = null,
+                    resolvedPath = realPath,
+                    reason = null,
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
+                )
+            } else {
+                val error = documentDeleted.exceptionOrNull()
+                ExternalFileDeleteResult(
+                    deleted = false,
+                    mediaStoreUri = null,
+                    resolvedPath = realPath,
+                    reason = buildString {
+                        append(directDeleteFailure.orEmpty())
+                        append(" DocumentFile.delete() did not remove the source")
+                        if (error != null) append(" (${error.javaClass.simpleName}: ${error.message ?: "no detail"})")
+                    },
+                    allFilesAccess = allFilesAccess,
+                    manageMedia = manageMedia,
+                )
+            }
         } catch (e: SecurityException) {
+            val reason = "SecurityException: ${e.message ?: "permission denied"}"
             Timber.w(e, "Permission denied while deleting imported source: $fileUri")
-            false
+            ExternalFileDeleteResult(
+                deleted = false,
+                mediaStoreUri = mediaStoreUri,
+                resolvedPath = realPath,
+                reason = reason,
+                allFilesAccess = allFilesAccess,
+                manageMedia = manageMedia,
+            )
         } catch (e: Exception) {
+            val reason = "${e.javaClass.simpleName}: ${e.message ?: "unexpected deletion error"}"
             Timber.e(e, "Error deleting external file at $fileUri")
-            false
+            ExternalFileDeleteResult(
+                deleted = false,
+                mediaStoreUri = mediaStoreUri,
+                resolvedPath = realPath,
+                reason = reason,
+                allFilesAccess = allFilesAccess,
+                manageMedia = manageMedia,
+            )
+        }.also { result ->
+            Timber.i(
+                "MOMENT_IMPORT_DELETE_RESULT sourceUri=$fileUri mediaStoreUri=${result.mediaStoreUri} " +
+                    "resolvedPath=${result.resolvedPath ?: "<null>"} deleted=${result.deleted} " +
+                    "allFilesAccess=${result.allFilesAccess} manageMedia=${result.manageMedia} " +
+                    "reason=${result.reason ?: "<none>"}",
+            )
         }
     }
 
     private fun resolveMediaStoreUri(sourceUri: Uri): Uri? {
         if (sourceUri.scheme != "content") return null
-        if (sourceUri.authority == MediaStore.AUTHORITY) return sourceUri
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+        val resolver = context.contentResolver
 
+        if (sourceUri.authority == MediaStore.AUTHORITY) {
+            val segments = sourceUri.pathSegments
+            val filesIndex = segments.indexOf("file")
+            val fileId = segments.getOrNull(filesIndex + 1)?.toLongOrNull()
+            if (filesIndex >= 0 && fileId != null) {
+                val queriedMimeType = runCatching {
+                    resolver.query(
+                        sourceUri,
+                        arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                        if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                    }
+                }.onFailure { error ->
+                    Timber.w(error, "Could not query MIME type for MediaStore Files item $sourceUri")
+                }.getOrNull()
+                val mimeType = runCatching { resolver.getType(sourceUri) }.getOrNull() ?: queriedMimeType
+                val typedCollection = when {
+                    mimeType?.startsWith("image/") == true -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                    mimeType?.startsWith("video/") == true -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                    else -> null
+                }
+                if (typedCollection != null) {
+                    return ContentUris.withAppendedId(typedCollection, fileId)
+                }
+
+                // Some OEM Files providers omit MIME_TYPE on /file/<id> even though the typed
+                // image/video view exposes the underlying media row. Probe both typed views and
+                // accept only the one that returns an image/* or video/* MIME type.
+                val typedCandidates = listOf(
+                    MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                    MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                )
+                typedCandidates.forEach { collection ->
+                    val candidate = ContentUris.withAppendedId(collection, fileId)
+                    val candidateMime = runCatching {
+                        resolver.getType(candidate) ?: resolver.query(
+                            candidate,
+                            arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                            null,
+                            null,
+                            null,
+                        )?.use { cursor ->
+                            val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                            if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                        }
+                    }.getOrNull()
+                    val matchesCollection = when (collection) {
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("image/") == true
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI -> candidateMime?.startsWith("video/") == true
+                        else -> false
+                    }
+                    Timber.i(
+                        "MOMENT_IMPORT_DELETE_TYPED_URI_PROBE sourceUri=$sourceUri " +
+                            "candidate=$candidate mimeType=${candidateMime ?: "<null>"} matched=$matchesCollection",
+                    )
+                    if (matchesCollection) return candidate
+                }
+
+                // Preserve the valid Files URI as a last-resort deletion candidate; if Android
+                // rejects it, MainTabsScreen will report that the typed URI could not be resolved.
+                return sourceUri
+            }
+
+            // Typed image/video item URIs are already canonical. A /picker/ URI is not: let
+            // MediaStore translate it to the backing item URI rather than passing it unchanged.
+            if ("images" in segments || "video" in segments) return sourceUri
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return runCatching {
             MediaStore.getMediaUri(context, sourceUri)
         }.onFailure { error ->
@@ -468,7 +691,12 @@ class IO @Inject constructor(
                 Timber.d(error, "Could not query the physical path for $candidate")
             }.getOrNull()
 
-            path?.takeIf(::isSharedMediaPath)?.let { return it }
+            val acceptedPath = path?.takeIf(::isSharedMediaPath)
+            Timber.i(
+                "MOMENT_IMPORT_DELETE_PATH_CANDIDATE uri=$candidate dataPath=${path ?: "<null>"} " +
+                    "accepted=${acceptedPath != null}",
+            )
+            acceptedPath?.let { return it }
         }
 
         val documentPath = when {

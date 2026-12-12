@@ -24,6 +24,8 @@ import dev.leonlatsch.photok.gallery.albums.domain.AlbumRepository
 import dev.leonlatsch.photok.gallery.albums.domain.model.SpecialAlbums
 import dev.leonlatsch.photok.model.repositories.ImportSource
 import dev.leonlatsch.photok.model.repositories.PhotoRepository
+import dev.leonlatsch.photok.model.repositories.SourceDeletionDiagnostic
+import dev.leonlatsch.photok.model.repositories.SourceDeletionOutcome
 import dev.leonlatsch.photok.review.InAppReview
 import dev.leonlatsch.photok.review.ReviewTrigger
 import dev.leonlatsch.photok.uicomponnets.base.processdialogs.BaseProcessViewModel
@@ -48,6 +50,7 @@ data class ImportProgressUiState(
     val isCompleted: Boolean = false,
     val isAborted: Boolean = false,
     val isMinimized: Boolean = false,
+    val sourceDeletionSummary: String? = null,
 ) {
     val progress: Float
         get() = if (totalCount == 0) 0f else (processedCount.toFloat() / totalCount).coerceIn(0f, 1f)
@@ -78,8 +81,14 @@ class ImportViewModel @Inject constructor(
 
         this.albumUUID = albumUUID
         this.importSource = importSource
+        Timber.i(
+            "MOMENT_IMPORT_START source=$importSource count=${uris.size} " +
+                "uris=${uris.joinToString()}",
+        )
         pendingSourceDeletes.clear()
+        sourceDeletionDiagnostics.clear()
         sourceDeleteCompletion = null
+        sourceDeleteCompletionReason = null
         items = uris.reversed()
         current = 0
         elementsToProcess = items.size
@@ -121,11 +130,17 @@ class ImportViewModel @Inject constructor(
     val reviewTrigger = _reviewTrigger.receiveAsFlow()
 
     private val pendingSourceDeletes = LinkedHashSet<Uri>()
+    private val sourceDeletionDiagnostics = LinkedHashMap<Uri, SourceDeletionDiagnostic>()
     private val _sourceDeleteRequests = Channel<List<Uri>>(Channel.UNLIMITED)
     val sourceDeleteRequests = _sourceDeleteRequests.receiveAsFlow()
     private var sourceDeleteCompletion: CompletableDeferred<Boolean>? = null
+    private var sourceDeleteCompletionReason: String? = null
 
-    fun completeSourceDelete(success: Boolean) {
+    fun completeSourceDelete(success: Boolean, reason: String? = null) {
+        sourceDeleteCompletionReason = reason
+        Timber.i(
+            "MOMENT_IMPORT_DELETE_CONSENT_RESULT success=$success reason=${reason ?: "<none>"}",
+        )
         sourceDeleteCompletion?.complete(success)
     }
 
@@ -147,6 +162,13 @@ class ImportViewModel @Inject constructor(
                 importSource = importSource,
                 onSourceDeleteScheduled = { sourceUri ->
                     pendingSourceDeletes += sourceUri
+                },
+                onSourceDeleteDiagnostic = { diagnostic ->
+                    sourceDeletionDiagnostics[diagnostic.sourceUri] = diagnostic
+                    Timber.i(
+                        "MOMENT_IMPORT_DELETE_ITEM uri=${diagnostic.sourceUri} " +
+                            "outcome=${diagnostic.outcome} reason=${diagnostic.reason ?: "<none>"}",
+                    )
                 },
             )
             if (photoUUID.isEmpty()) {
@@ -186,20 +208,99 @@ class ImportViewModel @Inject constructor(
     }
 
     override suspend fun postProcess() {
-        // Wait for the platform delete request before closing the process dialog. The source
-        // media is only queued after its encrypted vault copy and database row were committed.
+        // Wait for Android's delete confirmation only for items whose encrypted vault copies
+        // and Room rows have already been committed.
         val sourceUris = pendingSourceDeletes.toList()
+        Timber.i(
+            "MOMENT_IMPORT_POST_PROCESS pendingSourceDeletes=${sourceUris.size} " +
+                "recordedDiagnostics=${sourceDeletionDiagnostics.size}",
+        )
         if (sourceUris.isNotEmpty()) {
             val completion = CompletableDeferred<Boolean>()
             sourceDeleteCompletion = completion
+            sourceDeleteCompletionReason = null
             val queued = _sourceDeleteRequests.trySend(sourceUris.distinct())
             val deletionSucceeded = queued.isSuccess && completion.await()
+            val failureReason = if (!deletionSucceeded) {
+                val directReasons = sourceUris.mapNotNull { sourceDeletionDiagnostics[it]?.reason }
+                    .distinct()
+                val platformReason = sourceDeleteCompletionReason
+                    ?: "Android denied the delete request or the source item could not be removed."
+                (directReasons + platformReason).distinct().joinToString(" ")
+            } else {
+                null
+            }
+            sourceUris.forEach { sourceUri ->
+                val originalDiagnostic = sourceDeletionDiagnostics[sourceUri]
+                sourceDeletionDiagnostics[sourceUri] = SourceDeletionDiagnostic(
+                    sourceUri = sourceUri,
+                    outcome = if (deletionSucceeded) {
+                        SourceDeletionOutcome.DELETED
+                    } else {
+                        SourceDeletionOutcome.FAILED
+                    },
+                    reason = failureReason,
+                    resolvedPath = originalDiagnostic?.resolvedPath,
+                    mediaStoreUri = originalDiagnostic?.mediaStoreUri,
+                    allFilesAccess = originalDiagnostic?.allFilesAccess,
+                    manageMedia = originalDiagnostic?.manageMedia,
+                )
+            }
             sourceDeleteCompletion = null
+            sourceDeleteCompletionReason = null
             if (!deletionSucceeded) {
                 failuresOccurred = true
-                Timber.w("Imported media remains in the original gallery because source deletion was not approved or failed.")
+                Timber.w("MOMENT_IMPORT_DELETE_BATCH_FAILED reason=$failureReason uris=$sourceUris")
             }
             pendingSourceDeletes.clear()
+        }
+
+        val diagnostics = sourceDeletionDiagnostics.values.toList()
+        val deletedCount = diagnostics.count { it.outcome == SourceDeletionOutcome.DELETED }
+        val failedItems = diagnostics.filter { it.outcome == SourceDeletionOutcome.FAILED }
+        val skippedItems = diagnostics.filter { it.outcome == SourceDeletionOutcome.SKIPPED }
+        val waitingCount = diagnostics.count {
+            it.outcome == SourceDeletionOutcome.WAITING_FOR_SYSTEM_CONFIRMATION
+        }
+        val summary = buildString {
+            if (diagnostics.isEmpty() && mutableImportProgress.value.failuresCount > 0) {
+                append("Source deletion was not attempted because the media import failed.")
+            } else {
+                append("Source deletion: $deletedCount deleted, ${failedItems.size} failed, ")
+                append("${skippedItems.size} skipped")
+                if (waitingCount > 0) append(", $waitingCount awaiting confirmation")
+                append(".")
+            }
+            val detail = failedItems.firstOrNull()?.reason
+                ?: skippedItems.firstOrNull()?.reason
+                ?: diagnostics.firstOrNull { it.reason != null }?.reason
+            if (!detail.isNullOrBlank()) append(" $detail")
+            val firstDiagnostic = diagnostics.firstOrNull()
+            val sourceUri = firstDiagnostic?.sourceUri ?: mutableImportProgress.value.currentUri
+            if (sourceUri != null) append(" Source URI: $sourceUri.")
+            val firstAttemptedItem = diagnostics.firstOrNull {
+                it.outcome != SourceDeletionOutcome.SKIPPED
+            }
+            if (firstAttemptedItem != null) {
+                if (firstAttemptedItem.resolvedPath != null) {
+                    append(" Resolved path: ${firstAttemptedItem.resolvedPath}.")
+                } else {
+                    append(
+                        " Resolved filesystem path: <null>. MediaStore URI: " +
+                            "${firstAttemptedItem.mediaStoreUri ?: "<null>"}.",
+                    )
+                }
+                if (firstAttemptedItem.allFilesAccess != null || firstAttemptedItem.manageMedia != null) {
+                    append(
+                        " Actual grants: All Files Access=${firstAttemptedItem.allFilesAccess}, " +
+                            "Manage Media=${firstAttemptedItem.manageMedia}.",
+                    )
+                }
+            } else if (firstDiagnostic?.outcome == SourceDeletionOutcome.SKIPPED) {
+                append(" Path resolution: not attempted because source deletion was skipped.")
+            }
+        }.also {
+            Timber.i("MOMENT_IMPORT_DELETE_SUMMARY $it")
         }
 
         super.postProcess()
@@ -208,6 +309,7 @@ class ImportViewModel @Inject constructor(
                 isRunning = false,
                 isCompleted = processState == ProcessState.FINISHED,
                 isAborted = processState == ProcessState.ABORTED,
+                sourceDeletionSummary = summary,
             )
         }
         if (!failuresOccurred && photoRepository.countAll() >= REVIEW_PHOTO_THRESHOLD) {
