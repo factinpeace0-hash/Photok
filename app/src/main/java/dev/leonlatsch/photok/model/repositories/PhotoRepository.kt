@@ -413,8 +413,9 @@ class PhotoRepository @Inject constructor(
             inputStream ?: return@withContext false
 
             val sourceAlbumName = albumDao.getSourceAlbumNameForPhoto(photo.uuid)
-            val outputStream = createExternalOutputStream(photo, target, sourceAlbumName)
-            outputStream ?: return@withContext false
+            val destination = createExternalOutputStream(photo, target, sourceAlbumName)
+                ?: return@withContext false
+            val (destinationUri, outputStream) = destination
 
             val wrote = suspendCancellableCoroutine { continuation ->
                 val wrote = inputStream.copyTo(outputStream)
@@ -422,6 +423,12 @@ class PhotoRepository @Inject constructor(
             }
 
             outputStream.lazyClose()
+            val captureTimestamp = (photo.dateTaken ?: photo.importedAt).takeIf { it > 0L }
+            if (captureTimestamp != null && !io.setExportedMediaDate(destinationUri, captureTimestamp)) {
+                Timber.w(
+                    "Exported ${photo.fileName}, but destination provider did not allow capture-date update: $destinationUri",
+                )
+            }
 
             var deleted = true
             if (config.deleteExportedFiles) {
@@ -548,8 +555,8 @@ class PhotoRepository @Inject constructor(
         photo: Photo,
         uri: Uri,
         sourceAlbumName: String?,
-    ): OutputStream? {
-        return io.openFileOutput(
+    ): Pair<Uri, OutputStream>? {
+        return io.openFileOutputWithUri(
             app.contentResolver,
             photo.fileName,
             photo.type.mimeType,

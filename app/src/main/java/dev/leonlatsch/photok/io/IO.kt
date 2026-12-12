@@ -264,13 +264,13 @@ class IO @Inject constructor(
             null
         }
 
-    fun openFileOutput(
+    fun openFileOutputWithUri(
         contentResolver: ContentResolver,
         filename: String,
         mimeType: String,
         destinationUri: Uri,
         subdirectoryName: String? = null,
-    ): OutputStream? {
+    ): Pair<Uri, OutputStream>? {
         return try {
             DocumentFile.fromTreeUri(context, destinationUri)?.let { root ->
                 val safeSubdirectory = subdirectoryName
@@ -290,13 +290,41 @@ class IO @Inject constructor(
                     existingDirectory ?: root.createDirectory(safeSubdirectory)
                 } ?: return@let null
 
-                val newFile = destinationDirectory.createFile(mimeType, filename)
-                newFile?.uri?.let { contentResolver.openOutputStream(it) }
+                val createdFile = destinationDirectory.createFile(mimeType, filename)
+                    ?: return@let null
+                val output = contentResolver.openOutputStream(createdFile.uri)
+                    ?: return@let null
+                createdFile.uri to output
             }
         } catch (e: Exception) {
             Timber.e(e, "Error opening external file at $destinationUri")
             null
         }
+    }
+
+    /**
+     * Applies the original capture timestamp to the exported document and its MediaStore row
+     * where the destination provider exposes a writable shared-storage path.
+     */
+    fun setExportedMediaDate(uri: Uri, timestamp: Long): Boolean {
+        if (timestamp <= 0L) return false
+        val resolver = context.contentResolver
+        val mediaStoreUri = resolveMediaStoreUri(uri)
+        val pathUpdated = resolveRealPath(uri, mediaStoreUri)?.let { path ->
+            runCatching { File(path).setLastModified(timestamp) }.getOrDefault(false)
+        } ?: false
+        val rowUpdated = mediaStoreUri?.let { itemUri ->
+            runCatching {
+                val values = ContentValues().apply {
+                    put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
+                    put(MediaStore.MediaColumns.DATE_MODIFIED, timestamp / 1000L)
+                }
+                resolver.update(itemUri, values, null, null) > 0
+            }.onFailure { error ->
+                Timber.w(error, "Could not update MediaStore capture date for $itemUri")
+            }.getOrDefault(false)
+        } ?: false
+        return pathUpdated || rowUpdated
     }
 
     @RequiresApi(Build.VERSION_CODES.Q)
