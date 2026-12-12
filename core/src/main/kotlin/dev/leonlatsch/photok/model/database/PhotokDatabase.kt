@@ -35,7 +35,7 @@ import dev.leonlatsch.photok.pro.intruderwarnings.data.IntruderWarningTable
 import dev.leonlatsch.photok.sort.data.db.SortDao
 import dev.leonlatsch.photok.sort.data.db.model.SortTable
 
-private const val DATABASE_VERSION = 8
+private const val DATABASE_VERSION = 9
 const val DATABASE_NAME = "photok.db"
 
 @Database(
@@ -77,6 +77,10 @@ const val DATABASE_NAME = "photok.db"
         AutoMigration(
             from = 7,
             to = 8,
+        ),
+        AutoMigration(
+            from = 8,
+            to = 9,
         ),
     ]
 )
