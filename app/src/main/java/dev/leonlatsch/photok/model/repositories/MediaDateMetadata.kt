@@ -69,8 +69,10 @@ internal fun ContentResolver.readOriginalMediaDate(uri: Uri, type: PhotoType): L
 private fun ContentResolver.readVideoCreationDate(uri: Uri): Long? {
     val retriever = MediaMetadataRetriever()
     return try {
-        retriever.setDataSource(this, uri)
-        parseVideoDate(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE))
+        openFileDescriptor(uri, "r")?.use { descriptor ->
+            retriever.setDataSource(descriptor.fileDescriptor)
+            parseVideoDate(retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DATE))
+        }
     } finally {
         runCatching { retriever.release() }
     }
