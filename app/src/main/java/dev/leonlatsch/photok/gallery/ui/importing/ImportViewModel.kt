@@ -242,6 +242,8 @@ class ImportViewModel @Inject constructor(
                     reason = failureReason,
                     resolvedPath = originalDiagnostic?.resolvedPath,
                     mediaStoreUri = originalDiagnostic?.mediaStoreUri,
+                    allFilesAccess = originalDiagnostic?.allFilesAccess,
+                    manageMedia = originalDiagnostic?.manageMedia,
                 )
             }
             sourceDeleteCompletion = null
@@ -284,6 +286,12 @@ class ImportViewModel @Inject constructor(
                     append(
                         " Resolved filesystem path: <null>. MediaStore URI: " +
                             "${firstAttemptedItem.mediaStoreUri ?: "<null>"}.",
+                    )
+                }
+                if (firstAttemptedItem.allFilesAccess != null || firstAttemptedItem.manageMedia != null) {
+                    append(
+                        " Actual grants: All Files Access=${firstAttemptedItem.allFilesAccess}, " +
+                            "Manage Media=${firstAttemptedItem.manageMedia}.",
                     )
                 }
             }
