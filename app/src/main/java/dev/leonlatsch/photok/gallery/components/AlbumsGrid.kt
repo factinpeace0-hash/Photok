@@ -106,6 +106,10 @@ fun AlbumsGrid(
                         draggedAlbumId = item?.key as? String
                     },
                     onDrag = { change, _ ->
+                        when {
+                            change.position.y < 72f -> scope.launch { gridState.scrollBy(-20f) }
+                            change.position.y > size.height - 72f -> scope.launch { gridState.scrollBy(20f) }
+                        }
                         val sourceId = draggedAlbumId ?: return@detectDragGesturesAfterLongPress
                         val target = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
                             val left = info.offset.x
@@ -209,7 +213,7 @@ fun AlbumTile(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                .aspectRatio(1.2f)
                 .clip(MaterialTheme.shapes.medium),
         ) {
             val contentModifier = Modifier.fillMaxSize()
