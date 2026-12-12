@@ -111,40 +111,40 @@ fun GalleryScreen(
                     LargeTopAppBar(
                         title = { AppName() },
                         modifier = Modifier.photokTopBarGlass(),
-                    colors = TopAppBarDefaults.largeTopAppBarColors(
-                        containerColor = Color.Transparent,
-                        scrolledContainerColor = Color.Transparent,
-                    ),
-                    windowInsets = WindowInsets.statusBars,
-                    scrollBehavior = scrollBehavior,
-                    actions = {
-                        if (uiState is GalleryUiState.Content) {
-                            val sort = (uiState as GalleryUiState.Content).sort
+                        colors = TopAppBarDefaults.largeTopAppBarColors(
+                            containerColor = Color.Transparent,
+                            scrolledContainerColor = Color.Transparent,
+                        ),
+                        windowInsets = WindowInsets.statusBars,
+                        scrollBehavior = scrollBehavior,
+                        actions = {
+                            if (uiState is GalleryUiState.Content) {
+                                val sort = (uiState as GalleryUiState.Content).sort
 
-                            var showSortMenu by remember { mutableStateOf(false) }
+                                var showSortMenu by remember { mutableStateOf(false) }
 
-                            SelectionModePill(multiSelectionState)
-                            GlassCircleButton(
-                                onClick = { showSortMenu = true },
-                                highlighted = sort != SortConfig.Gallery.default,
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_sort),
-                                    contentDescription = stringResource(R.string.sorting_sort),
+                                SelectionModePill(multiSelectionState)
+                                GlassCircleButton(
+                                    onClick = { showSortMenu = true },
+                                    highlighted = sort != SortConfig.Gallery.default,
+                                ) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_sort),
+                                        contentDescription = stringResource(R.string.sorting_sort),
+                                    )
+                                }
+
+                                SortingMenu(
+                                    config = SortConfig.Gallery,
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                    sort = sort,
+                                    onSortChanged = { sort ->
+                                        viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
+                                    }
                                 )
                             }
-
-                            SortingMenu(
-                                config = SortConfig.Gallery,
-                                expanded = showSortMenu,
-                                onDismissRequest = { showSortMenu = false },
-                                sort = sort,
-                                onSortChanged = { sort ->
-                                    viewModel.handleUiEvent(GalleryUiEvent.SortChanged(sort))
-                                }
-                            )
                         }
-                    }
                     )
                 }
             }
