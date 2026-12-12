@@ -148,7 +148,8 @@ internal fun ImageViewerFilmstrip(
                         hapticView.performPhotokHaptic(effect)
                         isPagerSyncActive = true
                         try {
-                            // Animate the viewer to the same centered item while the user drags.
+                            // Keep the viewer on the centered item without animating every
+                            // intermediate selection during a fast drag.
                             onScrubPage(centeredIndex)
                         } finally {
                             isPagerSyncActive = false
@@ -205,7 +206,7 @@ internal fun ImageViewerFilmstrip(
 
         AnimatedVisibility(
             visible = visible,
-            enter = fadeIn(animationSpec = tween(140)),
+            enter = fadeIn(animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing)),
             exit = fadeOut(animationSpec = tween(260)),
         ) {
             Box(
