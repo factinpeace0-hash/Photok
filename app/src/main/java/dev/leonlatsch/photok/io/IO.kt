@@ -398,13 +398,13 @@ class IO @Inject constructor(
                         }
                     }
 
-                    if (
-                        mediaStoreRowsRemoved == 0 &&
-                        mediaStoreUri != null
-                    ) {
+                    val cleanupMediaStoreUri = mediaStoreUri
+                    if (mediaStoreRowsRemoved > 0) {
+                        mediaStoreCleanupFailed = false
+                    } else if (cleanupMediaStoreUri != null) {
                         val rowStillExists = runCatching {
                             resolver.query(
-                                mediaStoreUri,
+                                cleanupMediaStoreUri,
                                 arrayOf(MediaStore.MediaColumns._ID),
                                 null,
                                 null,
