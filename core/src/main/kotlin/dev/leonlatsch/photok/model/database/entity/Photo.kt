@@ -44,6 +44,9 @@ data class Photo(
     @PrimaryKey
     @ColumnInfo(name = "photo_uuid")
     val uuid: String = UUID.randomUUID().toString(),
+
+    @ColumnInfo(name = COL_DATE_TAKEN, defaultValue = "NULL")
+    val dateTaken: Long? = null,
 ) {
 
     val internalFileName: String
@@ -56,6 +59,7 @@ data class Photo(
         const val COL_FILENAME = "fileName"
         const val COL_IMPORTED_AT = "importedAt"
         const val COL_LAST_MODIFIED = "lastModified"
+        const val COL_DATE_TAKEN = "dateTaken"
         const val DATE_TAKEN = "dateTaken"
         const val COL_SIZE = "size"
         const val TABLE_NAME = "photo"

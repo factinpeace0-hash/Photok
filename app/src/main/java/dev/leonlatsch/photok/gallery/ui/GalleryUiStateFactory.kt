@@ -36,7 +36,7 @@ class GalleryUiStateFactory @Inject constructor() {
                         fileName = it.fileName,
                         type = it.type,
                         uuid = it.uuid,
-                        importedAt = it.importedAt,
+                        importedAt = it.dateTaken ?: it.importedAt,
                     )
                 },
                 showAlbumSelectionDialog = showAlbumSelectionDialog,

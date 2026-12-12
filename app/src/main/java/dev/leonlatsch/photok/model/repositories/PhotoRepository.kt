@@ -166,6 +166,12 @@ class PhotoRepository @Inject constructor(
         if (type == PhotoType.UNDEFINED) return String.empty
 
 
+        // Read capture metadata from a separate source stream. This never rewrites or
+        // buffers the media payload; the original bytes still flow directly into vault encryption.
+        val originalDate = runCatching {
+            app.contentResolver.readOriginalMediaDate(sourceUri, type)
+        }.onFailure { Timber.w(it, "Could not read original media date for $sourceUri") }.getOrNull()
+
         val inputStream = io.openFileInput(sourceUri)
         val photo = Photo(
             fileName = metaData.fileName ?: UUID.randomUUID().toString(),
@@ -173,6 +179,7 @@ class PhotoRepository @Inject constructor(
             lastModified = metaData.lastModified,
             type = type,
             size = metaData.size ?: 0,
+            dateTaken = originalDate,
         )
 
         val created = safeCreatePhoto(photo, inputStream, sourceUri)
@@ -275,6 +282,7 @@ class PhotoRepository @Inject constructor(
             lastModified = file.lastModified(),
             type = type,
             size = file.length(),
+            dateTaken = file.lastModified().takeIf { it > 0L },
         )
 
         val inputStream = try {
@@ -459,6 +467,11 @@ class PhotoRepository @Inject constructor(
                         put(MediaStore.MediaColumns.DISPLAY_NAME, photo.fileName)
                         put(MediaStore.MediaColumns.MIME_TYPE, photo.type.mimeType)
                         put(MediaStore.MediaColumns.RELATIVE_PATH, "$relativeDirectory/Photok")
+                        val captureTime = (photo.dateTaken ?: photo.importedAt).takeIf { it > 0L }
+                        captureTime?.let { timestamp ->
+                            put(MediaStore.MediaColumns.DATE_TAKEN, timestamp)
+                            put(MediaStore.MediaColumns.DATE_ADDED, timestamp / 1000L)
+                        }
                         put(MediaStore.MediaColumns.IS_PENDING, 1)
                     }
                     val inserted = resolver.insert(collection, values)
