@@ -31,6 +31,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -1185,6 +1186,13 @@ internal fun IosVideoScrubber(
     onScrubFinished: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var anchorPosition by remember { mutableStateOf(0L) }
+    val hapticView = LocalView.current
+    val glassHeight by animateDpAsState(
+        targetValue = if (isExpanded) 36.dp else 18.dp,
+        animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
+        label = "video-scrubber-glass-height",
+    )
     val progressBrush = remember {
         Brush.horizontalGradient(
             colors = listOf(
@@ -1202,7 +1210,7 @@ internal fun IosVideoScrubber(
     Box(
         modifier = modifier
             .height(32.dp)
-            .pointerInput(duration, enabled) {
+            .pointerInput(duration, enabled, hapticView) {
                 if (!enabled || duration <= 0L) return@pointerInput
                 awaitEachGesture {
                     // This scrubber is nested inside the video transport surface, whose
@@ -1214,14 +1222,28 @@ internal fun IosVideoScrubber(
                         pass = PointerEventPass.Initial,
                     )
                     try {
+                        anchorPosition = position().coerceIn(0L, duration)
                         onExpansionStart()
                         var horizontalDragStarted = false
                         var releasedNormally = false
+                        var previousScrubPosition = anchorPosition
+                        var anchorHapticSent = false
 
                         fun seekAt(x: Float) {
                             val trackWidth = size.width.coerceAtLeast(1)
                             val fraction = (x / trackWidth.toFloat()).coerceIn(0f, 1f)
-                            onScrub((duration * fraction).toLong().coerceIn(0L, duration))
+                            val nextPosition = (duration * fraction).toLong().coerceIn(0L, duration)
+                            onScrub(nextPosition)
+                            val crossedAnchor =
+                                (previousScrubPosition < anchorPosition && nextPosition >= anchorPosition) ||
+                                    (previousScrubPosition > anchorPosition && nextPosition <= anchorPosition)
+                            val reachedAnchor = kotlin.math.abs(nextPosition - anchorPosition) <=
+                                (duration / 240L).coerceAtLeast(120L)
+                            if (!anchorHapticSent && (crossedAnchor || reachedAnchor)) {
+                                hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                                anchorHapticSent = true
+                            }
+                            previousScrubPosition = nextPosition
                         }
 
                         while (true) {
@@ -1269,12 +1291,13 @@ internal fun IosVideoScrubber(
         GlassPopupSurface(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(18.dp),
+                .height(glassHeight),
             shape = CircleShape,
             blurRadius = 2.dp,
             interactive = true,
         ) {
-            Canvas(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize()) {
+                Canvas(Modifier.fillMaxSize()) {
                 val inset = 3.dp.toPx()
                 val trackWidth = (size.width - inset * 2f).coerceAtLeast(0f)
                 val trackHeight = (size.height - inset * 2f).coerceAtLeast(0f)
@@ -1328,8 +1351,49 @@ internal fun IosVideoScrubber(
                     radius = thumbRadius,
                     center = Offset(thumbX, centerY),
                 )
+
+                if (isExpanded) {
+                    val anchorX = (
+                        inset + trackWidth * (anchorPosition.toFloat() / duration.coerceAtLeast(1L).toFloat())
+                    ).coerceIn(inset, inset + trackWidth)
+                    drawCircle(
+                        color = Color.White.copy(alpha = 0.95f),
+                        radius = 3.6.dp.toPx(),
+                        center = Offset(anchorX, centerY),
+                    )
+                    drawCircle(
+                        color = Color(0xFFFF3B30),
+                        radius = 2.35.dp.toPx(),
+                        center = Offset(anchorX, centerY),
+                    )
+                }
+                }
+                if (isExpanded) {
+                    Text(
+                        text = "${formatVideoScrubberTime(position())} / ${formatVideoScrubberTime(duration)}",
+                        color = Color.White.copy(alpha = 0.96f),
+                        fontSize = 9.sp,
+                        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 3.dp, end = 9.dp),
+                    )
+                }
             }
         }
+    }
+}
+
+private fun formatVideoScrubberTime(positionMs: Long): String {
+    val totalSeconds = positionMs.coerceAtLeast(0L) / 1_000L
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) {
+        "%d:%02d:%02d".format(hours, minutes, seconds)
+    } else {
+        "%02d:%02d".format(minutes, seconds)
     }
 }
 
