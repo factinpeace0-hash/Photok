@@ -23,4 +23,5 @@ sealed interface AlbumsUiEvent {
     data object HideCreateDialog : AlbumsUiEvent
     data class OpenAlbum(val uuid: String) : AlbumsUiEvent
     data class SetDisplayMode(val displayMode: DisplayMode) : AlbumsUiEvent
+    data class SaveAlbumOrder(val albumIds: List<String>) : AlbumsUiEvent
 }
