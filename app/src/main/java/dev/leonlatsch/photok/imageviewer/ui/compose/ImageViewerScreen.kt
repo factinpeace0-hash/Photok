@@ -278,6 +278,9 @@ fun ImageViewerScreen(
         var entryTransitionCompleted by remember(photoUuid) { mutableStateOf(false) }
         var controlsReady by remember(photoUuid) { mutableStateOf(false) }
         var isFilmstripInteractionActive by remember(photoUuid) { mutableStateOf(false) }
+        // The filmstrip drives the pager too, but that navigation must not be mistaken
+        // for a swipe on the media surface (which intentionally hides viewer controls).
+        var filmstripNavigationTargetUuid by remember(photoUuid) { mutableStateOf<String?>(null) }
         var isVideoScrubberInteractionActive by remember(currentItem?.photo?.uuid) {
             mutableStateOf(false)
         }
@@ -321,7 +324,11 @@ fun ImageViewerScreen(
             val currentUuid = currentItem?.photo?.uuid ?: return@LaunchedEffect
             if (!pagerInitialized) return@LaunchedEffect
             val previousUuid = previousSettledPhotoUuid
-            if (previousUuid != null && previousUuid != currentUuid) {
+            val wasSelectedFromFilmstrip = filmstripNavigationTargetUuid == currentUuid
+            if (wasSelectedFromFilmstrip) {
+                filmstripNavigationTargetUuid = null
+            }
+            if (previousUuid != null && previousUuid != currentUuid && !wasSelectedFromFilmstrip) {
                 handleUiEvent(ImageViewerUiEvent.UpdateShowControls(false))
             }
             previousSettledPhotoUuid = currentUuid
@@ -889,7 +896,19 @@ fun ImageViewerScreen(
                                 }
                             },
                             onScrubPage = { index ->
-                                pagerState.animateScrollToPage(index)
+                                val targetUuid = uiState.items.getOrNull(index)?.photo?.uuid
+                                filmstripNavigationTargetUuid = targetUuid
+                                try {
+                                    pagerState.animateScrollToPage(index)
+                                } finally {
+                                    // A cancelled gesture must not leave a stale exemption
+                                    // that could suppress the next genuine media-swipe hide.
+                                    if (filmstripNavigationTargetUuid == targetUuid &&
+                                        pagerState.settledPage != index
+                                    ) {
+                                        filmstripNavigationTargetUuid = null
+                                    }
+                                }
                             },
                             videoPosition = { exoPlayerState.position },
                             videoDuration = exoPlayerState.duration,
