@@ -18,10 +18,12 @@ package dev.leonlatsch.photok.main.ui.navigation
 
 import android.app.Activity
 import android.app.RecoverableSecurityException
+import android.content.ContentUris
 import android.content.Context
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -147,9 +149,11 @@ fun MainTabsScreen(homeTab: MainTab) {
     val appContext = LocalContext.current.applicationContext
 
     var pendingNonMediaDeletionSucceeded by remember { mutableStateOf(true) }
+    var pendingNonMediaDeletionFailureReason by remember { mutableStateOf<String?>(null) }
     var legacyDeleteQueue by remember { mutableStateOf<List<Uri>?>(null) }
     var legacyDeleteAwaitingConfirmation by remember { mutableStateOf(false) }
     var legacyDeleteSucceeded by remember { mutableStateOf(true) }
+    var legacyDeleteFailureReason by remember { mutableStateOf<String?>(null) }
 
     val sourceDeleteLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult(),
@@ -158,17 +162,24 @@ fun MainTabsScreen(homeTab: MainTab) {
             legacyDeleteAwaitingConfirmation = false
             if (result.resultCode != Activity.RESULT_OK) {
                 legacyDeleteSucceeded = false
-                // A denied request must not immediately open the same confirmation again.
-                // Skip that item and continue processing the rest of this import batch.
+                legacyDeleteFailureReason = legacyDeleteFailureReason
+                    ?: "Android's delete permission dialog was declined."
+                // The declined item must not immediately trigger the same dialog again.
                 legacyDeleteQueue = legacyDeleteQueue?.drop(1)
             }
-            // When approved, leave the failed URI at the head of the queue so the effect retries
-            // the now-authorized delete before moving on to the remaining items.
         } else {
+            val approved = result.resultCode == Activity.RESULT_OK
+            val reason = when {
+                !approved -> "Android's system delete confirmation was declined."
+                !pendingNonMediaDeletionSucceeded -> pendingNonMediaDeletionFailureReason
+                else -> null
+            }
             importViewModel.completeSourceDelete(
-                result.resultCode == Activity.RESULT_OK && pendingNonMediaDeletionSucceeded,
+                success = approved && pendingNonMediaDeletionSucceeded,
+                reason = reason,
             )
             pendingNonMediaDeletionSucceeded = true
+            pendingNonMediaDeletionFailureReason = null
         }
     }
 
@@ -178,45 +189,62 @@ fun MainTabsScreen(homeTab: MainTab) {
         }
     }
 
-    // The Compose import path uses the same deferred source-delete flow as the legacy process
-    // dialog. Without this collector, ImportViewModel.postProcess() waits forever and the
-    // progress overlay never reaches its completed state.
+    // This collector is owned by MainTabsScreen, not the picker sheet. It remains active
+    // while the sheet opens/closes and while the import overlay is displayed.
     LaunchedEffect(importViewModel, appContext) {
+        Timber.i("MOMENT_IMPORT_DELETE_COLLECTOR_STARTED")
         importViewModel.sourceDeleteRequests.collect { sourceUris ->
+            Timber.i("MOMENT_IMPORT_DELETE_REQUEST_RECEIVED count=${sourceUris.size} uris=$sourceUris")
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val mediaStoreUris = LinkedHashSet<Uri>()
-                var otherUrisSucceeded = true
+                val otherUriFailures = mutableListOf<String>()
 
                 sourceUris.distinct().forEach { sourceUri ->
                     val mediaStoreUri = resolveMediaStoreUri(appContext, sourceUri)
+                    Timber.i(
+                        "MOMENT_IMPORT_DELETE_URI_MAP sourceUri=$sourceUri " +
+                            "mediaStoreUri=${mediaStoreUri ?: "<unresolved>"}",
+                    )
                     if (mediaStoreUri != null) {
                         mediaStoreUris += mediaStoreUri
                     } else if (!deleteDocumentUri(appContext, sourceUri)) {
-                        otherUrisSucceeded = false
+                        otherUriFailures += "Could not delete non-MediaStore URI $sourceUri."
                     }
                 }
 
+                val otherUrisSucceeded = otherUriFailures.isEmpty()
+                val otherUriFailureReason = otherUriFailures.takeIf { it.isNotEmpty() }?.joinToString(" ")
                 if (mediaStoreUris.isEmpty()) {
-                    importViewModel.completeSourceDelete(otherUrisSucceeded)
+                    importViewModel.completeSourceDelete(
+                        success = otherUrisSucceeded,
+                        reason = otherUriFailureReason ?: "No supported MediaStore item URI could be resolved.",
+                    )
                 } else {
                     pendingNonMediaDeletionSucceeded = otherUrisSucceeded
+                    pendingNonMediaDeletionFailureReason = otherUriFailureReason
                     runCatching {
                         val request = MediaStore.createDeleteRequest(
                             appContext.contentResolver,
                             mediaStoreUris.toList(),
                         )
+                        Timber.i("MOMENT_IMPORT_DELETE_SYSTEM_REQUEST count=${mediaStoreUris.size} uris=$mediaStoreUris")
                         sourceDeleteLauncher.launch(
                             IntentSenderRequest.Builder(request.intentSender).build(),
                         )
                     }.onFailure { error ->
                         pendingNonMediaDeletionSucceeded = true
-                        Timber.e(error, "Could not launch the system delete request for imported media")
-                        importViewModel.completeSourceDelete(false)
+                        pendingNonMediaDeletionFailureReason = null
+                        val reason = "Could not launch Android's system delete confirmation: " +
+                            "${error.javaClass.simpleName}: ${error.message ?: "no detail"}"
+                        Timber.e(error, "MOMENT_IMPORT_DELETE_SYSTEM_REQUEST_FAILED")
+                        importViewModel.completeSourceDelete(false, reason)
                     }
                 }
             } else {
                 legacyDeleteSucceeded = true
+                legacyDeleteFailureReason = null
                 legacyDeleteQueue = sourceUris.distinct()
+                Timber.i("MOMENT_IMPORT_DELETE_LEGACY_QUEUE count=${legacyDeleteQueue?.size}")
             }
         }
     }
@@ -236,7 +264,11 @@ fun MainTabsScreen(homeTab: MainTab) {
                 } else {
                     DocumentFile.fromSingleUri(appContext, sourceUri)?.delete() == true
                 }
-                if (!deleted) legacyDeleteSucceeded = false
+                if (!deleted) {
+                    legacyDeleteSucceeded = false
+                    legacyDeleteFailureReason = legacyDeleteFailureReason
+                        ?: "ContentResolver/DocumentFile delete returned false for $sourceUri."
+                }
             } catch (recoverable: RecoverableSecurityException) {
                 // The system intent handles this item itself. Continue with the remaining items
                 // after the result; a denied request is marked as a deletion failure.
@@ -251,19 +283,31 @@ fun MainTabsScreen(homeTab: MainTab) {
                 }.onFailure { error ->
                     Timber.w(error, "Could not launch legacy imported-media deletion consent")
                     legacyDeleteSucceeded = false
+                    legacyDeleteFailureReason = "Could not launch Android's delete confirmation: ${error.message ?: "no detail"}"
                     legacyDeleteQueue = sourceUris.drop(index + 1)
                     legacyDeleteAwaitingConfirmation = false
                 }
                 return@LaunchedEffect
             } catch (error: Exception) {
                 legacyDeleteSucceeded = false
+                legacyDeleteFailureReason = legacyDeleteFailureReason
+                    ?: "${error.javaClass.simpleName}: ${error.message ?: "Could not delete $sourceUri"}"
                 Timber.w(error, "Could not delete imported source $sourceUri")
             }
         }
 
         legacyDeleteQueue = null
-        importViewModel.completeSourceDelete(legacyDeleteSucceeded)
+        importViewModel.completeSourceDelete(legacyDeleteSucceeded, legacyDeleteFailureReason)
         legacyDeleteSucceeded = true
+        legacyDeleteFailureReason = null
+    }
+
+    LaunchedEffect(importProgress.sourceDeletionSummary, importProgress.isCompleted, importProgress.isAborted) {
+        val summary = importProgress.sourceDeletionSummary
+        if (summary != null && (importProgress.isCompleted || importProgress.isAborted)) {
+            Timber.i("MOMENT_IMPORT_DELETE_DEVICE_SUMMARY $summary")
+            Toast.makeText(appContext, summary, Toast.LENGTH_LONG).show()
+        }
     }
 
     LaunchedEffect(appContext) {
@@ -499,13 +543,51 @@ fun MainTabsScreen(homeTab: MainTab) {
 
 private fun resolveMediaStoreUri(context: Context, sourceUri: Uri): Uri? {
     if (sourceUri.scheme != "content") return null
-    if (sourceUri.authority == MediaStore.AUTHORITY) return sourceUri
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
+    val resolver = context.contentResolver
 
+    if (sourceUri.authority == MediaStore.AUTHORITY) {
+        val segments = sourceUri.pathSegments
+        val filesIndex = segments.indexOf("file")
+        val fileId = segments.getOrNull(filesIndex + 1)?.toLongOrNull()
+        if (filesIndex >= 0 && fileId != null) {
+            val mimeType = runCatching {
+                resolver.getType(sourceUri)
+                    ?: resolver.query(
+                        sourceUri,
+                        arrayOf(MediaStore.MediaColumns.MIME_TYPE),
+                        null,
+                        null,
+                        null,
+                    )?.use { cursor ->
+                        val mimeColumn = cursor.getColumnIndex(MediaStore.MediaColumns.MIME_TYPE)
+                        if (mimeColumn >= 0 && cursor.moveToFirst()) cursor.getString(mimeColumn) else null
+                    }
+            }.onFailure { error ->
+                Timber.w(error, "Could not resolve MIME type for Files item URI $sourceUri")
+            }.getOrNull()
+
+            val typedCollection = when {
+                mimeType?.startsWith("image/") == true -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                mimeType?.startsWith("video/") == true -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                else -> null
+            }
+            if (typedCollection != null) {
+                return ContentUris.withAppendedId(typedCollection, fileId)
+            }
+            Timber.w("Could not map Files item URI to a typed image/video item; MIME type was null: $sourceUri")
+            return null
+        }
+
+        // Typed MediaStore item URIs are already valid targets. Picker-provider URIs are mapped
+        // below through MediaStore.getMediaUri instead of being treated as ordinary item URIs.
+        if ("images" in segments || "video" in segments) return sourceUri
+    }
+
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
     return runCatching {
         MediaStore.getMediaUri(context, sourceUri)
     }.onFailure { error ->
-        Timber.d(error, "Could not map source document URI to MediaStore: $sourceUri")
+        Timber.d(error, "Could not map source document/picker URI to MediaStore: $sourceUri")
     }.getOrNull()
 }
 
