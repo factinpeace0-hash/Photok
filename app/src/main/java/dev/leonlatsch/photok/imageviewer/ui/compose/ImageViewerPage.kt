@@ -499,12 +499,11 @@ fun BoxScope.ImageViewerVideoPage(
     onFastForwardingChange: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
+    // Avoid Vitro's runtime glass shader on the video/TextureView composition.
+    // The Mali driver trace on affected devices points into libGLES_mali; video controls
+    // use the deterministic Compose-drawn optical surface below instead.
     val viewerBackdrop = LocalPhotokGlassBackdrop.current
-    val videoGlassSource = if (GLASS_ENABLED && isCurrentItem && viewerBackdrop != null) {
-        Modifier.glassBackdrop(viewerBackdrop)
-    } else {
-        Modifier
-    }
+    val allowVideoShaderGlass = false
     val photo = item.photo
     val videoThumbnailPainter = rememberEncryptedImagePainter(
         data = EncryptedImageRequestData.Thumbnail(
@@ -592,8 +591,7 @@ fun BoxScope.ImageViewerVideoPage(
         },
         modifier = modifier
             .fillMaxSize()
-            .then(videoGlassSource)
-            .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands, isScrubberExpanded) {
+                        .pointerInput(isCurrentItem, player, uiState.videoPlaybackSpeed, exoPlayerState.availableCommands, isScrubberExpanded) {
                 if (!isCurrentItem || player == null) return@pointerInput
 
                 var changedPlaybackSpeedForLongPress = false
@@ -703,11 +701,10 @@ fun BoxScope.ImageViewerVideoPage(
         exit = fadeOut(tween(120)) + scaleOut(targetScale = 0.9f, animationSpec = spring(dampingRatio = 0.82f, stiffness = 520f)),
         modifier = Modifier.align(Alignment.TopCenter).padding(top = WindowInsets.statusBarsIgnoringVisibility.asPaddingValues().calculateTopPadding() + 40.dp),
     ) {
-        GlassPopupSurface(
-            modifier = Modifier.height(36.dp),
-            shape = CircleShape,
-            blurRadius = 2.dp,
-            interactive = true,
+        Box(
+            modifier = Modifier
+                .height(36.dp)
+                .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
@@ -778,11 +775,10 @@ fun BoxScope.ImageViewerVideoPage(
             .padding(horizontal = 28.dp),
     ) {
         val direction = seekFeedbackDirection ?: VideoSeekDirection.Forward
-        GlassPopupSurface(
-            modifier = Modifier.height(36.dp),
-            shape = CircleShape,
-            blurRadius = 2.dp,
-            interactive = true,
+        Box(
+            modifier = Modifier
+                .height(36.dp)
+                .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxHeight().padding(horizontal = 12.dp),
@@ -932,7 +928,7 @@ internal fun VideoTransportBar(
         modifier = modifier
             .height(42.dp)
             .then(
-                if (GLASS_ENABLED && viewerBackdrop != null) {
+                if (GLASS_ENABLED && allowVideoShaderGlass && viewerBackdrop != null) {
                     Modifier.glassEffect(viewerBackdrop, Glass.Clear.dimmed(0.28f), CircleShape)
                 } else {
                     Modifier.videoOpticalGlassSurface(shape = CircleShape, elevation = 12.dp)
@@ -1296,13 +1292,11 @@ internal fun IosVideoScrubber(
             },
         contentAlignment = Alignment.Center,
     ) {
-        GlassPopupSurface(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(glassHeight),
-            shape = CircleShape,
-            blurRadius = 2.dp,
-            interactive = true,
+                .height(glassHeight)
+                .videoOpticalGlassSurface(shape = CircleShape, elevation = 4.dp),
         ) {
             Box(Modifier.fillMaxSize()) {
                 Canvas(Modifier.fillMaxSize()) {
