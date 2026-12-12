@@ -20,6 +20,7 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.padding
@@ -154,36 +155,43 @@ fun GalleryScreen(
                                 var showMediaFilterMenu by remember { mutableStateOf(false) }
 
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    GlassCircleButton(onClick = { showMediaFilterMenu = true }, highlighted = mediaFilter != GalleryMediaFilter.ALL) {
-                                        Icon(painter = painterResource(when (mediaFilter) {
-                                            GalleryMediaFilter.ALL -> R.drawable.ic_gallery_filter_flower
-                                            GalleryMediaFilter.IMAGES -> R.drawable.ic_image
-                                            GalleryMediaFilter.VIDEOS -> R.drawable.ic_videocam_filled
-                                        }), contentDescription = "Filter media")
+                                    Box {
+                                        GlassCircleButton(onClick = { showMediaFilterMenu = true }, highlighted = mediaFilter != GalleryMediaFilter.ALL) {
+                                            Icon(painter = painterResource(when (mediaFilter) {
+                                                GalleryMediaFilter.ALL -> R.drawable.ic_gallery_filter_flower
+                                                GalleryMediaFilter.IMAGES -> R.drawable.ic_image
+                                                GalleryMediaFilter.VIDEOS -> R.drawable.ic_videocam_filled
+                                            }), contentDescription = "Filter media")
+                                        }
+                                        RoundedDropdownMenu(
+                                            expanded = showMediaFilterMenu,
+                                            onDismissRequest = { showMediaFilterMenu = false },
+                                            modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)),
+                                        ) {
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_gallery_filter_flower), null) },
+                                                text = { Text("All files (" + photos.size + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.ALL) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.ALL) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.ALL; showMediaFilterMenu = false },
+                                            )
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_image), null) },
+                                                text = { Text("Images (" + imageCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.IMAGES) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.IMAGES) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.IMAGES; showMediaFilterMenu = false },
+                                            )
+                                            DropdownMenuItem(
+                                                leadingIcon = { Icon(painterResource(R.drawable.ic_videocam_filled), null) },
+                                                text = { Text("Videos (" + videoCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.VIDEOS) FontWeight.SemiBold else FontWeight.Normal) },
+                                                trailingIcon = { if (mediaFilter == GalleryMediaFilter.VIDEOS) Icon(painterResource(R.drawable.ic_check), null) },
+                                                onClick = { mediaFilter = GalleryMediaFilter.VIDEOS; showMediaFilterMenu = false },
+                                            )
+                                        }
                                     }
                                     GlassCircleButton(onClick = { showSortMenu = true }, highlighted = sort != SortConfig.Gallery.default) {
                                         Icon(painter = painterResource(R.drawable.ic_sort), contentDescription = stringResource(R.string.sorting_sort))
                                     }
                                     SelectionModePill(multiSelectionState)
-                                }
-
-                                RoundedDropdownMenu(
-                                    expanded = showMediaFilterMenu,
-                                    onDismissRequest = { showMediaFilterMenu = false },
-                                    modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f)),
-                                ) {
-                                    DropdownMenuItem(leadingIcon = { Icon(painterResource(R.drawable.ic_gallery_filter_flower), null) },
-                                        text = { Text("All files (" + photos.size + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.ALL) FontWeight.SemiBold else FontWeight.Normal) },
-                                        trailingIcon = { if (mediaFilter == GalleryMediaFilter.ALL) Icon(painterResource(R.drawable.ic_check), null) },
-                                        onClick = { mediaFilter = GalleryMediaFilter.ALL; showMediaFilterMenu = false })
-                                    DropdownMenuItem(leadingIcon = { Icon(painterResource(R.drawable.ic_image), null) },
-                                        text = { Text("Images (" + imageCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.IMAGES) FontWeight.SemiBold else FontWeight.Normal) },
-                                        trailingIcon = { if (mediaFilter == GalleryMediaFilter.IMAGES) Icon(painterResource(R.drawable.ic_check), null) },
-                                        onClick = { mediaFilter = GalleryMediaFilter.IMAGES; showMediaFilterMenu = false })
-                                    DropdownMenuItem(leadingIcon = { Icon(painterResource(R.drawable.ic_videocam_filled), null) },
-                                        text = { Text("Videos (" + videoCount + ")", fontWeight = if (mediaFilter == GalleryMediaFilter.VIDEOS) FontWeight.SemiBold else FontWeight.Normal) },
-                                        trailingIcon = { if (mediaFilter == GalleryMediaFilter.VIDEOS) Icon(painterResource(R.drawable.ic_check), null) },
-                                        onClick = { mediaFilter = GalleryMediaFilter.VIDEOS; showMediaFilterMenu = false })
                                 }
 
                                 SortingMenu(
