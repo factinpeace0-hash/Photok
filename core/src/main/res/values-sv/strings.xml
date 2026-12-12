@@ -491,13 +491,4 @@
     <string name="quick_preview_unhide">Visa</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">Avmarkera alla</string>
     <string name="share_waiting_for_unlock">Väntar på upplåsning</string>
-
-    <!-- Album collections -->
-    <string name="gallery_albums_more">Fler album</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others">Övriga</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_count">%1$d album</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_others">Flytta till Övriga</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_main">Flytta till album</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_create_button">Album</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_empty">Det finns inga album i Övriga än</string> <!-- TODO: machine translated; review -->
 </resources>
