@@ -19,8 +19,9 @@ package dev.leonlatsch.photok.gallery.components
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -199,12 +200,21 @@ fun AlbumTile(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 8.dp)
-            .clickable {
-                if (multiSelectionState?.isActive?.value == true) {
-                    if (isSelected) multiSelectionState.deselectItem(album.id)
-                    else multiSelectionState.selectItem(album.id)
-                } else onAlbumClicked(album.id)
-            },
+            .combinedClickable(
+                onClick = {
+                    if (multiSelectionState?.isActive?.value == true) {
+                        if (isSelected) multiSelectionState.deselectItem(album.id)
+                        else multiSelectionState.selectItem(album.id)
+                    } else onAlbumClicked(album.id)
+                },
+                onLongClick = {
+                    multiSelectionState?.let { state ->
+                        if (!state.isActive.value) state.startSelection()
+                        if (album.id in state.selectedItems) state.deselectItem(album.id)
+                        else state.selectItem(album.id)
+                    }
+                },
+            ),
         verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         Box(
