@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
@@ -107,7 +108,9 @@ fun GalleryScreen(
             FirstLaunchStaggeredItem(index = 0, enabled = true) {
                 LargeTopAppBar(
                     title = { AppName() },
-                    modifier = Modifier.photokTopBarGlass(),
+                    modifier = Modifier.photokTopBarGlass().graphicsLayer {
+                        alpha = if (isImageViewerOverlayVisible) 0f else 1f
+                    },
                     colors = TopAppBarDefaults.largeTopAppBarColors(
                         containerColor = Color.Transparent,
                         scrolledContainerColor = Color.Transparent,
