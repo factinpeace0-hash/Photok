@@ -1193,6 +1193,11 @@ internal fun IosVideoScrubber(
         animationSpec = spring(dampingRatio = 0.82f, stiffness = 420f),
         label = "video-scrubber-glass-height",
     )
+    val touchAreaHeight by animateDpAsState(
+        targetValue = if (isExpanded) 40.dp else 32.dp,
+        animationSpec = spring(dampingRatio = 0.84f, stiffness = 460f),
+        label = "video-scrubber-touch-area-height",
+    )
     val progressBrush = remember {
         Brush.horizontalGradient(
             colors = listOf(
@@ -1209,7 +1214,7 @@ internal fun IosVideoScrubber(
 
     Box(
         modifier = modifier
-            .height(32.dp)
+            .height(touchAreaHeight)
             .pointerInput(duration, enabled, hapticView) {
                 if (!enabled || duration <= 0L) return@pointerInput
                 awaitEachGesture {
@@ -1241,7 +1246,7 @@ internal fun IosVideoScrubber(
                             val reachedAnchor = kotlin.math.abs(nextPosition - anchorPosition) <=
                                 (duration / 240L).coerceAtLeast(120L)
                             if (nextPosition != anchorPosition) movedAwayFromAnchor = true
-                            if (!anchorHapticSent && movedAwayFromAnchor && (crossedAnchor || reachedAnchor)) {
+                            if (!anchorHapticSent && movedAwayFromAnchor && previousScrubPosition != anchorPosition && (crossedAnchor || reachedAnchor)) {
                                 hapticView.performHapticFeedback(HapticFeedbackConstants.CONFIRM)
                                 anchorHapticSent = true
                             }
