@@ -28,6 +28,7 @@ class AlbumUiStateFactory @Inject constructor() {
         albums: List<Album>,
         showCreateDialog: Boolean,
         displayMode: DisplayMode,
+        savedOrder: List<String> = emptyList(),
     ): AlbumsUiState {
         if (albums.isEmpty()) {
             return AlbumsUiState.Empty(showCreateDialog)
@@ -39,7 +40,13 @@ class AlbumUiStateFactory @Inject constructor() {
                     compareByDescending<Album> { it.uuid == SpecialAlbums.FAVOURITES_UUID }
                         .thenByDescending { it.modifiedAt }
                 )
-                .map { album -> album.toUi() },
+                .map { album -> album.toUi() }
+                .let { sortedAlbums ->
+                    if (savedOrder.isEmpty()) sortedAlbums else {
+                        val orderIndex = savedOrder.withIndex().associate { it.value to it.index }
+                        sortedAlbums.sortedBy { orderIndex[it.id] ?: Int.MAX_VALUE }
+                    }
+                },
             showCreateDialog = showCreateDialog,
             displayMode = displayMode,
         )
