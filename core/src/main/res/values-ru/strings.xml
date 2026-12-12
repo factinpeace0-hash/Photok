@@ -490,13 +490,4 @@
     <string name="quick_preview_unhide">Показать</string> <!-- TODO: machine translated | EN: Unhide -->
     <string name="menu_ms_unselect_all">Снять выделение со всех</string>
     <string name="share_waiting_for_unlock">Ожидание разблокировки</string>
-
-    <!-- Album collections -->
-    <string name="gallery_albums_more">Больше альбомов</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others">Другие</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_count">Альбомов: %1$d</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_others">Переместить в «Другие»</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_move_to_main">Переместить в альбомы</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_create_button">Альбом</string> <!-- TODO: machine translated; review -->
-    <string name="gallery_albums_others_empty">В разделе «Другие» пока нет альбомов</string> <!-- TODO: machine translated; review -->
 </resources>
