@@ -1204,7 +1204,14 @@ internal fun IosVideoScrubber(
             .pointerInput(duration, enabled) {
                 if (!enabled || duration <= 0L) return@pointerInput
                 awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = true)
+                    // This scrubber is nested inside the video transport surface, whose
+                    // touch-spotlight observer also watches pointer input. Observe the Initial
+                    // pass and accept an already-observed down so parent gesture observation
+                    // cannot starve the seek gesture.
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial,
+                    )
                     try {
                         onExpansionStart()
                         var horizontalDragStarted = false
@@ -1217,7 +1224,7 @@ internal fun IosVideoScrubber(
                         }
 
                         while (true) {
-                            val event = awaitPointerEvent()
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             if (!change.pressed) {
                                 releasedNormally = true
