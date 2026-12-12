@@ -390,6 +390,20 @@
 ![Swedish](https://img.shields.io/badge/Swedish-blue)
 ![Turkish](https://img.shields.io/badge/Turkish-blue)
 ![Urdu (India)](https://img.shields.io/badge/Urdu%20(India)-blue)
+![English](https://img.shields.io/badge/English-blue)
+![Arabic](https://img.shields.io/badge/Arabic-blue)
+![Chinese (China)](https://img.shields.io/badge/Chinese%20(China)-blue)
+![Dutch](https://img.shields.io/badge/Dutch-blue)
+![French](https://img.shields.io/badge/French-blue)
+![German](https://img.shields.io/badge/German-blue)
+![Indonesian](https://img.shields.io/badge/Indonesian-blue)
+![Italian](https://img.shields.io/badge/Italian-blue)
+![Portuguese (Brazil)](https://img.shields.io/badge/Portuguese%20(Brazil)-blue)
+![Russian](https://img.shields.io/badge/Russian-blue)
+![Spanish](https://img.shields.io/badge/Spanish-blue)
+![Swedish](https://img.shields.io/badge/Swedish-blue)
+![Turkish](https://img.shields.io/badge/Turkish-blue)
+![Urdu (India)](https://img.shields.io/badge/Urdu%20(India)-blue)
 # Moment
 
 **A private photo and video vault for Android.**
