@@ -67,6 +67,8 @@ data class SourceDeletionDiagnostic(
     val reason: String? = null,
     val resolvedPath: String? = null,
     val mediaStoreUri: Uri? = null,
+    val allFilesAccess: Boolean? = null,
+    val manageMedia: Boolean? = null,
 )
 
 /**
@@ -221,6 +223,8 @@ class PhotoRepository @Inject constructor(
                     outcome = SourceDeletionOutcome.DELETED,
                     resolvedPath = deletion.resolvedPath,
                     mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
                 ),
             )
         } else if (onSourceDeleteScheduled != null) {
@@ -231,6 +235,8 @@ class PhotoRepository @Inject constructor(
                     reason = deletion.reason,
                     resolvedPath = deletion.resolvedPath,
                     mediaStoreUri = deletion.mediaStoreUri,
+                    allFilesAccess = deletion.allFilesAccess,
+                    manageMedia = deletion.manageMedia,
                 ),
             )
             onSourceDeleteScheduled(sourceUri)
