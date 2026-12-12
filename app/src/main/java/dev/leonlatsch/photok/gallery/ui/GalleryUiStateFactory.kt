@@ -36,7 +36,9 @@ class GalleryUiStateFactory @Inject constructor() {
                         fileName = it.fileName,
                         type = it.type,
                         uuid = it.uuid,
-                        importedAt = it.dateTaken ?: it.importedAt,
+                        // Keep the source file's original modified date when embedded capture
+                        // metadata is absent; importedAt is only the final fallback.
+                        importedAt = it.dateTaken ?: it.lastModified ?: it.importedAt,
                     )
                 },
                 showAlbumSelectionDialog = showAlbumSelectionDialog,
